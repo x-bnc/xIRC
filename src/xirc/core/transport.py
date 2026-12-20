@@ -1,0 +1,236 @@
+"""TCP/TLS transport: connection setup, line framing and flood control."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import socket
+import ssl
+import time
+from dataclasses import dataclass
+
+from ..protocol.message import MAX_INCOMING_LINE_BYTES
+from .certs import fingerprint
+from .proxy import ProxyConfig, ProxyError, open_via_proxy
+
+log = logging.getLogger(__name__)
+
+
+class TransportError(Exception):
+    pass
+
+
+class TLSVerificationError(TransportError):
+    pass
+
+
+class UntrustedCertificate(TLSVerificationError):
+    """The certificate failed verification; carries it so the user can decide to trust it."""
+
+    def __init__(self, host: str, port: int, der: bytes, reason: str):
+        self.host, self.port, self.der, self.reason = host, port, der, reason
+        self.fingerprint = fingerprint(der)
+        super().__init__(f"Certificado TLS no válido para {host}: {reason}")
+
+
+@dataclass
+class ConnectParams:
+    host: str
+    port: int
+    tls: bool
+    timeout: float = 20.0
+    ip_preference: str = "any"     # any | ipv4 | ipv6
+    client_cert: str = ""
+    client_key: str = ""
+    ca_file: str = ""
+    proxy: ProxyConfig | None = None
+    pinned_fingerprint: str | None = None
+
+
+def make_tls_context(params: ConnectParams) -> ssl.SSLContext:
+    """Strict TLS context: certificate and hostname are always verified."""
+    ctx = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.check_hostname = True
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    if params.ca_file:
+        ctx.load_verify_locations(cafile=params.ca_file)
+    if params.client_cert:
+        ctx.load_cert_chain(params.client_cert, params.client_key or None)
+    return ctx
+
+
+class LineReader:
+    """Splits an incoming byte stream into lines, tolerant to fragmentation."""
+
+    def __init__(self, max_line: int = MAX_INCOMING_LINE_BYTES):
+        self._buf = bytearray()
+        self.max_line = max_line
+
+    def feed(self, data: bytes) -> list[bytes]:
+        self._buf.extend(data)
+        lines = []
+        while True:
+            # lines end with CRLF; a lone CR or LF also ends a line (as most servers treat it), so a
+            # stray CR can never end up inside a message
+            n, r = self._buf.find(b"\n"), self._buf.find(b"\r")
+            if n == -1 and (r == -1 or r == len(self._buf) - 1):
+                break                     # a trailing CR may be the first half of CRLF: wait for more
+            idx = min(i for i in (n, r) if i != -1)
+            line = bytes(self._buf[:idx])
+            end = idx + 2 if self._buf[idx:idx + 2] == b"\r\n" else idx + 1
+            del self._buf[:end]
+            if len(line) > self.max_line:
+                log.warning("Descartada línea demasiado larga (%d bytes)", len(line))
+                continue
+            if line:
+                lines.append(line)
+        if len(self._buf) > self.max_line * 4:
+            # no newline for a very long time: the peer is misbehaving
+            self._buf.clear()
+            raise TransportError("El servidor envió datos sin fin de línea")
+        return lines
+
+
+class TokenBucket:
+    """Simple outgoing flood protection."""
+
+    def __init__(self, burst: int = 5, rate: float = 1.0, clock=time.monotonic):
+        self.capacity = max(1, burst)
+        self.rate = max(0.1, rate)
+        self.tokens = float(self.capacity)
+        self.clock = clock
+        self.last = clock()
+
+    def delay(self) -> float:
+        now = self.clock()
+        self.tokens = min(self.capacity, self.tokens + (now - self.last) * self.rate)
+        self.last = now
+        if self.tokens >= 1:
+            self.tokens -= 1
+            return 0.0
+        wait = (1 - self.tokens) / self.rate
+        self.tokens = 0.0
+        self.last = now + wait
+        return wait
+
+
+class Connection:
+    def __init__(self, params: ConnectParams):
+        self.params = params
+        self.reader: asyncio.StreamReader | None = None
+        self.writer: asyncio.StreamWriter | None = None
+        self.secure = False
+        self.peer: str = ""
+        self.via_proxy: str = ""
+        self.fingerprint: str = ""
+        self.pinned = False
+
+    async def _open_stream(self, ctx: ssl.SSLContext | None):
+        p = self.params
+        family = {"ipv4": socket.AF_INET, "ipv6": socket.AF_INET6}.get(p.ip_preference, socket.AF_UNSPEC)
+        if p.proxy is not None and p.proxy.enabled:
+            try:
+                sock = await open_via_proxy(p.proxy, p.host, p.port, p.timeout)
+            except ProxyError as exc:
+                raise TransportError(str(exc)) from exc
+            self.via_proxy = f"{p.proxy.type.upper()} {p.proxy.host}:{p.proxy.port}"
+            return await asyncio.wait_for(
+                asyncio.open_connection(sock=sock, ssl=ctx, server_hostname=p.host if ctx else None,
+                                        limit=MAX_INCOMING_LINE_BYTES * 4),
+                timeout=p.timeout)
+        return await asyncio.wait_for(
+            asyncio.open_connection(
+                p.host, p.port, ssl=ctx, server_hostname=p.host if ctx else None,
+                family=family, happy_eyeballs_delay=0.25 if family == socket.AF_UNSPEC else None,
+                limit=MAX_INCOMING_LINE_BYTES * 4),
+            timeout=p.timeout)
+
+    def _unverified_ctx(self) -> ssl.SSLContext:
+        """Only used together with an explicit fingerprint check (TOFU pin) or to show a certificate."""
+        ctx = make_tls_context(self.params)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        return ctx
+
+    async def fetch_certificate(self) -> bytes | None:
+        try:
+            _r, w = await self._open_stream(self._unverified_ctx())
+        except (OSError, ssl.SSLError, asyncio.TimeoutError, TransportError):
+            return None
+        obj = w.get_extra_info("ssl_object")
+        der = obj.getpeercert(binary_form=True) if obj else None
+        w.close()
+        return der
+
+    async def open(self) -> None:
+        p = self.params
+        ctx = None
+        pinned = p.pinned_fingerprint if p.tls else None
+        if p.tls:
+            try:
+                ctx = self._unverified_ctx() if pinned else make_tls_context(p)
+            except (OSError, ssl.SSLError) as exc:
+                raise TransportError(f"No se pudo cargar el certificado/CA: {exc}") from exc
+        try:
+            self.reader, self.writer = await self._open_stream(ctx)
+        except asyncio.TimeoutError as exc:
+            raise TransportError(f"Tiempo de espera agotado al conectar con {p.host}:{p.port}") from exc
+        except ssl.SSLCertVerificationError as exc:
+            reason = exc.verify_message or str(exc.reason)
+            der = await self.fetch_certificate()
+            if der is not None:
+                raise UntrustedCertificate(p.host, p.port, der, reason) from exc
+            raise TLSVerificationError(f"Certificado TLS no válido para {p.host}: {reason}") from exc
+        except ssl.SSLError as exc:
+            raise TransportError(f"Error TLS con {p.host}: {exc.reason or exc}") from exc
+        except socket.gaierror as exc:
+            raise TransportError(f"No se pudo resolver {p.host}: {exc.strerror}") from exc
+        except OSError as exc:
+            raise TransportError(f"No se pudo conectar con {p.host}:{p.port}: {exc.strerror or exc}") from exc
+        self.secure = ctx is not None
+        if self.secure:
+            obj = self.writer.get_extra_info("ssl_object")
+            der = obj.getpeercert(binary_form=True) if obj else None
+            self.fingerprint = fingerprint(der) if der else ""
+            if pinned and self.fingerprint != pinned:
+                self.writer.close()
+                self.writer = None
+                raise TLSVerificationError(
+                    f"¡La huella del certificado de {p.host}:{p.port} ha cambiado! Esperada {pinned}, recibida "
+                    f"{self.fingerprint}. Conexión rechazada: puede ser un ataque o un cambio de certificado. "
+                    "Si el cambio es legítimo, borra la huella guardada en la configuración de la red.")
+            self.pinned = bool(pinned)
+        peer = self.writer.get_extra_info("peername")
+        self.peer = p.host if self.via_proxy else (f"{peer[0]}" if peer else p.host)
+
+    async def read(self, n: int = 65536) -> bytes:
+        assert self.reader is not None
+        return await self.reader.read(n)
+
+    def write_line(self, line: str) -> None:
+        if self.writer is None or self.writer.is_closing():
+            raise TransportError("Conexión cerrada")
+        self.writer.write(line.encode("utf-8") + b"\r\n")
+
+    async def drain(self) -> None:
+        if self.writer is not None:
+            await self.writer.drain()
+
+    async def close(self) -> None:
+        w = self.writer
+        self.writer = None
+        if w is None:
+            return
+        try:
+            w.close()
+            await asyncio.wait_for(w.wait_closed(), timeout=3)
+        except (OSError, asyncio.TimeoutError, ssl.SSLError):
+            pass
+
+    def tls_info(self) -> str:
+        if not self.secure or self.writer is None:
+            return ""
+        obj = self.writer.get_extra_info("ssl_object")
+        if obj is None:
+            return ""
+        return f"{obj.version()} {obj.cipher()[0] if obj.cipher() else ''}".strip()

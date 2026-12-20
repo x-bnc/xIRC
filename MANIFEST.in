@@ -1,0 +1,11 @@
+include README.md INSTALL.md CONTRIBUTING.md CHANGELOG.md LICENSE SECURITY.md ARCHITECTURE.md FAQ.md
+include requirements.txt requirements-dev.txt install.sh uninstall.sh install.ps1
+recursive-include docs *
+recursive-include packaging *
+recursive-include scripts *
+recursive-include tests *.py *.yml
+recursive-include examples *.py *.lua *.js
+recursive-include plugins-catalog *
+recursive-include src/xirc/resources *
+recursive-include src/xirc/locales *.json
+global-exclude __pycache__ *.py[co]

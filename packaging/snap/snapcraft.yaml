@@ -1,0 +1,27 @@
+# Snap package for xIRC.  Build: snapcraft --project-dir packaging/snap  (run from a clean checkout)
+name: xirc
+base: core24
+version: "1.0.0"
+summary: Modern IRC client, made for xBNC
+description: |
+  xIRC is a desktop IRC client with IRCv3, verified TLS, SASL, history search,
+  mIRC-style scripting, Python plugins, DCC and first-class xBNC support.
+grade: stable
+confinement: strict
+license: GPL-3.0-or-later
+apps:
+  xirc:
+    command: bin/xirc-gui
+    extensions: [kde-neon-6]
+    plugs: [network, network-bind, desktop, wayland, x11, home, password-manager-service]
+    desktop: share/applications/xirc.desktop
+parts:
+  xirc:
+    plugin: python
+    source: ../..
+    python-requirements: [requirements.txt]
+    override-build: |
+      craftctl default
+      install -Dm644 packaging/linux/xirc.desktop $CRAFT_PART_INSTALL/share/applications/xirc.desktop
+      sed -i 's|^Icon=.*|Icon=${SNAP}/share/icons/xirc.png|' $CRAFT_PART_INSTALL/share/applications/xirc.desktop
+      install -Dm644 packaging/icons/xirc-256.png $CRAFT_PART_INSTALL/share/icons/xirc.png

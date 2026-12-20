@@ -1,0 +1,33 @@
+# Maintainer: xIRC contributors
+# Usa los paquetes nativos de Arch (pyside6, python-platformdirs, python-keyring).
+# Compilar desde esta carpeta:  makepkg -si   (con el tarball de fuentes en dist/)
+pkgname=xirc
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Cliente IRC moderno y multiplataforma (IRCv3, TLS, SASL)"
+arch=('any')
+url="https://xbnc.org"
+license=('GPL-3.0-or-later')
+depends=('python>=3.10' 'pyside6' 'python-platformdirs' 'python-keyring' 'python-cryptography')
+optdepends=('python-pyspellchecker: corrector ortográfico (también disponible con pip)'
+            'python-lupa: plugins en Lua (AUR o pip)'
+            'gnome-keyring: almacenamiento seguro de contraseñas'
+            'kwallet: almacenamiento seguro de contraseñas en KDE')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+source=("xirc-$pkgver.tar.gz::file://$(realpath ../../dist/xirc-$pkgver.tar.gz)")
+sha256sums=('SKIP')
+
+build() {
+  cd "xirc-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "xirc-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 packaging/linux/xirc.desktop "$pkgdir/usr/share/applications/xirc.desktop"
+  for size in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "packaging/icons/xirc-$size.png" "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/xirc.png"
+  done
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

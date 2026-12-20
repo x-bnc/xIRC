@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=xIRC
+GenericName=IRC Client
+GenericName[es]=Cliente IRC
+Comment=Modern, cross-platform IRC client
+Comment[es]=Cliente IRC moderno y multiplataforma
+Exec=xirc-gui %u
+Icon=xirc
+Terminal=false
+Categories=Network;Chat;InstantMessaging;IRCClient;Qt;
+Keywords=irc;chat;ircv3;
+StartupWMClass=xirc
+MimeType=x-scheme-handler/irc;x-scheme-handler/ircs;

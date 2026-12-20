@@ -1,0 +1,17 @@
+# winget manifest (singleton format). Replace InstallerUrl/InstallerSha256 with the published
+# installer of each release, then submit with:  wingetcreate submit packaging/winget/xBNC.xIRC.yaml
+PackageIdentifier: xBNC.xIRC
+PackageVersion: 1.0.0
+PackageLocale: es-ES
+Publisher: xBNC project
+PackageName: xIRC
+License: GPL-3.0-or-later
+ShortDescription: Cliente IRC moderno, hecho para xBNC
+PackageUrl: https://xbnc.org
+Installers:
+  - Architecture: x64
+    InstallerType: inno
+    InstallerUrl: https://github.com/x-bnc/xirc/releases/download/v1.0.0/xIRC-1.0.0-setup.exe
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: singleton
+ManifestVersion: 1.6.0

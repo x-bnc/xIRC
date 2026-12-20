@@ -1,0 +1,720 @@
+"""Preferences dialog. Every option shown here is applied immediately on save."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont, QKeySequence
+from PySide6.QtWidgets import (QScrollArea, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+                               QFontComboBox, QFormLayout, QHBoxLayout, QHeaderView, QKeySequenceEdit, QLabel,
+                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QTableWidget,
+                               QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+
+from ...config.settings import IgnoreRule
+from ...core.filters import IGNORE_TYPES
+from ..actions import ACTIONS, shortcut_for
+from ...i18n import _
+
+
+class PreferencesDialog(QDialog):
+    def __init__(self, window):
+        super().__init__(window)
+        self.win = window
+        self.cfg = window.manager.config
+        self.p = self.cfg.preferences
+        self.setWindowTitle(_("Preferencias — xIRC"))
+        self.setMinimumSize(860, 600)
+        tabs = QTabWidget()
+        tabs.addTab(self._appearance(), _("Apariencia"))
+        tabs.addTab(self._chat(), _("Conversación"))
+        tabs.addTab(self._notifications(), _("Notificaciones"))
+        tabs.addTab(self._logging(), _("Registro"))
+        tabs.addTab(self._dcc(), _("Archivos"))
+        tabs.addTab(self._spelling(), _("Ortografía"))
+        tabs.addTab(self._shortcuts(), _("Atajos"))
+        tabs.addTab(self._aliases(), _("Alias"))
+        tabs.addTab(self._ignores(), _("Ignorados"))
+        tabs.addTab(self._identities(), _("Identidades"))
+        tabs.addTab(self._security(), _("Seguridad"))
+        tabs.addTab(self._advanced(), _("Avanzado"))
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self._save)
+        bb.rejected.connect(self.reject)
+        lay = QVBoxLayout(self)
+        lay.addWidget(tabs)
+        lay.addWidget(bb)
+
+    # ----------------------------------------------------------- helpers
+    @staticmethod
+    def _check(text: str, value: bool) -> QCheckBox:
+        c = QCheckBox(text)
+        c.setChecked(value)
+        return c
+
+    @staticmethod
+    def _spin(value: int, lo: int, hi: int, suffix: str = "") -> QSpinBox:
+        s = QSpinBox()
+        s.setRange(lo, hi)
+        s.setValue(value)
+        s.setSuffix(suffix)
+        return s
+
+    def _color_button(self, color: str) -> QPushButton:
+        b = QPushButton(color)
+        b.setStyleSheet(f"background:{color}; color:#fff;")
+        def pick():
+            c = QColorDialog.getColor(QColor(b.text()), self)
+            if c.isValid():
+                b.setText(c.name())
+                b.setStyleSheet(f"background:{c.name()}; color:#fff;")
+        b.clicked.connect(pick)
+        return b
+
+    # -------------------------------------------------------------- tabs
+    def _appearance(self) -> QWidget:
+        w = QWidget()
+        f = QFormLayout(w)
+        p = self.p
+        from ..theme import all_themes, colors_for, load_custom_themes, theme_dir
+        from ...i18n import available as _langs
+        load_custom_themes(theme_dir(self.win.paths.config))
+        self.theme = QComboBox()
+        for tid, c in all_themes().items():
+            self.theme.addItem(c.name, tid)
+        i = self.theme.findData(p.theme)
+        self.theme.setCurrentIndex(max(0, i))
+        gallery = QPushButton(_("Galería y editor de temas…"))
+        gallery.clicked.connect(lambda: (self.win.show_themes(), self._sync_theme()))
+        theme_row = QHBoxLayout()
+        theme_row.addWidget(self.theme, 1)
+        theme_row.addWidget(gallery)
+        self.accent_default = self._check(_("Usar el color primario del tema (verde xIRC)"), not p.accent_color)
+        self.accent = self._color_button(p.accent_color or colors_for(p.theme).accent)
+        self.language = QComboBox()
+        for code, name in _langs().items():
+            self.language.addItem(name, code)
+        self.language.setCurrentIndex(max(0, self.language.findData(p.language)))
+        self.compact = self._check(_("Modo compacto (menos espacio entre elementos)"), p.compact_mode)
+        self.scale = self._spin(p.ui_scale, 75, 300, " %")
+        self.scale.setSingleStep(25)
+        self.style = QComboBox()
+        self.style.addItem(_("Clásico (una línea por mensaje)"), "classic")
+        self.style.addItem(_("Moderno (mensajes agrupados con avatar)"), "modern")
+        self.style.setCurrentIndex(0 if p.message_style == "classic" else 1)
+        self.avatars = self._check(_("Mostrar avatares en el estilo moderno"), p.show_avatars)
+        self.collapse = self._check(_("Agrupar entradas y salidas consecutivas en una línea"), p.collapse_joinpart)
+        self.previews = QComboBox()
+        self.previews.addItem(_("Desactivadas"), "off")
+        self.previews.addItem(_("Al pulsar «vista previa» (recomendado por privacidad)"), "click")
+        self.previews.addItem(_("Automáticas"), "auto")
+        self.previews.setCurrentIndex(max(0, self.previews.findData(p.link_previews)))
+        self.image_previews = self._check(_("Incluir miniaturas de imágenes en las vistas previas"), p.image_previews)
+        self.preview_known = self._check(_("Automáticas solo de gente conocida (tú, nicks vigilados, privados "
+                                           "abiertos, operadores y usuarios con voz)"), p.preview_auto_known_only)
+        self.send_typing = self._check(_("Avisar a los demás cuando estoy escribiendo"), p.send_typing)
+        self.show_typing = self._check(_("Mostrar quién está escribiendo"), p.show_typing)
+        self.emoji = self._check(_("Convertir :códigos: en emoji y completarlos con Tab"), p.emoji_completion)
+        self.font = QFontComboBox()
+        self.font.setFontFilters(QFontComboBox.AllFonts)
+        if p.font_family:
+            self.font.setCurrentFont(QFont(p.font_family))
+        else:
+            self.font.setCurrentFont(self.win.chat_font())
+        self.font_default = self._check(_("Usar la fuente del sistema"), not p.font_family)
+        self.chat_mono = self._check(_("Fuente monoespaciada (estilo terminal)"), p.chat_monospace)
+        self.font_default.toggled.connect(lambda on: (self.chat_mono.setEnabled(on), self.font.setEnabled(not on)))
+        self.chat_mono.setEnabled(not p.font_family)
+        self.font.setEnabled(bool(p.font_family))
+        self.font_size = self._spin(p.font_size, 6, 40, " pt")
+        self.ui_font_size = self._spin(p.ui_font_size, 7, 24, " pt")
+        self.timestamps = self._check(_("Mostrar marcas de tiempo"), p.show_timestamps)
+        self.ts_format = QLineEdit(p.timestamp_format)
+        self.ts_preview = QLabel()
+        self.ts_format.textChanged.connect(self._ts_preview)
+        self._ts_preview()
+        self.nick_format = QLineEdit(p.nick_format)
+        self.nick_format.setToolTip(_("Usa {nick} donde va el nick, p. ej. <{nick}> o {nick}:"))
+        self.colored_nicks = self._check(_("Colorear nicks"), p.colored_nicks)
+        self.show_prefix = self._check(_("Mostrar el símbolo de privilegio junto al nick"), p.show_mode_prefix)
+        self.irc_colors = self._check(_("Mostrar colores y formato IRC"), p.render_irc_colors)
+        self.prefix_buttons = {}
+        prow = QHBoxLayout()
+        for sym, label in (("~", "owner"), ("&", "admin"), ("@", "op"), ("%", "halfop"), ("+", "voice")):
+            b = self._color_button(p.prefix_colors.get(sym, "#888888"))
+            b.setToolTip(f"{sym} {label}")
+            b.setText(sym.replace("&", "&&"))
+            self.prefix_buttons[sym] = b
+            b.clicked.disconnect()
+            b.clicked.connect(lambda _u=False, bb=b, s=sym: self._pick_prefix(bb, s))
+            prow.addWidget(b)
+        self._prefix_values = dict(p.prefix_colors)
+        f.addRow(_("Tema:"), theme_row)
+        f.addRow("", self.accent_default)
+        f.addRow(_("Color de acento:"), self.accent)
+        f.addRow(_("Idioma de la interfaz:"), self.language)
+        f.addRow(_("Escala de la interfaz:"), self.scale)
+        f.addRow("", self.compact)
+        f.addRow(_("Estilo de los mensajes:"), self.style)
+        f.addRow("", self.avatars)
+        f.addRow("", self.collapse)
+        f.addRow(_("Vistas previas de enlaces:"), self.previews)
+        f.addRow("", self.image_previews)
+        f.addRow("", self.preview_known)
+        f.addRow("", self.send_typing)
+        f.addRow("", self.show_typing)
+        f.addRow("", self.emoji)
+        f.addRow(_("Fuente del chat:"), self.font)
+        f.addRow("", self.font_default)
+        f.addRow("", self.chat_mono)
+        f.addRow(_("Tamaño del chat:"), self.font_size)
+        f.addRow(_("Tamaño de la interfaz:"), self.ui_font_size)
+        f.addRow("", self.timestamps)
+        f.addRow(_("Formato de hora:"), self.ts_format)
+        f.addRow(_("Vista previa:"), self.ts_preview)
+        f.addRow(_("Formato del nick:"), self.nick_format)
+        f.addRow("", self.colored_nicks)
+        f.addRow("", self.show_prefix)
+        f.addRow("", self.irc_colors)
+        f.addRow(_("Colores por privilegio:"), prow)
+        note = QLabel(_("El idioma y la escala se aplican al reiniciar xIRC."))
+        note.setObjectName("muted")
+        f.addRow(note)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setWidget(w)
+        return scroll
+
+    def _sync_theme(self) -> None:
+        from ..theme import all_themes
+        self.theme.clear()
+        for tid, c in all_themes().items():
+            self.theme.addItem(c.name, tid)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(self.p.theme)))
+
+    def _identities(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.addWidget(QLabel(_("Una identidad agrupa nick, nicks alternativos, usuario y nombre real. Asígnala a "
+                             "varias redes desde «Editar red».")))
+        self.ident_table = QTableWidget(0, 5)
+        self.ident_table.setHorizontalHeaderLabels([_("Nombre"), _("Nick"), _("Alternativos"), _("Usuario"), _("Nombre real")])
+        self.ident_table.verticalHeader().setVisible(False)
+        self.ident_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self._ident_ids = []
+        for ident in self.cfg.identities:
+            self._add_ident_row(ident.id, ident.name, ident.nick, " ".join(ident.alt_nicks), ident.username,
+                                ident.realname)
+        row = QHBoxLayout()
+        add = QPushButton(_("Añadir"))
+        add.clicked.connect(lambda: self._add_ident_row("", "Nueva identidad", "xirc_user", "", "xirc", "xIRC user"))
+        rem = QPushButton(_("Eliminar"))
+        rem.clicked.connect(self._remove_ident)
+        row.addWidget(add)
+        row.addWidget(rem)
+        row.addStretch()
+        lay.addWidget(self.ident_table)
+        lay.addLayout(row)
+        return w
+
+    def _add_ident_row(self, iid, *vals) -> None:
+        r = self.ident_table.rowCount()
+        self.ident_table.insertRow(r)
+        self._ident_ids.append(iid)
+        for c, v in enumerate(vals):
+            self.ident_table.setItem(r, c, QTableWidgetItem(v))
+
+    def _remove_ident(self) -> None:
+        r = self.ident_table.currentRow()
+        if r >= 0:
+            self.ident_table.removeRow(r)
+            del self._ident_ids[r]
+
+    def _security(self) -> QWidget:
+        w = QWidget()
+        f = QFormLayout(w)
+        p = self.p
+        self.lock = self._check(_("Pedir una contraseña al abrir xIRC"), p.app_lock)
+        set_pw = QPushButton(_("Cambiar la contraseña de bloqueo…"))
+        set_pw.clicked.connect(self._set_lock_pw)
+        self.enc_history = self._check(_("Cifrar el historial guardado en el disco (con la contraseña de bloqueo)"),
+                                       self.win.manager.history.encrypted)
+        self.enc_history.setToolTip(_("Los mensajes y nicks se cifran con AES-256. Los nombres de redes y canales "
+                                      "y las fechas no se cifran. Mientras esté activo no se escriben registros "
+                                      "de texto. Si olvidas la contraseña, el historial no se puede recuperar."))
+        self.updates = self._check(_("Buscar actualizaciones al iniciar"), p.check_updates)
+        self.update_channel = QComboBox()
+        self.update_channel.addItem(_("Estable"), "stable")
+        self.update_channel.addItem(_("Beta (versiones de prueba)"), "beta")
+        self.update_channel.setCurrentIndex(0 if p.update_channel == "stable" else 1)
+        self.update_repo = QLineEdit(p.update_repo)
+        self.update_key = QLineEdit(p.update_public_key)
+        self.update_key.setPlaceholderText(_("opcional: clave pública Ed25519 adicional (base64)"))
+        self.crash = self._check(_("Mostrar un informe cuando ocurra un error inesperado"), p.crash_dialog)
+        self.mass_confirm = self._check(_("Confirmar acciones de operador sobre varios usuarios"), p.confirm_mass_actions)
+        self.sr = self._check(_("Anunciar menciones y privados a los lectores de pantalla"), p.screen_reader_announce)
+        self.kick_reasons = QPlainTextEdit("\n".join(p.kick_reasons))
+        self.kick_reasons.setMaximumHeight(110)
+        f.addRow("", self.lock)
+        f.addRow("", set_pw)
+        f.addRow("", self.enc_history)
+        f.addRow("", self.updates)
+        f.addRow(_("Canal de actualizaciones:"), self.update_channel)
+        f.addRow(_("Repositorio (GitHub):"), self.update_repo)
+        f.addRow(_("Clave de firma:"), self.update_key)
+        f.addRow("", self.crash)
+        f.addRow("", self.mass_confirm)
+        f.addRow("", self.sr)
+        f.addRow(_("Motivos de expulsión (uno por línea):"), self.kick_reasons)
+        known = self.win.manager.known_hosts.pins
+        if known:
+            lst = QLabel("Certificados de confianza fijados:\n" + "\n".join(f"  {k}  {v['fingerprint'][:23]}…"
+                                                                          for k, v in known.items()))
+            lst.setObjectName("muted")
+            lst.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            f.addRow(lst)
+        return w
+
+    def _set_lock_pw(self) -> None:
+        from .lock import ask_password, set_lock_password
+        hist = self.win.manager.history
+        old = None
+        if self.p.app_lock_hash:
+            old = ask_password(self, self.p, _("Contraseña de bloqueo actual:"))
+            if old is None:
+                return
+        prev = (self.p.app_lock_hash, self.p.app_lock_salt)
+        new = set_lock_password(self, self.p)
+        if not new:
+            return
+        if hist.encrypted:
+            try:
+                self._busy(lambda: hist.change_password(old or "", new))
+            except ValueError as exc:
+                self.p.app_lock_hash, self.p.app_lock_salt = prev
+                QMessageBox.warning(self, _("xIRC"), str(exc))
+                return
+        self.lock.setChecked(True)
+        self.win.manager.save_config()
+
+    def _busy(self, fn):
+        from PySide6.QtWidgets import QApplication
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            return fn()
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def _apply_history_encryption(self) -> bool:
+        """Turn encryption at rest on or off as the checkbox says. False = stay in the dialog."""
+        from .lock import ask_password
+        hist = self.win.manager.history
+        want = self.enc_history.isChecked()
+        if want == hist.encrypted or not hist.enabled:
+            return True
+        if want and not (self.lock.isChecked() and self.p.app_lock_hash):
+            QMessageBox.warning(self, _("xIRC"), _("Para cifrar el historial activa antes el bloqueo con contraseña"))
+            return False
+        pw = ask_password(self, self.p, _("Escribe la contraseña de bloqueo para {what} el historial:").format(
+            what=_("cifrar") if want else _("descifrar")))
+        if pw is None:
+            return False
+        try:
+            if want:
+                n = self._busy(lambda: hist.enable_encryption(pw))
+                logs = self.win.paths.logs
+                if logs.exists() and any(logs.rglob("*.log")) and QMessageBox.question(
+                        self, _("xIRC"), _("Historial cifrado ({n} mensajes). Los registros de texto antiguos siguen "
+                                           "sin cifrar en {path}. ¿Borrarlos?").format(n=n, path=logs)) == QMessageBox.Yes:
+                    for f in logs.rglob("*.log"):
+                        f.unlink()
+            else:
+                self._busy(lambda: hist.disable_encryption(pw))
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, _("xIRC"), str(exc))
+            return False
+        return True
+
+    def _pick_prefix(self, button: QPushButton, sym: str) -> None:
+        c = QColorDialog.getColor(QColor(self._prefix_values.get(sym, "#888888")), self)
+        if c.isValid():
+            self._prefix_values[sym] = c.name()
+            button.setStyleSheet(f"background:{c.name()}; color:#fff;")
+
+    def _ts_preview(self) -> None:
+        try:
+            self.ts_preview.setText(datetime.now().strftime(self.ts_format.text() or "%H:%M"))
+        except ValueError:
+            self.ts_preview.setText(_("formato no válido"))
+
+    def _chat(self) -> QWidget:
+        w = QWidget()
+        f = QFormLayout(w)
+        p = self.p
+        self.hide_joinpart = self._check(_("Ocultar entradas y salidas de usuarios"), p.hide_joinpart)
+        self.autoscroll = self._check(_("Desplazamiento automático al recibir mensajes"), p.autoscroll)
+        self.scrollback = self._spin(p.max_scrollback, 200, 100000, " líneas")
+        self.highlight_nick = self._check(_("Resaltar cuando mencionan mi nick"), p.highlight_nick)
+        self.highlight_words = QLineEdit(" ".join(p.highlight_words))
+        self.highlight_words.setPlaceholderText(_("palabras separadas por espacios"))
+        self.confirm_paste = self._check(_("Confirmar antes de pegar varias líneas"), p.confirm_multiline_paste)
+        self.open_query = self._check(_("Abrir ventana al recibir un mensaje privado"), p.open_query_on_message)
+        self.focus_query = self._check(_("Cambiar a la ventana del nuevo privado"), p.focus_new_query)
+        self.tab_suffix = QLineEdit(p.tab_completion_suffix)
+        self.url_grabber = self._check(_("Capturar las URL que aparecen en las conversaciones"), p.url_grabber)
+        self.quit_msg = QLineEdit(p.quit_message)
+        self.part_msg = QLineEdit(p.part_message)
+        self.away_msg = QLineEdit(p.away_message)
+        f.addRow("", self.hide_joinpart)
+        f.addRow("", self.autoscroll)
+        f.addRow(_("Historial en pantalla:"), self.scrollback)
+        f.addRow("", self.highlight_nick)
+        f.addRow(_("Palabras resaltadas:"), self.highlight_words)
+        f.addRow("", self.confirm_paste)
+        f.addRow("", self.open_query)
+        f.addRow("", self.focus_query)
+        f.addRow(_("Sufijo al completar nick:"), self.tab_suffix)
+        f.addRow("", self.url_grabber)
+        f.addRow(_("Mensaje de salida (QUIT):"), self.quit_msg)
+        f.addRow(_("Mensaje al salir de canal:"), self.part_msg)
+        f.addRow(_("Mensaje de ausencia:"), self.away_msg)
+        return w
+
+    def _notifications(self) -> QWidget:
+        w = QWidget()
+        f = QFormLayout(w)
+        p = self.p
+        self.n_hl = self._check(_("Notificar menciones y palabras resaltadas"), p.notify_highlight)
+        self.n_pm = self._check(_("Notificar mensajes privados"), p.notify_private)
+        self.n_unfocused = self._check(_("Solo si la ventana de xIRC no está activa"), p.notify_only_unfocused)
+        self.s_hl = self._check(_("Sonido en menciones"), p.sound_highlight)
+        self.s_pm = self._check(_("Sonido en mensajes privados"), p.sound_private)
+        self.tray = self._check(_("Icono en la bandeja del sistema"), p.tray_icon)
+        self.min_tray = self._check(_("Al cerrar la ventana, mantener xIRC en la bandeja"), p.minimize_to_tray)
+        for c in (self.n_hl, self.n_pm, self.n_unfocused, self.s_hl, self.s_pm, self.tray, self.min_tray):
+            f.addRow("", c)
+        note = QLabel(_("Las notificaciones usan la bandeja del sistema; el sonido es el aviso del sistema. "
+                      "Cada canal puede silenciarse desde su menú contextual en la lista de redes."))
+        note.setWordWrap(True)
+        note.setObjectName("muted")
+        f.addRow(note)
+        return w
+
+    def _logging(self) -> QWidget:
+        w = QWidget()
+        f = QFormLayout(w)
+        p = self.p
+        self.logging = self._check(_("Guardar las conversaciones en disco"), p.logging_enabled)
+        self.log_dir = QLabel(str(self.win.paths.logs))
+        self.log_dir.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.load_lines = self._spin(p.load_scrollback_lines, 0, 5000, " líneas")
+        f.addRow("", self.logging)
+        f.addRow(_("Carpeta:"), self.log_dir)
+        f.addRow(_("Mostrar al abrir una ventana:"), self.load_lines)
+        return w
+
+    def _dcc(self) -> QWidget:
+        w = QWidget()
+        f = QFormLayout(w)
+        p = self.p
+        self.dcc_dir = QLineEdit(p.dcc_download_dir)
+        self.dcc_dir.setPlaceholderText(str(self.win.manager.dcc.download_dir()))
+        pick = QPushButton("…")
+        pick.setFixedWidth(36)
+        from PySide6.QtWidgets import QFileDialog
+        pick.clicked.connect(lambda: self.dcc_dir.setText(
+            QFileDialog.getExistingDirectory(self, _("Carpeta de descargas"), self.dcc_dir.text()) or self.dcc_dir.text()))
+        row = QHBoxLayout()
+        row.addWidget(self.dcc_dir)
+        row.addWidget(pick)
+        self.dcc_ip = QLineEdit(p.dcc_public_ip)
+        self.dcc_ip.setPlaceholderText(_("automática (la de la conexión IRC)"))
+        self.dcc_pmin = self._spin(p.dcc_port_min, 0, 65535)
+        self.dcc_pmax = self._spin(p.dcc_port_max, 0, 65535)
+        self.dcc_pmin.setSpecialValueText(_("cualquiera"))
+        self.dcc_pmax.setSpecialValueText(_("cualquiera"))
+        self.dcc_passive = self._check(_("Usar DCC pasivo (recomendado detrás de un router/NAT)"), p.dcc_passive)
+        self.dcc_auto = self._check(_("Aceptar automáticamente los archivos que me envíen"), p.dcc_auto_accept)
+        f.addRow(_("Carpeta de descargas:"), row)
+        f.addRow(_("IP pública:"), self.dcc_ip)
+        f.addRow(_("Puerto mínimo:"), self.dcc_pmin)
+        f.addRow(_("Puerto máximo:"), self.dcc_pmax)
+        f.addRow("", self.dcc_passive)
+        f.addRow("", self.dcc_auto)
+        note = QLabel(_("Para recibir conexiones directas detrás de un router, abre/redirige el rango de puertos "
+                      "e indica tu IP pública, o usa el modo pasivo. Los archivos nunca sobrescriben otros existentes."))
+        note.setWordWrap(True)
+        note.setObjectName("muted")
+        f.addRow(note)
+        from .upload_services import UploadServicesEditor
+        self.upload_services = UploadServicesEditor(p.upload_services, self.win.manager.secrets)
+        head = QLabel(_("Servicios de subida de archivos"))
+        head.setStyleSheet("font-weight:600; margin-top:10px")
+        f.addRow(head)
+        f.addRow(self.upload_services)
+        return w
+
+    def _spelling(self) -> QWidget:
+        from ...spell import AVAILABLE_LANGUAGES, SpellChecker
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        self.spell_on = self._check(_("Revisar la ortografía mientras escribo"), self.p.spell_check)
+        lay.addWidget(self.spell_on)
+        if not SpellChecker.available():
+            lay.addWidget(QLabel(_("El corrector no está disponible: instala el paquete «pyspellchecker».")))
+        lay.addWidget(QLabel(_("Idiomas:")))
+        self.spell_langs = {}
+        for code, name in AVAILABLE_LANGUAGES.items():
+            c = self._check(name, code in self.p.spell_languages)
+            self.spell_langs[code] = c
+            lay.addWidget(c)
+        note = QLabel(_("Clic derecho sobre una palabra subrayada para ver sugerencias o añadirla a tu diccionario. "
+                      "Los nicks del canal, comandos, canales y enlaces no se revisan."))
+        note.setWordWrap(True)
+        note.setObjectName("muted")
+        lay.addWidget(note)
+        lay.addStretch()
+        return w
+
+    def _shortcuts(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        self.sc_table = QTableWidget(len(ACTIONS), 2)
+        self.sc_table.setHorizontalHeaderLabels([_("Acción"), _("Atajo")])
+        self.sc_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.sc_table.verticalHeader().setVisible(False)
+        self.sc_edits = {}
+        for r, a in enumerate(ACTIONS):
+            item = QTableWidgetItem(a.label)
+            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            self.sc_table.setItem(r, 0, item)
+            edit = QKeySequenceEdit(QKeySequence(shortcut_for(a.id, self.p.shortcuts)))
+            self.sc_table.setCellWidget(r, 1, edit)
+            self.sc_edits[a.id] = edit
+        reset = QPushButton(_("Restaurar valores por defecto"))
+        reset.clicked.connect(lambda: [e.setKeySequence(QKeySequence(a.default))
+                                       for a in ACTIONS for i, e in self.sc_edits.items() if i == a.id])
+        lay.addWidget(self.sc_table)
+        lay.addWidget(reset)
+        lay.addWidget(QLabel(_("Otros atajos: Tab completa nicks/comandos, ↑/↓ historial, Alt+1…9 ventanas, "
+                             "Ctrl+B/I/U/K/O insertan negrita/cursiva/subrayado/color/reset.")))
+        return w
+
+    def _aliases(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.addWidget(QLabel(_("Un alias por línea: nombre = expansión. Variables: $1 $2 … $1- $* $nick $chan. "
+                             "Usa «\\n» para encadenar varios comandos.")))
+        escaped_nl = "\\n"
+        text = "\n".join(k + " = " + v.replace("\n", escaped_nl) for k, v in sorted(self.cfg.aliases.items()))
+        self.aliases = QPlainTextEdit(text)
+        lay.addWidget(self.aliases)
+        return w
+
+    def _ignores(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        self.ign = QTableWidget(0, 2)
+        self.ign.setHorizontalHeaderLabels([_("Máscara (nick!user@host)"), _("Tipos")])
+        self.ign.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.ign.verticalHeader().setVisible(False)
+        for r in self.cfg.ignores:
+            self._add_ignore_row(r.mask, " ".join(r.types))
+        row = QHBoxLayout()
+        add = QPushButton(_("Añadir"))
+        add.clicked.connect(lambda: self._add_ignore_row("nick!*@*", "all"))
+        rem = QPushButton(_("Eliminar"))
+        rem.clicked.connect(lambda: self.ign.removeRow(self.ign.currentRow()) if self.ign.currentRow() >= 0 else None)
+        row.addWidget(add)
+        row.addWidget(rem)
+        row.addStretch()
+        lay.addWidget(self.ign)
+        lay.addLayout(row)
+        lay.addWidget(QLabel("Tipos: " + ", ".join(IGNORE_TYPES)))
+        return w
+
+    def _add_ignore_row(self, mask: str, types: str) -> None:
+        r = self.ign.rowCount()
+        self.ign.insertRow(r)
+        self.ign.setItem(r, 0, QTableWidgetItem(mask))
+        self.ign.setItem(r, 1, QTableWidgetItem(types))
+
+    def _advanced(self) -> QWidget:
+        w = QWidget()
+        f = QFormLayout(w)
+        p = self.p
+        self.ctcp_version = self._check(_("Responder a CTCP VERSION"), p.ctcp_version_reply)
+        self.flood_burst = self._spin(p.flood_burst, 1, 50, " líneas")
+        self.flood_rate = QDoubleSpinBox()
+        self.flood_rate.setRange(0.2, 20)
+        self.flood_rate.setValue(p.flood_rate)
+        self.flood_rate.setSuffix(" líneas/s")
+        self.plugins_autoload = self._check(_("Cargar al iniciar los plugins de la carpeta de plugins"),
+                                            p.plugins_autoload)
+        self.catalog_url = QLineEdit(p.plugin_catalog_url)
+        f.addRow(_("Catálogo de plugins:"), self.catalog_url)
+        f.addRow("", self.ctcp_version)
+        f.addRow("", self.plugins_autoload)
+        f.addRow(_("Ráfaga de envío permitida:"), self.flood_burst)
+        f.addRow(_("Ritmo de envío sostenido:"), self.flood_rate)
+        note = QLabel(_("El control de envío evita que el servidor te expulse por «flood». Los cambios se "
+                      "aplican en la siguiente conexión."))
+        note.setWordWrap(True)
+        note.setObjectName("muted")
+        f.addRow(note)
+        return w
+
+    # -------------------------------------------------------------- save
+    def _save(self) -> None:
+        p = self.p
+        try:
+            datetime.now().strftime(self.ts_format.text() or "%H:%M")
+        except ValueError:
+            QMessageBox.warning(self, _("xIRC"), _("El formato de hora no es válido"))
+            return
+        aliases = {}
+        for line in self.aliases.toPlainText().splitlines():
+            if not line.strip():
+                continue
+            name, sep, body = line.partition("=")
+            name = name.strip().lstrip("/").lower()
+            if not sep or not name or " " in name or not body.strip():
+                QMessageBox.warning(self, _("xIRC"), f"Alias no válido: {line}")
+                return
+            aliases[name] = body.strip().replace("\\n", "\n")
+        ignores = []
+        for r in range(self.ign.rowCount()):
+            mask = (self.ign.item(r, 0).text() if self.ign.item(r, 0) else "").strip()
+            types = (self.ign.item(r, 1).text() if self.ign.item(r, 1) else "all").split() or ["all"]
+            if not mask:
+                continue
+            bad = [t for t in types if t not in IGNORE_TYPES]
+            if bad or " " in mask:
+                QMessageBox.warning(self, _("xIRC"), f"Regla de ignorado no válida: {mask} {' '.join(types)}")
+                return
+            ignores.append(IgnoreRule(mask, types))
+        ip = self.dcc_ip.text().strip()
+        if ip:
+            from ...core.dcc import DccError, decode_ip
+            try:
+                decode_ip(ip)
+            except DccError:
+                QMessageBox.warning(self, _("xIRC"), _("La IP pública para DCC no es válida"))
+                return
+        if self.dcc_pmin.value() > self.dcc_pmax.value():
+            QMessageBox.warning(self, _("xIRC"), _("El puerto DCC mínimo es mayor que el máximo"))
+            return
+        langs = [c for c, box in self.spell_langs.items() if box.isChecked()]
+        if self.spell_on.isChecked() and not langs:
+            QMessageBox.warning(self, _("xIRC"), _("Elige al menos un idioma para el corrector"))
+            return
+        shortcuts = {}
+        seen = {}
+        for aid, edit in self.sc_edits.items():
+            seq = edit.keySequence().toString()
+            if seq and seq in seen:
+                QMessageBox.warning(self, _("xIRC"), f"El atajo {seq} está repetido")
+                return
+            if seq:
+                seen[seq] = aid
+            shortcuts[aid] = seq
+        idents = []
+        from ...config.settings import Identity, valid_nick
+        for r in range(self.ident_table.rowCount()):
+            vals = [(self.ident_table.item(r, c).text() if self.ident_table.item(r, c) else "").strip() for c in range(5)]
+            if not valid_nick(vals[1]) or any(not valid_nick(n) for n in vals[2].split()):
+                QMessageBox.warning(self, _("xIRC"), f"Identidad «{vals[0]}»: nick no válido")
+                return
+            iid = self._ident_ids[r] or None
+            ident = Identity(name=vals[0] or vals[1], nick=vals[1], alt_nicks=vals[2].split(),
+                             username=vals[3] or "xirc", realname=vals[4] or vals[1])
+            if iid:
+                ident.id = iid
+            idents.append(ident)
+        if self.lock.isChecked() and not p.app_lock_hash:
+            QMessageBox.warning(self, _("xIRC"), _("Define primero la contraseña de bloqueo"))
+            return
+        if not self.lock.isChecked() and self.win.manager.history.encrypted and self.enc_history.isChecked():
+            QMessageBox.warning(self, _("xIRC"), _("El historial está cifrado con la contraseña de bloqueo: "
+                                                  "desactiva antes el cifrado del historial"))
+            return
+        if not self._apply_history_encryption():
+            return
+        p.theme = self.theme.currentData()
+        p.accent_color = "" if self.accent_default.isChecked() else self.accent.text()
+        p.language = self.language.currentData()
+        p.compact_mode = self.compact.isChecked()
+        p.ui_scale = self.scale.value()
+        p.message_style = self.style.currentData()
+        p.show_avatars = self.avatars.isChecked()
+        p.collapse_joinpart = self.collapse.isChecked()
+        p.link_previews = self.previews.currentData()
+        p.image_previews = self.image_previews.isChecked()
+        p.preview_auto_known_only = self.preview_known.isChecked()
+        p.send_typing = self.send_typing.isChecked()
+        p.show_typing = self.show_typing.isChecked()
+        p.emoji_completion = self.emoji.isChecked()
+        p.app_lock = self.lock.isChecked()
+        p.check_updates = self.updates.isChecked()
+        p.update_channel = self.update_channel.currentData()
+        p.update_repo = self.update_repo.text().strip()
+        p.update_public_key = self.update_key.text().strip()
+        p.crash_dialog = self.crash.isChecked()
+        p.confirm_mass_actions = self.mass_confirm.isChecked()
+        p.screen_reader_announce = self.sr.isChecked()
+        p.kick_reasons = [l.strip() for l in self.kick_reasons.toPlainText().splitlines() if l.strip()]
+        self.cfg.identities[:] = idents
+        p.font_family = "" if self.font_default.isChecked() else self.font.currentFont().family()
+        p.chat_monospace = self.chat_mono.isChecked()
+        p.font_size = self.font_size.value()
+        p.ui_font_size = self.ui_font_size.value()
+        p.show_timestamps = self.timestamps.isChecked()
+        p.timestamp_format = self.ts_format.text() or "%H:%M"
+        p.nick_format = self.nick_format.text() if "{nick}" in self.nick_format.text() else "<{nick}>"
+        p.colored_nicks = self.colored_nicks.isChecked()
+        p.show_mode_prefix = self.show_prefix.isChecked()
+        p.render_irc_colors = self.irc_colors.isChecked()
+        p.prefix_colors = dict(self._prefix_values)
+        p.hide_joinpart = self.hide_joinpart.isChecked()
+        p.autoscroll = self.autoscroll.isChecked()
+        p.max_scrollback = self.scrollback.value()
+        p.highlight_nick = self.highlight_nick.isChecked()
+        p.highlight_words = self.highlight_words.text().split()
+        p.confirm_multiline_paste = self.confirm_paste.isChecked()
+        p.open_query_on_message = self.open_query.isChecked()
+        p.focus_new_query = self.focus_query.isChecked()
+        p.tab_completion_suffix = self.tab_suffix.text()
+        p.quit_message = self.quit_msg.text()
+        p.part_message = self.part_msg.text()
+        p.away_message = self.away_msg.text()
+        p.notify_highlight = self.n_hl.isChecked()
+        p.notify_private = self.n_pm.isChecked()
+        p.notify_only_unfocused = self.n_unfocused.isChecked()
+        p.sound_highlight = self.s_hl.isChecked()
+        p.sound_private = self.s_pm.isChecked()
+        p.tray_icon = self.tray.isChecked()
+        p.minimize_to_tray = self.min_tray.isChecked()
+        p.logging_enabled = self.logging.isChecked()
+        p.load_scrollback_lines = self.load_lines.value()
+        p.shortcuts = shortcuts
+        p.ctcp_version_reply = self.ctcp_version.isChecked()
+        p.flood_burst = self.flood_burst.value()
+        p.url_grabber = self.url_grabber.isChecked()
+        p.dcc_download_dir = self.dcc_dir.text().strip()
+        p.dcc_public_ip = ip
+        p.dcc_port_min = self.dcc_pmin.value()
+        p.dcc_port_max = self.dcc_pmax.value()
+        p.dcc_passive = self.dcc_passive.isChecked()
+        p.dcc_auto_accept = self.dcc_auto.isChecked()
+        p.upload_services = self.upload_services.save()
+        p.spell_check = self.spell_on.isChecked()
+        p.spell_languages = langs or p.spell_languages
+        p.plugin_catalog_url = self.catalog_url.text().strip() or p.plugin_catalog_url
+        p.plugins_autoload = self.plugins_autoload.isChecked()
+        p.flood_rate = self.flood_rate.value()
+        self.cfg.aliases.clear()
+        self.cfg.aliases.update(aliases)
+        self.cfg.ignores[:] = ignores
+        self.win.manager.apply_preferences()
+        self.win.apply_preferences()
+        self.accept()

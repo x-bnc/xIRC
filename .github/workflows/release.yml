@@ -1,0 +1,67 @@
+name: Publicar versión
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Linux — rueda, sdist, .deb y ejecutable
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 dpkg-dev
+          SKIP_TESTS=1 sh scripts/build.sh
+          sh packaging/debian/build-deb.sh
+          python -m PyInstaller --noconfirm packaging/pyinstaller/xirc.spec
+          tar -C dist -czf dist/xirc-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz xirc && rm -rf dist/xirc
+      - name: Windows — ejecutable e instalador
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          python -m PyInstaller --noconfirm packaging/pyinstaller/xirc.spec
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/xirc.iss
+          Remove-Item -Recurse -Force dist/xirc
+      - name: macOS — xIRC.app y .dmg
+        if: runner.os == 'macOS'
+        run: |
+          python -m PyInstaller --noconfirm packaging/pyinstaller/xirc.spec
+          hdiutil create -volname xIRC -srcfolder dist/xIRC.app -ov -format UDZO dist/xIRC-${GITHUB_REF_NAME#v}.dmg
+          rm -rf dist/xirc dist/xIRC.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.os }}
+          path: dist/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Firmar y calcular SHA256SUMS
+        env:
+          GPG_KEY: ${{ secrets.GPG_KEY_ID }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          XIRC_UPDATE_SIGNING_KEY: ${{ secrets.XIRC_UPDATE_SIGNING_KEY }}
+        run: |
+          pip install cryptography
+          if [ -n "$GPG_PRIVATE_KEY" ]; then echo "$GPG_PRIVATE_KEY" | gpg --batch --import; fi
+          sh packaging/signing/sign-release.sh dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          prerelease: ${{ contains(github.ref_name, '-') }}

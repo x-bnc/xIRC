@@ -1,0 +1,82 @@
+{
+ "catalog": 1,
+ "plugins": [
+  {
+   "id": "contador",
+   "name": "contador",
+   "version": "1.0",
+   "description": "Cuenta los mensajes de cada canal (/contador)",
+   "language": "javascript",
+   "file": "contador.js",
+   "url": "https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/contador.js",
+   "sha256": "b359901ab20cba5527b641282c5f75351ec128a1102032a9d5178fb2ff3bdeb8",
+   "permissions": [
+    "commands",
+    "read"
+   ],
+   "api": 1
+  },
+  {
+   "id": "dados",
+   "name": "dados",
+   "version": "1.0",
+   "description": "Tira un dado: /dados 20 o «!dados» en un canal",
+   "language": "lua",
+   "file": "dados.lua",
+   "url": "https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/dados.lua",
+   "sha256": "bfdf00ac313d6e24e1f515c4170fb80410a4fcc2e8c81b2171542d50b880bb8a",
+   "permissions": [
+    "commands",
+    "read",
+    "send"
+   ],
+   "api": 1
+  },
+  {
+   "id": "estadisticas",
+   "name": "Estadísticas",
+   "version": "1.0",
+   "description": "Cuenta los mensajes de cada nick por canal (/top)",
+   "language": "python",
+   "file": "estadisticas.py",
+   "url": "https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/estadisticas.py",
+   "sha256": "fed7fd113b135a5905912f38bdd5220245f20bd2429eeac201afb488e1ad585b",
+   "permissions": [
+    "commands",
+    "read"
+   ],
+   "api": 1
+  },
+  {
+   "id": "ocultar_bots",
+   "name": "Ocultar bots",
+   "version": "1.0",
+   "description": "Oculta los mensajes de los nicks indicados (/bots)",
+   "language": "python",
+   "file": "ocultar_bots.py",
+   "url": "https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/ocultar_bots.py",
+   "sha256": "f805fe2390f4eb7123347978eed1d901bf0961ca0ad59ed63588068e4f1d61b5",
+   "permissions": [
+    "commands",
+    "read"
+   ],
+   "api": 1
+  },
+  {
+   "id": "respuesta_ausente",
+   "name": "Respuesta de ausencia",
+   "version": "1.0",
+   "description": "Responde automáticamente a los privados cuando estás ausente (/ausente)",
+   "language": "python",
+   "file": "respuesta_ausente.py",
+   "url": "https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/respuesta_ausente.py",
+   "sha256": "1b82cf4446ac2b5a4dc917a929c99fa8535b9e4d5dae5fdbb6d4062ce6ea8843",
+   "permissions": [
+    "commands",
+    "read",
+    "send"
+   ],
+   "api": 1
+  }
+ ]
+}

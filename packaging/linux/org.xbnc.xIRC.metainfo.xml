@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.xbnc.xIRC</id>
+  <name>xIRC</name>
+  <summary>Modern IRC client, made for xBNC</summary>
+  <summary xml:lang="es">Cliente IRC moderno, hecho para xBNC</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="org.xbnc"><name>xBNC project</name></developer>
+  <url type="homepage">https://xbnc.org</url>
+  <url type="help">https://xbnc.org/wiki/</url>
+  <description>
+    <p>xIRC is a desktop IRC client with IRCv3, verified TLS, SASL, history search, mIRC-style scripting,
+    Python plugins, DCC and first-class support for the xBNC bouncer.</p>
+    <p xml:lang="es">xIRC es un cliente IRC de escritorio con IRCv3, TLS verificado, SASL, búsqueda en el historial,
+    scripting estilo mIRC, plugins en Python, DCC e integración completa con el bouncer xBNC.</p>
+  </description>
+  <launchable type="desktop-id">org.xbnc.xIRC.desktop</launchable>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+  <releases><release version="1.0.0" date="2026-12-19"/></releases>
+</component>

@@ -1,0 +1,34 @@
+# Flatpak manifest for xIRC (Flathub-ready layout).
+# Build:  flatpak-builder --user --install build-dir packaging/flatpak/org.xbnc.xIRC.yml
+# Python dependencies are generated with flatpak-pip-generator:
+#   flatpak-pip-generator --runtime org.kde.Sdk//6.8 platformdirs keyring pyspellchecker cryptography lupa -o python-deps
+app-id: org.xbnc.xIRC
+runtime: org.kde.Platform
+runtime-version: "6.8"
+sdk: org.kde.Sdk
+base: io.qt.PySide.BaseApp
+base-version: "6.8"
+command: xirc-gui
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --filesystem=xdg-download
+modules:
+  - python-deps.json
+  - name: xirc
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-deps --no-build-isolation --prefix=/app .
+      - install -Dm644 packaging/linux/xirc.desktop /app/share/applications/org.xbnc.xIRC.desktop
+      - sed -i 's/^Icon=.*/Icon=org.xbnc.xIRC/' /app/share/applications/org.xbnc.xIRC.desktop
+      - for s in 16 24 32 48 64 128 256 512; do install -Dm644 packaging/icons/xirc-$s.png /app/share/icons/hicolor/${s}x${s}/apps/org.xbnc.xIRC.png; done
+      - install -Dm644 packaging/linux/org.xbnc.xIRC.metainfo.xml /app/share/metainfo/org.xbnc.xIRC.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..

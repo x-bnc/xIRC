@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xirc"
+version = "1.0.0"
+description = "xIRC — cliente IRC moderno, multiplataforma y de código abierto"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.10"
+authors = [{ name = "xBNC project" }]
+
+keywords = ["irc", "chat", "ircv3", "client", "qt"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: X11 Applications :: Qt",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Communications :: Chat :: Internet Relay Chat",
+]
+dependencies = [
+  "PySide6-Essentials>=6.5",
+  "platformdirs>=3.0",
+  "keyring>=24.0",
+  "pyspellchecker>=0.7",
+  "cryptography>=43",
+  "lupa>=2.0",
+]
+
+[project.urls]
+Homepage = "https://xbnc.org"
+Documentation = "https://xbnc.org/wiki/"
+"xBNC" = "https://github.com/x-bnc/xbnc"
+
+[project.optional-dependencies]
+test = ["pytest>=7.4", "pytest-asyncio>=0.23", "trustme>=1.1", "hypothesis>=6.80"]
+build = ["pyinstaller>=6.0", "build>=1.0"]
+
+[project.scripts]
+xirc = "xirc.app:main"
+
+[project.gui-scripts]
+xirc-gui = "xirc.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+xirc = ["resources/*", "locales/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q"

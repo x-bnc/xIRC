@@ -1,0 +1,25 @@
+# Real IRC servers for the integration tests:
+#   docker compose -f tests/integration/docker-compose.yml up -d
+#   XIRC_IT_SERVERS=127.0.0.1:6667,127.0.0.1:6668,127.0.0.1:4441,127.0.0.1:4442,127.0.0.1:4445,127.0.0.1:4447 \
+#     QT_QPA_PLATFORM=offscreen python -m pytest tests/integration
+# The irccom/* images are the IRC Foundation's test images (https://github.com/ircdocs/test-servers).
+# Solanum has no maintained image; Charybdis is the server it was forked from.
+services:
+  ergo:
+    image: ghcr.io/ergochat/ergo:stable
+    ports: ["6667:6667"]
+  inspircd:
+    image: inspircd/inspircd-docker:latest
+    ports: ["6668:6667"]
+  unrealircd:
+    image: irccom/unreal4:latest
+    ports: ["4441:4441"]
+  hybrid:
+    image: irccom/ircd-hybrid:latest
+    ports: ["4442:4442"]
+  ngircd:
+    image: irccom/ngircd:latest
+    ports: ["4445:4445"]
+  charybdis:
+    image: irccom/charybdis:latest
+    ports: ["4447:4447"]
