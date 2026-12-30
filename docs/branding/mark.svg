@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="581" height="264" viewBox="25.38 6.00 580.83 264.00"><defs>
+  <linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9ff3c"/><stop offset="1" stop-color="#9be51e"/></linearGradient>
+  <linearGradient id="gBot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd422"/><stop offset="1" stop-color="#14a31d"/></linearGradient>
+  <linearGradient id="wTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eceef0"/></linearGradient>
+  <linearGradient id="wBot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2d6da"/><stop offset="1" stop-color="#a7adb3"/></linearGradient>
+  <linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="0" y1="18.0" x2="0" y2="258.0">
+    <stop offset="0" stop-color="#ffffff"/><stop offset="0.46" stop-color="#f0f2f3"/>
+    <stop offset="0.54" stop-color="#d6dade"/><stop offset="1" stop-color="#b3b9bf"/></linearGradient>
+</defs><path d="M263.62,8.00 L27.38,8.00 L183.38,138.00 L27.38,268.00 L263.62,268.00 L348.85,196.97 L436.46,268.00 L604.21,268.00 L443.88,138.00 L604.21,8.00 L436.46,8.00 L348.85,79.03 Z" fill="#0e0f0e"/><path d="M440.00,18.00 L576.00,18.00 L428.00,138.00 L576.00,258.00 L440.00,258.00 L292.00,138.00 Z" fill="url(#wBot)"/><path d="M440.00,18.00 L576.00,18.00 L428.00,138.00 L292.00,138.00 Z" fill="url(#wTop)"/><path d="M27.38,8.00 L183.38,138.00 L27.38,268.00 L263.62,268.00 L419.62,138.00 L263.62,8.00 Z" fill="#0e0f0e"/><path d="M55.00,18.00 L260.00,18.00 L404.00,138.00 L260.00,258.00 L55.00,258.00 L199.00,138.00 Z" fill="url(#gBot)"/><path d="M55.00,18.00 L260.00,18.00 L404.00,138.00 L199.00,138.00 Z" fill="url(#gTop)"/></svg>

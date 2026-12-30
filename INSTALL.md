@@ -151,6 +151,8 @@ your own build in a repository, change them in `packaging/`.
 
 ```sh
 pip install -r requirements-dev.txt
+# only after changing the logo (needs: pip install shapely playwright && python -m playwright install chromium):
+# python scripts/make_logo.py && python scripts/make_tray_icons.py
 python scripts/gen_icons.py                       # .ico/.icns/.png icons
 pyinstaller --noconfirm packaging/pyinstaller/xirc.spec
 ```
