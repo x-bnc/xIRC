@@ -18,7 +18,7 @@ def _profile(tmp_path):
     cfg.networks = [net]
     cfg.preferences.upload_services = [{"name": "myhost"}]
     store.save(cfg)
-    (paths.logs / "chat.log").write_text("hola")
+    (paths.logs / "chat.log").write_text("hola", encoding="utf-8")
     return paths, cfg, net
 
 
@@ -49,7 +49,7 @@ def test_purge_keeps_the_environment_it_runs_from(tmp_path, monkeypatch):
     paths, cfg, _net = _profile(tmp_path)
     venv = paths.data / "venv"
     (venv / "bin").mkdir(parents=True)
-    (venv / "bin" / "python").write_text("")
+    (venv / "bin" / "python").write_text("", encoding="utf-8")
     monkeypatch.setattr("sys.prefix", str(venv))
     purge(paths, cfg, SecretStore(use_keyring=False))
     assert (venv / "bin" / "python").exists()
@@ -68,7 +68,7 @@ def test_portable_edition_keeps_its_data_next_to_it(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "executable", str(exe))
     monkeypatch.delenv("XIRC_HOME", raising=False)
     assert paths_mod.portable_root() is None                      # no marker: the user's profile
-    (exe.parent / "portable.txt").write_text("portable")
+    (exe.parent / "portable.txt").write_text("portable", encoding="utf-8")
     p = paths_mod.Paths.default()
     assert p.config == exe.parent / "xirc-data" / "config" and p.data == exe.parent / "xirc-data" / "data"
 

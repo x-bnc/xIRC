@@ -1,4 +1,4 @@
-# Builds xIRC on Windows: tests + wheel + PyInstaller executable + installer (if Inno Setup is installed)
+﻿# Builds xIRC on Windows: tests + wheel + PyInstaller executable + installer (if Inno Setup is installed)
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 $env:QT_QPA_PLATFORM = "offscreen"

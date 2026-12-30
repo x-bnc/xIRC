@@ -155,6 +155,7 @@ class Manager:
         self.loop.call_soon_threadsafe(self.loop.stop)
         if self._thread:
             self._thread.join(timeout)
+        self.history.close()
 
     # ------------------------------------------------------------ events
     def _emit(self, event: ev.Event) -> None:

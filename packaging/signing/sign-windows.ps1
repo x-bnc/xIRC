@@ -1,4 +1,4 @@
-# Authenticode signature for the Windows files of xIRC (release.yml runs it; it also works by hand).
+﻿# Authenticode signature for the Windows files of xIRC (release.yml runs it; it also works by hand).
 #   sign-windows.ps1 FILE...       signs and verifies each file
 # Credentials come only from environment variables (GitHub secrets), never from the repository:
 #   WINDOWS_CERT_PFX_BASE64   the code-signing certificate (.pfx) in base64

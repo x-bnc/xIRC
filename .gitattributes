@@ -1,0 +1,15 @@
+# The same bytes on every system: files are kept with LF line endings, also when they are checked out on Windows
+# (GitHub's Windows machines and many Windows users have core.autocrlf on). The plugin catalog checks each file
+# by its SHA-256, and the release checks its checksums: a CRLF copy would not match.
+* text=auto eol=lf
+
+# Never touched
+*.png  binary
+*.ico  binary
+*.icns binary
+*.webp binary
+*.woff2 binary
+*.whl  binary
+*.zip  binary
+*.gz   binary
+*.qm   binary

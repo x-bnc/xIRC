@@ -39,14 +39,14 @@ def test_config_never_contains_passwords(tmp_path):
     store = ConfigStore(tmp_path)
     cfg = Config(networks=[NetworkConfig(name="x", servers=[ServerEntry("a.b", 6697)], has_auth_password=True)])
     store.save(cfg)
-    text = store.path.read_text()
+    text = store.path.read_text(encoding="utf-8")
     import re
     assert not re.search(r'"(?!has_)[a-z_]*password"', text)
 
 
 def test_corrupt_config_is_backed_up(tmp_path):
     store = ConfigStore(tmp_path)
-    store.path.write_text("{not json")
+    store.path.write_text("{not json", encoding="utf-8")
     cfg = store.load()
     assert cfg.networks
     assert (tmp_path / "config.json.corrupt").exists()
@@ -66,7 +66,7 @@ def test_export_import_strips_secret_flags(tmp_path):
     ConfigStore.export_to(cfg, tmp_path / "e.json")
     imported = ConfigStore.import_from(tmp_path / "e.json")
     assert imported.networks[0].has_auth_password is False
-    assert "window" not in json.loads((tmp_path / "e.json").read_text())
+    assert "window" not in json.loads((tmp_path / "e.json").read_text(encoding="utf-8"))
 
 
 def test_network_validation():

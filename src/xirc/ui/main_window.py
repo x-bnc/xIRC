@@ -690,11 +690,11 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._update_header()
 
     def _ev_ChatLine(self, e: ev.ChatLine) -> None:
-        key = e.key
-        if key == ACTIVE:
-            key = self.current[1] if self.current and self.current[0] == e.network_id else SERVER
-        buf = self.buffers.get((e.network_id, key)) or self._ensure_buffer(
-            e.network_id, key, live_from=None if e.history else e.time)
+        window = e.key
+        if window == ACTIVE:
+            window = self.current[1] if self.current and self.current[0] == e.network_id else SERVER
+        since = None if e.history else e.time
+        buf = self.buffers.get((e.network_id, window)) or self._ensure_buffer(e.network_id, window, live_from=since)
         buf.records.append(e)
         if self.prefs.url_grabber and not e.history and e.kind in MESSAGE_KINDS | {"topic"}:
             self._grab_urls(e, buf)
@@ -702,7 +702,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             buf.note_speaker(e.nick)
         if not self._visible_line(buf, e):
             return
-        is_current = self.current == (e.network_id, key)
+        is_current = self.current == (e.network_id, window)
         follow = is_current and self.chat.at_bottom() and self.prefs.autoscroll
         self._append_line(buf, e)
         if follow:

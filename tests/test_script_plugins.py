@@ -107,12 +107,12 @@ async def test_js_plugin_lifecycle(tmp_path):
 def test_lua_sandbox_and_permissions(tmp_path):
     d = tmp_path / "plugins"
     d.mkdir()
-    (d / "malo.lua").write_text('function setup(x) os.execute("echo hola") end')
-    (d / "python.lua").write_text('function setup(x) local c = x.__class__ end')
+    (d / "malo.lua").write_text('function setup(x) os.execute("echo hola") end', encoding="utf-8")
+    (d / "python.lua").write_text('function setup(x) local c = x.__class__ end', encoding="utf-8")
     (d / "sinpermiso.lua").write_text('plugin = {permissions = {"read"}}\n'
-                                      'function setup(x) x.hook_command("z", function() end) end')
-    (d / "sintaxis.lua").write_text('function setup(x)')
-    (d / "nosetup.lua").write_text('x = 1')
+                                      'function setup(x) x.hook_command("z", function() end) end', encoding="utf-8")
+    (d / "sintaxis.lua").write_text('function setup(x)', encoding="utf-8")
+    (d / "nosetup.lua").write_text('x = 1', encoding="utf-8")
     h = PluginHarness(tmp_path)
     errors = h.plugins.autoload()
     assert len(errors) == 5 and not h.plugins.plugins
@@ -122,10 +122,10 @@ def test_lua_sandbox_and_permissions(tmp_path):
 def test_js_sandbox(tmp_path):
     d = tmp_path / "plugins"
     d.mkdir()
-    (d / "require.js").write_text("function setup(x) { require('fs'); }")
+    (d / "require.js").write_text("function setup(x) { require('fs'); }", encoding="utf-8")
     (d / "sinpermiso.js").write_text('var plugin = {permissions: ["read"]};\n'
-                                     'function setup(x) { x.hook_command("z", function(){}); }')
-    (d / "sintaxis.js").write_text("function setup(x) {")
+                                     'function setup(x) { x.hook_command("z", function(){}); }', encoding="utf-8")
+    (d / "sintaxis.js").write_text("function setup(x) {", encoding="utf-8")
     h = PluginHarness(tmp_path)
     errors = h.plugins.autoload()
     assert len(errors) == 3 and not h.plugins.plugins
@@ -137,8 +137,8 @@ def test_lua_endless_loop_is_stopped(tmp_path, monkeypatch):
     monkeypatch.setattr(script_plugins, "CALL_LIMIT", 0.3)
     d = tmp_path / "plugins"
     d.mkdir()
-    (d / "bucle.lua").write_text("function setup(x) while true do end end")
-    (d / "bucle_carga.lua").write_text("local i = 0 while true do i = i + 1 end")
+    (d / "bucle.lua").write_text("function setup(x) while true do end end", encoding="utf-8")
+    (d / "bucle_carga.lua").write_text("local i = 0 while true do i = i + 1 end", encoding="utf-8")
     h = PluginHarness(tmp_path)
     errors = h.plugins.autoload()
     assert len(errors) == 2 and all("se detuvo" in e for e in errors)
@@ -165,8 +165,8 @@ def test_plugin_catalog(tmp_path):
     src = tmp_path / "srv"
     src.mkdir()
     good = 'plugin = {name = "D", version = "1.1", permissions = {"commands"}}\nfunction setup(x) end\n'
-    (src / "dados.lua").write_text(good)
-    (src / "malo.lua").write_text('plugin = {permissions = {"commands", "send"}}\nfunction setup(x) end\n')
+    (src / "dados.lua").write_text(good, encoding="utf-8")
+    (src / "malo.lua").write_text('plugin = {permissions = {"commands", "send"}}\nfunction setup(x) end\n', encoding="utf-8")
     sha = lambda p: hashlib.sha256((src / p).read_bytes()).hexdigest()  # noqa: E731
     index = {"catalog": 1, "plugins": [
         {"id": "dados", "version": "1.1", "language": "lua", "url": "dados.lua", "sha256": sha("dados.lua"),
@@ -174,7 +174,7 @@ def test_plugin_catalog(tmp_path):
         {"id": "malo", "language": "lua", "url": "malo.lua", "sha256": sha("malo.lua"), "permissions": ["commands"]},
         {"id": "otro", "language": "lua", "url": "dados.lua", "sha256": "0" * 64, "permissions": ["commands"]},
         {"id": "futuro", "language": "lua", "url": "x.lua", "sha256": "0" * 64, "api": 99}]}
-    (src / "index.json").write_text(json.dumps(index))
+    (src / "index.json").write_text(json.dumps(index), encoding="utf-8")
     srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(src)))
     srv.RequestHandlerClass.log_message = lambda *a: None
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -182,7 +182,7 @@ def test_plugin_catalog(tmp_path):
         entries = {e.id: e for e in fetch_index(f"http://127.0.0.1:{srv.server_port}/index.json")}
         assert set(entries) == {"dados", "malo", "otro"}          # api 99 is not offered
         dest = install(entries["dados"], tmp_path / "plugins")
-        assert dest.read_text() == good
+        assert dest.read_text(encoding="utf-8") == good
         with pytest.raises(CatalogError, match="permisos"):
             install(entries["malo"], tmp_path / "plugins")
         with pytest.raises(CatalogError, match="sha256"):

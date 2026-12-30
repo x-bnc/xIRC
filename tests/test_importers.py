@@ -29,9 +29,9 @@ S=irc.other.example
 
 
 def test_hexchat(tmp_path):
-    (tmp_path / "servlist.conf").write_text(SERVLIST)
+    (tmp_path / "servlist.conf").write_text(SERVLIST, encoding="utf-8")
     (tmp_path / "hexchat.conf").write_text("irc_nick1 = globalnick\nirc_nick2 = globalnick_\nirc_user_name = gu\n"
-                                           "irc_real_name = Global Name\n")
+                                           "irc_real_name = Global Name\n", encoding="utf-8")
     r = importers.import_hexchat(tmp_path)
     a, b = (i.network for i in r.networks)
     assert [(s.host, s.port, s.tls) for s in a.servers] == [("irc.example.org", 6697, True),
@@ -44,13 +44,13 @@ def test_hexchat(tmp_path):
 
 
 def test_mirc(tmp_path):
-    (tmp_path / "mirc.ini").write_text("[mirc]\nnick=mnick\nanick=mnick2\nuser=M Real\n")
+    (tmp_path / "mirc.ini").write_text("[mirc]\nnick=mnick\nanick=mnick2\nuser=M Real\n", encoding="utf-8")
     (tmp_path / "servers.ini").write_text(
         "[servers]\nn0=ExampleNet: RandomSERVER:irc.example.org:+6697GROUP:ExampleNet\n"
         "n1=ExampleNet: TwoSERVER:irc2.example.org:6660-6669,7000GROUP:ExampleNet\n"
-        "n2=SoloSERVER:irc.solo.example:6667GROUP:SoloNet\n")
+        "n2=SoloSERVER:irc.solo.example:6667GROUP:SoloNet\n", encoding="utf-8")
     (tmp_path / "aliases.ini").write_text("[aliases]\nn0=/j /join #$1\nn1=op /mode # +o $1\n"
-                                          "n2=hi /msg # hola | /me saluda\nn3=big { echo uno }\n")
+                                          "n2=hi /msg # hola | /me saluda\nn3=big { echo uno }\n", encoding="utf-8")
     r = importers.import_mirc(tmp_path)
     nets = {i.network.name: i.network for i in r.networks}
     assert [(s.host, s.port, s.tls) for s in nets["ExampleNet"].servers] == [("irc.example.org", 6697, True),
@@ -61,7 +61,7 @@ def test_mirc(tmp_path):
 
 
 def test_apply_keeps_what_you_have(tmp_path):
-    (tmp_path / "servlist.conf").write_text(SERVLIST)
+    (tmp_path / "servlist.conf").write_text(SERVLIST, encoding="utf-8")
     cfg = Config()
     secrets = SecretStore(use_keyring=False)
     r = importers.import_hexchat(tmp_path)

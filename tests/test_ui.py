@@ -101,7 +101,7 @@ def test_full_flow(env):
 
     # join and user list
     win._submit("/join #test")
-    wait_until(lambda: (net.id, "#test") in win.buffers and win.buffers[(net.id, "#test")].users)
+    wait_until(lambda: (net.id, "#test") in win.buffers and len(win.buffers[(net.id, "#test")].users) >= 5)
     assert win.current == (net.id, "#test")
     wait_until(lambda: win.userlist.list.count() == 5)      # the list fills in as NAMES arrives
     assert win.topic.text() == "Welcome to #test"
@@ -205,7 +205,7 @@ def test_tools_windows(env, tmp_path):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #tools")
-    wait_until(lambda: (net.id, "#tools") in win.buffers and win.buffers[(net.id, "#tools")].users)
+    wait_until(lambda: (net.id, "#tools") in win.buffers and len(win.buffers[(net.id, "#tools")].users) >= 5)
 
     # URL grabber captures links
     srv.send(":op!u@h PRIVMSG #tools :mirad https://xirc.example/doc y www.ejemplo.org.")
@@ -280,7 +280,7 @@ def test_modern_ui_features(env, tmp_path):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #m")
-    wait_until(lambda: (net.id, "#m") in win.buffers and win.buffers[(net.id, "#m")].users)
+    wait_until(lambda: (net.id, "#m") in win.buffers and len(win.buffers[(net.id, "#m")].users) >= 5)
     buf = win.buffers[(net.id, "#m")]
 
     # consecutive joins/parts collapse into one summary line
@@ -416,7 +416,7 @@ def test_modern_look(env):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #look")
-    wait_until(lambda: (net.id, "#look") in win.buffers and win.buffers[(net.id, "#look")].users)
+    wait_until(lambda: (net.id, "#look") in win.buffers and len(win.buffers[(net.id, "#look")].users) >= 5)
     buf = win.buffers[(net.id, "#look")]
     srv.send(":ana!u@h PRIVMSG #look :hola, esto es una prueba")
     wait_until(lambda: "esto es una prueba" in buf.document.toPlainText())
@@ -456,7 +456,7 @@ def test_scroll_back_loads_older_history(env):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #viejo")
-    wait_until(lambda: (net.id, "#viejo") in win.buffers and win.buffers[(net.id, "#viejo")].users)
+    wait_until(lambda: (net.id, "#viejo") in win.buffers and len(win.buffers[(net.id, "#viejo")].users) >= 5)
     buf = win.buffers[(net.id, "#viejo")]
     wait_until(lambda: "Welcome to #viejo" in buf.document.toPlainText())
     QTest.qWait(200)
@@ -488,9 +488,11 @@ def test_accessible_texts(env):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #acc")
-    wait_until(lambda: (net.id, "#acc") in win.buffers and win.buffers[(net.id, "#acc")].users)
-    spoken = [win.userlist.list.item(i).data(Qt.AccessibleTextRole) for i in range(win.userlist.list.count())]
-    assert "op, operador" in spoken and "voiced, con voz" in spoken
+    wait_until(lambda: (net.id, "#acc") in win.buffers and len(win.buffers[(net.id, "#acc")].users) >= 5)
+
+    def spoken():
+        return [win.userlist.list.item(i).data(Qt.AccessibleTextRole) for i in range(win.userlist.list.count())]
+    wait_until(lambda: "op, operador" in spoken() and "voiced, con voz" in spoken())
     win.select_buffer(net.id, "")
     srv.send(":ana!u@h PRIVMSG #acc :hola")
     item = win.tree.items[(net.id, "#acc")]
@@ -666,7 +668,7 @@ def test_profile_pictures(env, monkeypatch):
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     wait_until(lambda: ("tester", "avatar", "https://pics.example/{size}/me.png") in srv.server.metadata_sets)
     win._submit("/join #pics")
-    wait_until(lambda: (net.id, "#pics") in win.buffers and win.buffers[(net.id, "#pics")].users)
+    wait_until(lambda: (net.id, "#pics") in win.buffers and len(win.buffers[(net.id, "#pics")].users) >= 5)
     buf = win.buffers[(net.id, "#pics")]
     srv.send(":fake.server METADATA ana avatar * :https://pics.example/{size}/ana.png")
     srv.send(":fake.server METADATA bob avatar * :http://insecure.example/bob.png")   # never downloaded
@@ -696,7 +698,7 @@ def test_networks_fold_in_the_list(env, tmp_path):
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     for ch in ("#uno", "#dos"):
         win._submit(f"/join {ch}")
-        wait_until(lambda ch=ch: (net.id, ch) in win.buffers and win.buffers[(net.id, ch)].users)
+        wait_until(lambda ch=ch: (net.id, ch) in win.buffers and len(win.buffers[(net.id, ch)].users) >= 5)
     win.select_buffer(net.id, "#uno")
     top = win.tree.items[(net.id, SERVER)]
     child = win.tree.items[(net.id, "#dos")]
@@ -742,7 +744,7 @@ def test_compact_style_is_the_default(env):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #compacto")
-    wait_until(lambda: (net.id, "#compacto") in win.buffers and win.buffers[(net.id, "#compacto")].users)
+    wait_until(lambda: (net.id, "#compacto") in win.buffers and len(win.buffers[(net.id, "#compacto")].users) >= 5)
     buf = win.buffers[(net.id, "#compacto")]
     srv.send(":ana!u@h PRIVMSG #compacto :primera")
     srv.send(":ana!u@h PRIVMSG #compacto :segunda")
@@ -763,7 +765,8 @@ def test_status_bar_counts_the_users(env):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #cuenta")
-    wait_until(lambda: (net.id, "#cuenta") in win.buffers and win.buffers[(net.id, "#cuenta")].users)
+    # the whole list (the fake server sends 5 names), not just ourselves when we join
+    wait_until(lambda: (net.id, "#cuenta") in win.buffers and len(win.buffers[(net.id, "#cuenta")].users) >= 5)
     win.select_buffer(net.id, "#cuenta")
     n = len(win.buffers[(net.id, "#cuenta")].users)
     wait_until(lambda: f"· {n} usuarios" in win.status_text.text())
@@ -801,7 +804,7 @@ def test_import_from_hexchat_dialog(env, tmp_path):
     from xirc.ui.dialogs.import_other import ImportOtherDialog
     win, manager, srv, net = env
     (tmp_path / "servlist.conf").write_text("N=ExampleNet\nI=alice\nF=4\nS=irc.example.org/6697\nJ=#xirc\n\n"
-                                            "N=OtherNet\nI=alice\nS=irc.other.example/6667\n")
+                                            "N=OtherNet\nI=alice\nS=irc.other.example/6667\n", encoding="utf-8")
     d = ImportOtherDialog(win)
     d.source.setCurrentIndex(0)
     d.folder.setText(str(tmp_path))
@@ -823,7 +826,7 @@ def test_mentions_view(env):
     win.connect_network(net.id)
     wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
     win._submit("/join #menciones")
-    wait_until(lambda: (net.id, "#menciones") in win.buffers and win.buffers[(net.id, "#menciones")].users)
+    wait_until(lambda: (net.id, "#menciones") in win.buffers and len(win.buffers[(net.id, "#menciones")].users) >= 5)
     from xirc.core.session import SERVER
     win.select_buffer(net.id, SERVER)
     srv.send(":ana!u@h PRIVMSG #menciones :tester: ¿estás?")
@@ -847,7 +850,9 @@ def test_event_pump_keeps_order_and_yields_to_the_window(qapp):
 
     def handler(ev):
         got.append(ev)
-        time.sleep(0.0002)
+        end = time.perf_counter() + 0.0002      # 0.2 ms of work (time.sleep sleeps about 15 ms on Windows)
+        while time.perf_counter() < end:
+            pass
     bridge.event.connect(handler)
     for i in range(2000):
         bridge.event.emit(i)

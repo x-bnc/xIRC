@@ -98,7 +98,7 @@ def self_test() -> int:
     import tempfile
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     problems: list[str] = []
-    with tempfile.TemporaryDirectory(prefix="xirc-selftest-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="xirc-selftest-", ignore_cleanup_errors=True) as tmp:
         try:
             from PySide6.QtCore import QCoreApplication, Qt
             from PySide6.QtWidgets import QApplication

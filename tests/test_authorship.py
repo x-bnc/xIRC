@@ -11,12 +11,12 @@ ROOT = Path(__file__).parents[1]
 
 def test_author_everywhere():
     assert AUTHOR == "Luis P. (y2k)" and AUTHOR_NICK == "y2k" and COPYRIGHT == f"© {COPYRIGHT_YEAR} {AUTHOR}"
-    pyproject = (ROOT / "pyproject.toml").read_text()
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert re.search(r'^authors = \[\{ name = "([^"]+)" \}\]', pyproject, re.M).group(1) == AUTHOR
     for path in ("packaging/linux/org.xbnc.xIRC.metainfo.xml", "packaging/windows/xirc.iss",
                  "packaging/winget/xBNC.xIRC.yaml", "packaging/debian/build-deb.sh", "packaging/arch/PKGBUILD",
                  "README.md", "README.es.md", "CONTRIBUTING.md", "CONTRIBUTING.es.md"):
-        assert AUTHOR in (ROOT / path).read_text(), path
+        assert AUTHOR in (ROOT / path).read_text(encoding="utf-8"), path
 
 
 def test_about_and_version_name_the_author(capsys):
@@ -39,11 +39,12 @@ def test_about_and_version_name_the_author(capsys):
 def test_tray_icon_fills_its_space(capsys):
     """Next to the clock the desktop gives 16–24 px: the mark must use the whole width, not sit inside the app's
     tile at half the size."""
-    from PIL import Image
+    from PySide6.QtGui import QImage                  # Qt is always installed (Pillow only for the website)
     res = ROOT / "src" / "xirc" / "resources"
     for size in (16, 22, 24, 32, 48):
-        img = Image.open(res / f"tray-{size}.png")
-        assert img.size == (size, size)
-        left, top, right, bottom = img.getchannel("A").getbbox()
-        assert right - left >= size - 2, size              # edge to edge (1 px of outline each side)
-        assert (bottom - top) >= size * 0.4, size
+        img = QImage(str(res / f"tray-{size}.png"))
+        assert (img.width(), img.height()) == (size, size)
+        opaque = [(x, y) for y in range(size) for x in range(size) if img.pixelColor(x, y).alpha() > 0]
+        xs, ys = [x for x, _y in opaque], [y for _x, y in opaque]
+        assert max(xs) + 1 - min(xs) >= size - 2, size    # edge to edge (1 px of outline each side)
+        assert max(ys) + 1 - min(ys) >= size * 0.4, size

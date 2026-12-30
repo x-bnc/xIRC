@@ -19,7 +19,7 @@ def _describe(monkeypatch, plat, **fake):
 
 def test_linux_distribution_kernel_and_architecture(monkeypatch, tmp_path):
     osr = tmp_path / "os-release"
-    osr.write_text('NAME="Ubuntu"\nVERSION_ID="24.04"\nPRETTY_NAME="Ubuntu 24.04.1 LTS"\n')
+    osr.write_text('NAME="Ubuntu"\nVERSION_ID="24.04"\nPRETTY_NAME="Ubuntu 24.04.1 LTS"\n', encoding="utf-8")
     real_open = open
     monkeypatch.setattr("builtins.open", lambda path, *a, **k: real_open(osr if "os-release" in str(path) else path, *a, **k))
     got = _describe(monkeypatch, "linux", release="6.8.0-51-generic", machine="x86_64")
@@ -52,5 +52,5 @@ def test_web_site_is_written_once():
     import re
     from pathlib import Path
     from xirc import WEBSITE
-    text = (Path(__file__).parents[1] / "pyproject.toml").read_text()      # (no tomllib on Python 3.10)
+    text = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")      # (no tomllib on Python 3.10)
     assert re.search(r'^Homepage = "([^"]+)"', text, re.M).group(1) == WEBSITE

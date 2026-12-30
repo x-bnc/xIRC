@@ -149,9 +149,9 @@ def test_plugin_permissions(tmp_path):
     d = tmp_path / "plugins"
     d.mkdir()
     (d / "limitado.py").write_text("__plugin_permissions__ = ['read']\ndef setup(x):\n    x.hook_message(lambda m: None)\n"
-                                   "    x.hook_command('nope', lambda c, a: None)\n")
-    (d / "futuro.py").write_text("__plugin_api__ = 99\ndef setup(x):\n    pass\n")
-    (d / "raro.py").write_text("__plugin_permissions__ = ['root']\ndef setup(x):\n    pass\n")
+                                   "    x.hook_command('nope', lambda c, a: None)\n", encoding="utf-8")
+    (d / "futuro.py").write_text("__plugin_api__ = 99\ndef setup(x):\n    pass\n", encoding="utf-8")
+    (d / "raro.py").write_text("__plugin_permissions__ = ['root']\ndef setup(x):\n    pass\n", encoding="utf-8")
     h = PluginHarness(tmp_path)
     errs = h.plugins.autoload()
     assert any("commands" in e for e in errs) and any("API" in e for e in errs) and any("root" in e for e in errs)
@@ -222,7 +222,7 @@ def test_i18n():
         assert i18n._("Preferencias") == "Preferences"
         assert i18n._("texto que no existe") == "texto que no existe"
         assert "en" in i18n.available()
-        data = json.loads((Path(i18n.__file__).parent / "locales" / "en.json").read_text())
+        data = json.loads((Path(i18n.__file__).parent / "locales" / "en.json").read_text(encoding="utf-8"))
         import string
         fmt = string.Formatter()
 
@@ -233,7 +233,7 @@ def test_i18n():
                 return None
         for lang in ("en", "fr", "de", "pt", "it"):
             assert lang in i18n.available()
-            cat = json.loads((Path(i18n.__file__).parent / "locales" / f"{lang}.json").read_text())
+            cat = json.loads((Path(i18n.__file__).parent / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
             assert set(cat) == set(data), f"{lang}.json does not have the same texts as en.json"
             assert all(cat.values()), f"every string must be translated in {lang}.json"
             # a translation must keep the same {placeholders}, or .format() would fail at run time
@@ -342,7 +342,7 @@ def test_update_signature(tmp_path, monkeypatch):
 def test_bundled_changelog_in_sync():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    assert (root / "CHANGELOG.md").read_text() == (root / "src/xirc/resources/CHANGELOG.md").read_text(), \
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == (root / "src/xirc/resources/CHANGELOG.md").read_text(encoding="utf-8"), \
         "copia CHANGELOG.md a src/xirc/resources/CHANGELOG.md"
 
 
@@ -454,3 +454,14 @@ def test_builtin_themes_are_readable():
         assert ratio(c.timestamp, c.base) >= 3, key
         assert ratio(c.accent_text, c.accent) >= 3, key
         assert min(ratio(n, c.base) for n in c.nick_palette) >= 3, key
+
+
+def test_files_are_the_same_on_windows():
+    """Windows: LF kept on checkout (.gitattributes; the catalog checks every file by its SHA-256), and the
+    PowerShell scripts with a UTF-8 BOM, without which Windows PowerShell 5.1 reads accents as another code page."""
+    root = Path(__file__).resolve().parents[1]
+    assert "* text=auto eol=lf" in (root / ".gitattributes").read_text(encoding="utf-8")
+    for ps1 in root.rglob("*.ps1"):
+        if ".git" not in ps1.parts:
+            assert ps1.read_bytes().startswith(b"\xef\xbb\xbf"), ps1
+    assert (root / "packaging/windows/xirc.iss").read_bytes().startswith(b"\xef\xbb\xbf")

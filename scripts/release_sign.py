@@ -25,7 +25,7 @@ def _raw_pub(priv: Ed25519PrivateKey) -> str:
 
 
 def _load(args) -> Ed25519PrivateKey:
-    data = Path(args.key).read_text().strip() if args.key else os.environ.get("XIRC_UPDATE_SIGNING_KEY", "").strip()
+    data = Path(args.key).read_text(encoding="utf-8").strip() if args.key else os.environ.get("XIRC_UPDATE_SIGNING_KEY", "").strip()
     if not data:
         sys.exit("Falta la clave privada: --key FICHERO o XIRC_UPDATE_SIGNING_KEY")
     return Ed25519PrivateKey.from_private_bytes(base64.b64decode(data))
@@ -50,7 +50,7 @@ def main() -> None:
         out = Path(args.out)
         if out.exists():
             sys.exit(f"{out} ya existe: no se sobrescribe")
-        out.write_text(base64.b64encode(raw).decode() + "\n")
+        out.write_text(base64.b64encode(raw).decode() + "\n", encoding="utf-8")
         os.chmod(out, 0o600)
         print(f"Clave privada guardada en {out} (no la subas al repositorio).")
         print(f"Clave pública (para src/xirc/core/update_keys.py): {_raw_pub(priv)}")
@@ -58,12 +58,12 @@ def main() -> None:
         priv = _load(args)
         data = Path(args.file).read_bytes()
         sig = base64.b64encode(priv.sign(data)).decode()
-        Path(args.file + ".sig").write_text(sig + "\n")
+        Path(args.file + ".sig").write_text(sig + "\n", encoding="utf-8")
         print(f"Firmado: {args.file}.sig (clave pública {_raw_pub(priv)})")
     else:
         try:
             Ed25519PublicKey.from_public_bytes(base64.b64decode(args.public_key)).verify(
-                base64.b64decode(Path(args.file + ".sig").read_text().strip()), Path(args.file).read_bytes())
+                base64.b64decode(Path(args.file + ".sig").read_text(encoding="utf-8").strip()), Path(args.file).read_bytes())
         except Exception as exc:  # noqa: BLE001
             sys.exit(f"Firma NO válida: {exc}")
         print("Firma válida")

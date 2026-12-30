@@ -1,4 +1,4 @@
-# xIRC installer for Windows (current user).
+﻿# xIRC installer for Windows (current user).
 # Usage:  powershell -ExecutionPolicy Bypass -File install.ps1 [-Verbose]
 # Shows one progress bar; pip's output goes to %LOCALAPPDATA%\xIRC\install.log, shown when a step fails.
 # -Verbose shows everything instead.

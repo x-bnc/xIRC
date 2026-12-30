@@ -226,7 +226,9 @@ class DccManager:
         last = None
         for port in ports:
             try:
-                t.server = await asyncio.start_server(handler, host=None, port=port)
+                # IPv4 only: a DCC offer carries an IPv4 address and one port. host=None would open an IPv4 and an
+                # IPv6 socket, each with its own random port, and the port offered could be the IPv6 one.
+                t.server = await asyncio.start_server(handler, host="0.0.0.0", port=port)  # nosec B104 - the peer connects from outside
                 t.listen_port = t.server.sockets[0].getsockname()[1]
                 return t.listen_port
             except OSError as exc:

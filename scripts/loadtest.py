@@ -30,7 +30,7 @@ LIMITS = {"join_s": 90.0, "rss_mb": 1500.0, "open_big_s": 3.0, "msgs_per_s": 150
 
 def rss_mb() -> float:
     try:
-        with open("/proc/self/status") as f:
+        with open("/proc/self/status", encoding="utf-8") as f:
             for line in f:
                 if line.startswith("VmRSS:"):
                     return int(line.split()[1]) / 1024

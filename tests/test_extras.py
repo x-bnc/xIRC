@@ -98,7 +98,7 @@ def test_dcc_helpers(tmp_path):
     assert sanitize_filename("a\x00b<c>.txt") == "a_b_c_.txt"
     assert sanitize_filename("CON.txt") == "_CON.txt"
     assert sanitize_filename("...") == "archivo"
-    (tmp_path / "f.txt").write_text("x")
+    (tmp_path / "f.txt").write_text("x", encoding="utf-8")
     assert unique_path(tmp_path, "f.txt").name == "f (1).txt"
 
 
@@ -384,10 +384,10 @@ async def test_plugins_full_lifecycle(tmp_path):
 async def test_broken_plugins_are_reported(tmp_path):
     d = tmp_path / "plugins"
     d.mkdir()
-    (d / "sin_setup.py").write_text("x = 1\n")
-    (d / "sintaxis.py").write_text("def setup(:\n")
-    (d / "falla.py").write_text("def setup(x):\n    raise RuntimeError('boom')\n")
-    (d / "choque.py").write_text("def setup(x):\n    x.hook_command('join', lambda c, a: None)\n")
+    (d / "sin_setup.py").write_text("x = 1\n", encoding="utf-8")
+    (d / "sintaxis.py").write_text("def setup(:\n", encoding="utf-8")
+    (d / "falla.py").write_text("def setup(x):\n    raise RuntimeError('boom')\n", encoding="utf-8")
+    (d / "choque.py").write_text("def setup(x):\n    x.hook_command('join', lambda c, a: None)\n", encoding="utf-8")
     h = PluginHarness(tmp_path)
     errors = h.plugins.autoload()
     assert len(errors) == 4 and not h.plugins.plugins
@@ -526,7 +526,7 @@ def test_upload_services(tmp_path):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}"
     f = tmp_path / "a.txt"
-    f.write_text("hola")
+    f.write_text("hola", encoding="utf-8")
     try:
         s = UploadService("t", base + "/text", "up", "text", "X-Token")
         assert upload(s, f, "secreto", allow_http_for_tests=True) == "https://files.example/x/a.txt"
@@ -558,3 +558,20 @@ def test_video_previews(qapp_offscreen=None):
     img.fill(0)
     out = play_overlay(img)
     assert out.pixelColor(32, 18).red() > 200          # white play triangle in the middle
+
+
+async def test_dcc_listens_on_one_ipv4_socket(tmp_path, monkeypatch):
+    """A DCC offer carries an IPv4 address and one port: xIRC listens on IPv4 only. With host=None the system
+    opens an IPv4 and an IPv6 socket, each with its own random port, and the port offered could be the wrong one."""
+    hosts = []
+    real = asyncio.start_server
+
+    async def spy(handler, host=None, port=None, **kw):
+        hosts.append(host)
+        return await real(handler, host=host, port=port, **kw)
+    monkeypatch.setattr(asyncio, "start_server", spy)
+    h = await DccHarness(tmp_path).start()
+    h.dcc.offer_chat(h.s.id, "friend")
+    await h.srv.wait_for("PRIVMSG friend :\x01DCC CHAT chat")
+    assert hosts[-1] == "0.0.0.0" and None not in hosts      # the last one is the DCC listener (before it: the test server)
+    await h.stop()

@@ -41,8 +41,12 @@ async def test_two_clients_talk(server):
     assert got.nick == f"xa{tag}"
     a.send("NICK", f"xc{tag}")
     await rb.wait(lambda e: isinstance(e, ev.ChatLine) and e.kind == "nick", 15)
-    b.send("TOPIC", chan, "tema de prueba")
-    await ra.wait(lambda e: isinstance(e, ev.TopicChanged) and e.topic == "tema de prueba", 15)
-    assert a.state.isupport.tokens  # ISUPPORT parsed
+    # the first to join is the channel operator, and most servers keep the topic for operators (+t)
+    a.send("TOPIC", chan, "tema de prueba")
+    await rb.wait(lambda e: isinstance(e, ev.TopicChanged) and e.topic == "tema de prueba", 15)
+    # RPL_ISUPPORT (005) is optional: miniircd sends none and xIRC then works with the RFC 1459 defaults; when a
+    # server sends it, its tokens are parsed (the unit tests check each token)
+    isup = a.state.isupport
+    assert isup.prefix_symbols and isup.chantypes
     await a.disconnect()
     await b.disconnect()

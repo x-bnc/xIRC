@@ -78,14 +78,14 @@ def test_every_page_in_both_languages_and_in_the_sitemap(site):
             assert f"<loc>https://irc.xbnc.org{url}</loc>" in sitemap
     for url in ("/", "/es/", "/wiki/", "/es/wiki/"):
         assert f"<loc>https://irc.xbnc.org{url}</loc>" in sitemap
-    assert "Sitemap: https://irc.xbnc.org/sitemap.xml" in (site.out / "robots.txt").read_text()
+    assert "Sitemap: https://irc.xbnc.org/sitemap.xml" in (site.out / "robots.txt").read_text(encoding="utf-8")
 
 
 @needs_generator
 def test_seo_basics_on_every_page(site):
     for page in site.out.rglob("index.html"):
         html = page.read_text(encoding="utf-8")
-        rel = "/" + str(page.parent.relative_to(site.out)).replace(".", "").strip("/") + "/"
+        rel = "/" + page.parent.relative_to(site.out).as_posix().replace(".", "").strip("/") + "/"
         rel = rel.replace("//", "/")
         assert len(re.findall(r"<h1[ >]", html)) == 1, rel
         assert re.search(r'<meta name="description" content="[^"]{40,}">', html), rel

@@ -127,6 +127,8 @@ class HistoryStore:
     def __init__(self, path: Path | None):
         self.path = path
         self._local = threading.local()
+        self._all: list[sqlite3.Connection] = []     # one per thread; close() closes them all
+        self._all_lock = threading.Lock()
         self.enabled = path is not None
         self.fts = True
         self._aead = None
@@ -154,11 +156,15 @@ class HistoryStore:
     def _con(self) -> sqlite3.Connection:
         con = getattr(self._local, "con", None)
         if con is None:
-            con = sqlite3.connect(str(self.path), timeout=10)
+            # check_same_thread=False only so that close() can close the connection of a thread that has ended;
+            # each thread still uses its own connection
+            con = sqlite3.connect(str(self.path), timeout=10, check_same_thread=False)
             con.execute("PRAGMA journal_mode=WAL")
             con.execute("PRAGMA synchronous=NORMAL")
             con.executescript(SCHEMA)
             self._local.con = con
+            with self._all_lock:
+                self._all.append(con)
         return con
 
     # ------------------------------------------------------------ encryption
@@ -482,7 +488,12 @@ class HistoryStore:
         return n
 
     def close(self) -> None:
-        con = getattr(self._local, "con", None)
-        if con is not None:
-            con.close()
-            self._local.con = None
+        """Close the database in every thread (on Windows an open file cannot be deleted or moved)."""
+        with self._all_lock:
+            cons, self._all = self._all, []
+        for con in cons:
+            try:
+                con.close()
+            except sqlite3.Error:
+                pass
+        self._local = threading.local()

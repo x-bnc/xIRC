@@ -1,0 +1,4 @@
+# Reviewed false positives of gitleaks (checked by hand: none is a secret).
+# Commit 4e0cce8, src/xirc/ui/main_window.py line 697: a window name and a time passed to a function, which the
+# generic rule took for an API key. The line was rewritten afterwards; the old commit stays in the history.
+4e0cce8c8b4245ceb0f2b1dfbfd639107ba2cd29:src/xirc/ui/main_window.py:generic-api-key:697

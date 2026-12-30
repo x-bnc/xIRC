@@ -1,4 +1,4 @@
-# Uninstalls xIRC installed with install.ps1 (current user).
+﻿# Uninstalls xIRC installed with install.ps1 (current user).
 # Usage:  powershell -ExecutionPolicy Bypass -File uninstall.ps1 [-Purge]
 #   -Purge  also deletes your settings, chat history, logs and the passwords xIRC saved
 #           in the Windows Credential Manager. Without it they are kept.
