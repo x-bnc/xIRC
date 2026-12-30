@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from ..protocol.message import Message
 from . import events as ev
+from ..i18n import N_, _
 
 if TYPE_CHECKING:  # pragma: no cover
     from .manager import Manager
@@ -40,11 +41,11 @@ EAT = object()  # return this from a message hook to hide the line
 PLUGIN_SUFFIXES = (".py", ".lua", ".js")
 API_VERSION = 1
 PERMISSIONS = {
-    "read": "leer los mensajes que se muestran",
-    "send": "enviar mensajes y ejecutar comandos en tu nombre",
-    "commands": "crear comandos nuevos",
-    "server": "ver todo el tráfico del servidor",
-    "timers": "ejecutar tareas periódicas",
+    "read": N_("leer los mensajes que se muestran"),
+    "send": N_("enviar mensajes y ejecutar comandos en tu nombre"),
+    "commands": N_("crear comandos nuevos"),
+    "server": N_("ver todo el tráfico del servidor"),
+    "timers": N_("ejecutar tareas periódicas"),
 }
 
 
@@ -90,8 +91,7 @@ class PluginAPI:
 
     def _need(self, perm: str) -> None:
         if perm not in self._plugin.permissions:
-            raise PluginError(f"El plugin {self._plugin.name} no declaró el permiso «{perm}» "
-                              f"({PERMISSIONS[perm]}) en __plugin_permissions__")
+            raise PluginError(_('El plugin {name} no declaró el permiso «{perm}» ({x}) en __plugin_permissions__').format(name=self._plugin.name, perm=perm, x=_(PERMISSIONS[perm])))
 
     # -- hooks ---------------------------------------------------------
     def hook_command(self, name: str, callback: Callable[[Any, str], None], help: str = "") -> None:
@@ -99,13 +99,13 @@ class PluginAPI:
         self._need("commands")
         name = name.lower().lstrip("/")
         if not name or not name.replace("_", "").replace("-", "").isalnum():
-            raise PluginError(f"Nombre de comando no válido: {name!r}")
+            raise PluginError(_('Nombre de comando no válido: {name!r}').format(name=name))
         from .commands import COMMANDS
         if name in COMMANDS:
-            raise PluginError(f"/{name} ya es un comando integrado")
+            raise PluginError(_('/{name} ya es un comando integrado').format(name=name))
         owner = self._host.commands.get(name)
         if owner and owner[0] is not self._plugin:
-            raise PluginError(f"/{name} ya lo registró el plugin {owner[0].name}")
+            raise PluginError(_('/{name} ya lo registró el plugin {name2}').format(name=name, name2=owner[0].name))
         self._host.commands[name] = (self._plugin, callback, help)
         self._plugin.commands.add(name)
 
@@ -123,7 +123,7 @@ class PluginAPI:
         """Run callback every *seconds* (or once). Returns a function that cancels the timer."""
         self._need("timers")
         if seconds < 0.1:
-            raise PluginError("El intervalo mínimo es 0,1 s")
+            raise PluginError(_("El intervalo mínimo es 0,1 s"))
         loop = asyncio.get_running_loop()
         state: dict[str, Any] = {}
 
@@ -146,7 +146,7 @@ class PluginAPI:
         self._need("send")
         s = self._host.manager.sessions.get(network_id)
         if s is None:
-            raise PluginError("Red desconocida o nunca conectada")
+            raise PluginError(_("Red desconocida o nunca conectada"))
         from .commands import run_line
         run_line(self._host.manager.commands, s, s.buffer_key(buffer), text)
 
@@ -154,7 +154,7 @@ class PluginAPI:
         self._need("send")
         s = self._host.manager.sessions.get(network_id)
         if s is None or not s.connected:
-            raise PluginError("La red no está conectada")
+            raise PluginError(_("La red no está conectada"))
         s.say(target, text)
 
     def print(self, network_id: str, buffer: str, text: str) -> None:
@@ -246,14 +246,14 @@ class PluginHost:
                 return c
         p = candidates[0]
         if not p.exists():
-            raise PluginError(f"No se encuentra el plugin {name_or_path}")
+            raise PluginError(_('No se encuentra el plugin {name_or_path}').format(name_or_path=name_or_path))
         return p
 
     def load(self, name_or_path: str) -> LoadedPlugin:
         path = self.resolve(name_or_path)
         name = path.stem
         if name in self.plugins:
-            raise PluginError(f"El plugin {name} ya está cargado (usa /reload {name})")
+            raise PluginError(_('El plugin {name} ya está cargado (usa /reload {name})').format(name=name))
         mod_name = f"xirc_plugin_{name}"
         if path.suffix in (".lua", ".js"):
             from .script_plugins import ScriptPluginError, load_module
@@ -262,29 +262,30 @@ class PluginHost:
             except ScriptPluginError as exc:
                 raise PluginError(str(exc)) from exc
             except Exception as exc:
-                raise PluginError(f"Error al cargar {path.name}: {exc}") from exc
+                raise PluginError(_('Error al cargar {name}: {exc}').format(name=path.name, exc=exc)) from exc
         else:
             spec = importlib.util.spec_from_file_location(mod_name, path)
             if spec is None or spec.loader is None:
-                raise PluginError(f"No se puede cargar {path}")
+                raise PluginError(_('No se puede cargar {path}').format(path=path))
             module = importlib.util.module_from_spec(spec)
             try:
                 spec.loader.exec_module(module)
             except Exception as exc:
-                raise PluginError(f"Error al cargar {path.name}: {exc}\n{traceback.format_exc(limit=3)}") from exc
+                raise PluginError(_('Error al cargar {name}: {exc}\n{x}').format(name=path.name, exc=exc, x=traceback.format_exc(limit=3))) from exc
         if not callable(getattr(module, "setup", None)):
-            raise PluginError(f"{path.name} no define la función setup(xirc)")
+            raise PluginError(_('{name} no define la función setup(xirc)').format(name=path.name))
         plugin = LoadedPlugin(name, path, module, str(getattr(module, "__plugin_version__", "")),
                               str(getattr(module, "__plugin_description__", "")))
         plugin.title = str(getattr(module, "__plugin_name__", name))
         api_needed = getattr(module, "__plugin_api__", API_VERSION)
         if not isinstance(api_needed, int) or api_needed > API_VERSION:
-            raise PluginError(f"{path.name} necesita la API de plugins {api_needed}; xIRC ofrece la {API_VERSION}")
+            raise PluginError(_('{name} necesita la API de plugins {api_needed}; xIRC ofrece la {API_VERSION}').format(name=path.name, api_needed=api_needed, API_VERSION=API_VERSION))
         perms = getattr(module, "__plugin_permissions__", None)
         if perms is not None:
             unknown = set(perms) - set(PERMISSIONS)
             if unknown:
-                raise PluginError(f"{path.name} pide permisos desconocidos: {', '.join(sorted(unknown))}")
+                raise PluginError(_("{name} pide permisos desconocidos: {perms}").format(name=path.name,
+                                                                                         perms=", ".join(sorted(unknown))))
             plugin.permissions = set(perms)
             plugin.declared = True
         plugin.data = self._load_data(name)
@@ -293,7 +294,7 @@ class PluginHost:
             module.setup(api)
         except Exception as exc:
             self._cleanup(plugin)
-            raise PluginError(f"Error en setup() de {name}: {exc}") from exc
+            raise PluginError(_('Error en setup() de {name}: {exc}').format(name=name, exc=exc)) from exc
         if path.suffix == ".py":
             sys.modules[mod_name] = module
         plugin.language = {".py": "Python", ".lua": "Lua", ".js": "JavaScript"}[path.suffix]
@@ -304,7 +305,7 @@ class PluginHost:
     def unload(self, name: str) -> None:
         plugin = self.plugins.pop(name, None)
         if plugin is None:
-            raise PluginError(f"El plugin {name} no está cargado")
+            raise PluginError(_('El plugin {name} no está cargado').format(name=name))
         teardown = getattr(plugin.module, "teardown", None)
         if callable(teardown):
             self._safe(plugin, teardown)
@@ -314,7 +315,7 @@ class PluginHost:
     def reload(self, name: str) -> LoadedPlugin:
         plugin = self.plugins.get(name)
         if plugin is None:
-            raise PluginError(f"El plugin {name} no está cargado")
+            raise PluginError(_('El plugin {name} no está cargado').format(name=name))
         path = plugin.path
         self.unload(name)
         return self.load(str(path))
@@ -362,7 +363,7 @@ class PluginHost:
         except Exception as exc:
             plugin.errors += 1
             log.exception("Error en el plugin %s", plugin.name)
-            self.manager._emit(ev.CoreError("", f"Error en el plugin {plugin.name}: {exc}"))
+            self.manager._emit(ev.CoreError("", _('Error en el plugin {name}: {exc}').format(name=plugin.name, exc=exc)))
             return None
 
     def run_command(self, session: "Session", key: str, name: str, args: str) -> bool:

@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from ..protocol import formatting
+from ..i18n import _
 
 if TYPE_CHECKING:  # pragma: no cover
     from .manager import Manager
@@ -120,11 +121,11 @@ def _collect_definitions(text: str) -> list[tuple[int, str]]:
         cur.append(line)
         depth += _brace_delta(line)
         if depth < 0:
-            raise ScriptError(f"línea {no}: llave «}}» sin abrir")
+            raise ScriptError(_('línea {no}: llave «}}» sin abrir').format(no=no))
         if depth == 0:
             defs.append((start, "\n".join(cur)))
     if depth != 0:
-        raise ScriptError(f"línea {start}: falta cerrar una llave «}}»")
+        raise ScriptError(_('línea {start}: falta cerrar una llave «}}»').format(start=start))
     return defs
 
 
@@ -172,30 +173,30 @@ def parse_script(text: str, source: str = "") -> Script:
 def _parse_alias(header: str, source: str, line: int) -> Alias:
     m = re.match(r"(?is)^(?:alias\s+(-l\s+)?)?/?([A-Za-z0-9_\-.]+)\s*(.*)$", header)
     if not m:
-        raise ScriptError("definición no reconocida (se esperaba «alias nombre …» u «on …»)")
+        raise ScriptError(_("definición no reconocida (se esperaba «alias nombre …» u «on …»)"))
     name = m.group(2).lower()
     body = _block_body(m.group(3))
     if not body:
-        raise ScriptError(f"el alias {name} está vacío")
+        raise ScriptError(_('el alias {name} está vacío').format(name=name))
     return Alias(name, body, source, line, bool(m.group(1)))
 
 
 def _parse_event(header: str, source: str, line: int) -> EventHandler:
     rest = re.sub(r"(?i)^on\s+", "", header, count=1)
-    level, _, rest = rest.partition(":")
-    event, _, rest = rest.partition(":")
+    level, _u, rest = rest.partition(":")
+    event, _u, rest = rest.partition(":")
     event = event.upper().strip()
     if event not in EVENTS:
-        raise ScriptError(f"evento desconocido «{event}» (admitidos: {', '.join(EVENTS)})")
+        raise ScriptError(_('evento desconocido «{event}» (admitidos: {x})').format(event=event, x=', '.join(EVENTS)))
     match, target = "*", "*"
     if event in ("TEXT", "ACTION", "NOTICE"):
-        match, _, rest = rest.partition(":")
-        target, _, rest = rest.partition(":")
+        match, _u, rest = rest.partition(":")
+        target, _u, rest = rest.partition(":")
     elif event in ("JOIN", "PART", "KICK", "INVITE", "TOPIC"):
-        target, _, rest = rest.partition(":")
+        target, _u, rest = rest.partition(":")
     body = _block_body(rest)
     if not body:
-        raise ScriptError(f"el evento {event} no tiene comandos")
+        raise ScriptError(_('el evento {event} no tiene comandos').format(event=event))
     return EventHandler(event, level.strip(), match or "*", target or "*", body, source, line)
 
 
@@ -242,7 +243,7 @@ _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, as
 def safe_calc(expr: str) -> str:
     expr = expr.replace("^", "**")
     if len(expr) > 200:
-        raise ScriptError("expresión demasiado larga")
+        raise ScriptError(_("expresión demasiado larga"))
 
     def ev(node):
         if isinstance(node, ast.Expression):
@@ -252,17 +253,17 @@ def safe_calc(expr: str) -> str:
         if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
             a, b = ev(node.left), ev(node.right)
             if isinstance(node.op, ast.Pow) and abs(b) > 100:
-                raise ScriptError("exponente demasiado grande")
+                raise ScriptError(_("exponente demasiado grande"))
             return _OPS[type(node.op)](a, b)
         if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
             return _OPS[type(node.op)](ev(node.operand))
-        raise ScriptError("expresión no válida en $calc")
+        raise ScriptError(_("expresión no válida en $calc"))
     try:
         v = ev(ast.parse(expr.strip() or "0", mode="eval"))
     except ZeroDivisionError:
         return "0"
     except (SyntaxError, TypeError, ValueError) as exc:
-        raise ScriptError(f"$calc no válido: {expr}") from exc
+        raise ScriptError(_('$calc no válido: {expr}').format(expr=expr)) from exc
     if isinstance(v, float):
         if v.is_integer() and abs(v) < 1e15:
             return str(int(v))
@@ -373,7 +374,7 @@ class ScriptEngine:
                   caller: Frame | None = None) -> str:
         alias = self.aliases.get(name.lower())
         if alias is None:
-            raise ScriptError(f"alias desconocido: {name}")
+            raise ScriptError(_('alias desconocido: {name}').format(name=name))
         params = args.split() if args else []
         frame = Frame(session, key, params, alias=alias.name, isid=isid)
         if caller:
@@ -383,7 +384,7 @@ class ScriptEngine:
         self._depth += 1
         try:
             if self._depth > MAX_DEPTH:
-                raise ScriptError("demasiadas llamadas anidadas")
+                raise ScriptError(_("demasiadas llamadas anidadas"))
             self.exec_block(alias.body, frame)
             return ""
         except Return as r:
@@ -415,7 +416,7 @@ class ScriptEngine:
             except (Halt, Return):
                 pass
             except ScriptError as exc:
-                self._report(session, key, f"Error en script ({h.source}:{h.line}, on {event}): {exc}")
+                self._report(session, key, _('Error en script ({source}:{line}, on {event}): {exc}').format(source=h.source, line=h.line, event=event, exc=exc))
             finally:
                 self._depth = 0
                 if self._vars_dirty:
@@ -437,7 +438,7 @@ class ScriptEngine:
     def _tick(self) -> None:
         self._steps += 1
         if self._steps > MAX_STEPS:
-            raise ScriptError("el script se detuvo: demasiadas operaciones (¿bucle infinito?)")
+            raise ScriptError(_("el script se detuvo: demasiadas operaciones (¿bucle infinito?)"))
 
     def exec_block(self, body: str, frame: Frame) -> None:
         stmts = split_statements(body)
@@ -463,7 +464,7 @@ class ScriptEngine:
                 while self.eval_condition(cond, frame):
                     n += 1
                     if n > 100_000:
-                        raise ScriptError("while: demasiadas vueltas")
+                        raise ScriptError(_("while: demasiadas vueltas"))
                     self.exec_block(block, frame)
             else:
                 self.exec_statement(st, frame)
@@ -472,7 +473,7 @@ class ScriptEngine:
     def _cond_and_block(self, text: str) -> tuple[str, str]:
         text = text.strip()
         if not text.startswith("("):
-            raise ScriptError(f"falta la condición entre paréntesis: {text[:40]}")
+            raise ScriptError(_('falta la condición entre paréntesis: {x}').format(x=text[:40]))
         depth = 0
         for j, ch in enumerate(text):
             if ch == "(":
@@ -481,7 +482,7 @@ class ScriptEngine:
                 depth -= 1
                 if depth == 0:
                     return text[1:j], _block_body(text[j + 1:].strip())
-        raise ScriptError("paréntesis sin cerrar en la condición")
+        raise ScriptError(_("paréntesis sin cerrar en la condición"))
 
     @staticmethod
     def _match_brace(text: str, start: int) -> int:
@@ -493,7 +494,7 @@ class ScriptEngine:
                 depth -= 1
                 if depth == 0:
                     return k
-        raise ScriptError("llave «{» sin cerrar")
+        raise ScriptError(_("llave «{» sin cerrar"))
 
     def _parse_if_chain(self, text: str) -> list[tuple[str | None, str]]:
         """'if (c) { a } elseif (d) { b } else { c }' -> [(c, a), (d, b), (None, c)]."""
@@ -514,10 +515,10 @@ class ScriptEngine:
                     out.append((None, rest))
                 return out
             else:
-                raise ScriptError(f"se esperaba elseif/else: {t[:30]}")
+                raise ScriptError(_('se esperaba elseif/else: {x}').format(x=t[:30]))
             rest = t[kw:].strip()
             if not rest.startswith("("):
-                raise ScriptError("falta la condición entre paréntesis")
+                raise ScriptError(_("falta la condición entre paréntesis"))
             depth = 0
             for j, ch in enumerate(rest):
                 if ch == "(":
@@ -527,7 +528,7 @@ class ScriptEngine:
                     if depth == 0:
                         break
             else:
-                raise ScriptError("paréntesis sin cerrar en la condición")
+                raise ScriptError(_("paréntesis sin cerrar en la condición"))
             cond = rest[1:j]
             after = rest[j + 1:].strip()
             if after.startswith("{"):
@@ -554,7 +555,7 @@ class ScriptEngine:
             st = st.lstrip("/")
         if st.startswith(".") and len(st) > 1 and st[1].isalpha():
             silent, st = True, st[1:]
-        word, _, rest = st.partition(" ")
+        word, _u, rest = st.partition(" ")
         cmd = word.lower()
         if cmd == "var":
             for assignment in self._split_commas(rest):
@@ -578,7 +579,7 @@ class ScriptEngine:
         if cmd in ("inc", "dec"):
             parts = rest.split(None, 1)
             if not parts or not parts[0].startswith("%"):
-                raise ScriptError(f"uso: {cmd} %variable [cantidad]")
+                raise ScriptError(_('uso: {cmd} %variable [cantidad]').format(cmd=cmd))
             name = parts[0]
             amount = _num(self.evaluate(parts[1], frame)) if len(parts) > 1 else 1.0
             target = frame.vars if name in frame.vars else self.globals
@@ -607,7 +608,7 @@ class ScriptEngine:
             return
         line = self.evaluate(st, frame)
         if frame.session is None:
-            raise ScriptError("no hay ninguna red asociada a este comando")
+            raise ScriptError(_("no hay ninguna red asociada a este comando"))
         force_builtin = line.startswith("!")
         line = line.lstrip("!")
         name = line.split(" ", 1)[0].lower()
@@ -666,7 +667,7 @@ class ScriptEngine:
         text = text.strip()
         m = re.match(r"^(%[^\s=]+)\s*(=\s*)?(.*)$", text, re.S)
         if not m:
-            raise ScriptError(f"asignación no válida: {text[:40]}")
+            raise ScriptError(_('asignación no válida: {x}').format(x=text[:40]))
         return m.group(1), self.evaluate(m.group(3), frame)
 
     def _timer(self, name: str, rest: str, frame: Frame) -> None:
@@ -676,14 +677,14 @@ class ScriptEngine:
             self._stop_timer(name or "")
             return
         if len(parts) < 3:
-            raise ScriptError("uso: timer[nombre] repeticiones segundos comando")
+            raise ScriptError(_("uso: timer[nombre] repeticiones segundos comando"))
         reps, secs, command = self.evaluate(parts[0], frame), self.evaluate(parts[1], frame), parts[2]
         try:
             reps_i, secs_f = int(reps), float(secs)
         except ValueError as exc:
-            raise ScriptError("timer: repeticiones y segundos deben ser números") from exc
+            raise ScriptError(_("timer: repeticiones y segundos deben ser números")) from exc
         if secs_f < 0.1:
-            raise ScriptError("timer: el intervalo mínimo es 0,1 s")
+            raise ScriptError(_("timer: el intervalo mínimo es 0,1 s"))
         if not name:
             i = 1
             while str(i) in self.timers:
@@ -704,7 +705,7 @@ class ScriptEngine:
             except (Halt, Return):
                 pass
             except ScriptError as exc:
-                self._report(session, key, f"Error en timer {name}: {exc}")
+                self._report(session, key, _('Error en timer {name}: {exc}').format(name=name, exc=exc))
             finally:
                 self._depth = 0
             if state["left"] == 1:
@@ -838,7 +839,7 @@ class ScriptEngine:
         p = frame.params
         if name[0].isdigit():
             if "-" in name:
-                a, _, b = name.partition("-")
+                a, _u, b = name.partition("-")
                 start = int(a)
                 end = int(b) if b else len(p)
                 return " ".join(p[start - 1:end]) if start >= 1 else " ".join(p)
@@ -929,10 +930,10 @@ class ScriptEngine:
             try:
                 return fn()
             except (ValueError, IndexError, OverflowError) as exc:
-                raise ScriptError(f"${name}: argumentos no válidos") from exc
+                raise ScriptError(_('${name}: argumentos no válidos').format(name=name)) from exc
         if lname in self.aliases:
             return self.run_alias(s, frame.key, lname, " ".join(a), isid=True, caller=frame)
-        raise ScriptError(f"identificador desconocido: ${name}")
+        raise ScriptError(_('identificador desconocido: ${name}').format(name=name))
 
     # identifier helpers
     @staticmethod
@@ -1011,7 +1012,7 @@ class ScriptEngine:
         if len(x) == 1 and len(y) == 1:
             lo, hi = sorted((ord(x), ord(y)))
             return chr(random.randint(lo, hi))
-        raise ScriptError("$rand(a,b) necesita dos números o dos letras")
+        raise ScriptError(_("$rand(a,b) necesita dos números o dos letras"))
 
     @staticmethod
     def _duration(sec: int) -> str:

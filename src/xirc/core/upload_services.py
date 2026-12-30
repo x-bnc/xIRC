@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .filehost import MAX_UPLOAD, UploadError
+from ..i18n import _
 
 URL_IN_TEXT = re.compile(r"https?://\S+")
 RESPONSE_MODES = ("text", "location", "json")
@@ -52,17 +53,17 @@ class UploadService:
 
     def validate(self) -> str:
         if not self.name:
-            return "Falta el nombre del servicio"
+            return _("Falta el nombre del servicio")
         parts = urllib.parse.urlsplit(self.url)
         if parts.scheme != "https" or not parts.hostname:
-            return "La dirección debe empezar por https://"
+            return _("La dirección debe empezar por https://")
         if not re.fullmatch(r"[A-Za-z0-9_.\-\[\]]+", self.field):
-            return "El nombre del campo no es válido"
+            return _("El nombre del campo no es válido")
         mode = self.response.split(":", 1)[0]
         if mode not in RESPONSE_MODES or (mode == "json" and ":" not in self.response):
-            return "Respuesta: usa text, location o json:clave"
+            return _("Respuesta: usa text, location o json:clave")
         if self.header and not re.fullmatch(r"[A-Za-z0-9\-]+", self.header):
-            return "El nombre de la cabecera no es válido"
+            return _("El nombre de la cabecera no es válido")
         return ""
 
 
@@ -98,7 +99,7 @@ def upload(service: UploadService, path: Path, token: str = "", timeout: float =
         raise UploadError(err)
     p = Path(path)
     if p.stat().st_size > MAX_UPLOAD:
-        raise UploadError("El archivo supera el máximo de 100 MB")
+        raise UploadError(_("El archivo supera el máximo de 100 MB"))
     body, boundary = _multipart(service.field, p)
     headers = {"Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": "xIRC",
                "Content-Length": str(len(body))}
@@ -113,24 +114,24 @@ def upload(service: UploadService, path: Path, token: str = "", timeout: float =
         if exc.code in (301, 302, 303) and exc.headers.get("Location"):
             status, loc, text = exc.code, exc.headers.get("Location"), ""
         else:
-            raise UploadError(f"El servicio rechazó la subida ({exc.code} {exc.reason})") from exc
+            raise UploadError(_('El servicio rechazó la subida ({code} {reason})').format(code=exc.code, reason=exc.reason)) from exc
     except OSError as exc:
-        raise UploadError(f"No se pudo subir el archivo: {exc}") from exc
+        raise UploadError(_('No se pudo subir el archivo: {exc}').format(exc=exc)) from exc
     mode, _sep, key = service.response.partition(":")
     if mode == "location":
         if not loc:
-            raise UploadError(f"El servicio no devolvió la dirección del archivo (HTTP {status})")
+            raise UploadError(_('El servicio no devolvió la dirección del archivo (HTTP {status})').format(status=status))
         return urllib.parse.urljoin(service.url, loc)
     if mode == "json":
         try:
             url = str(_json_get(json.loads(text), key))
         except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise UploadError(f"La respuesta del servicio no contiene «{key}»") from exc
+            raise UploadError(_('La respuesta del servicio no contiene «{key}»').format(key=key)) from exc
     else:
         m = URL_IN_TEXT.search(text)
         if not m:
-            raise UploadError("La respuesta del servicio no contiene ninguna dirección")
+            raise UploadError(_("La respuesta del servicio no contiene ninguna dirección"))
         url = m.group(0)
     if not url.startswith(("https://", "http://")):
-        raise UploadError("La respuesta del servicio no es una dirección web")
+        raise UploadError(_("La respuesta del servicio no es una dirección web"))
     return url

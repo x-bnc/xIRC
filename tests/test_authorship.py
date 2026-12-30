@@ -1,0 +1,49 @@
+"""The author is written once (src/xirc/__init__.py) and everything else says the same."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from xirc import AUTHOR, AUTHOR_NICK, COPYRIGHT, COPYRIGHT_YEAR
+
+ROOT = Path(__file__).parents[1]
+
+
+def test_author_everywhere():
+    assert AUTHOR == "Luis P. (y2k)" and AUTHOR_NICK == "y2k" and COPYRIGHT == f"© {COPYRIGHT_YEAR} {AUTHOR}"
+    pyproject = (ROOT / "pyproject.toml").read_text()
+    assert re.search(r'^authors = \[\{ name = "([^"]+)" \}\]', pyproject, re.M).group(1) == AUTHOR
+    for path in ("packaging/linux/org.xbnc.xIRC.metainfo.xml", "packaging/windows/xirc.iss",
+                 "packaging/winget/xBNC.xIRC.yaml", "packaging/debian/build-deb.sh", "packaging/arch/PKGBUILD",
+                 "README.md", "README.es.md", "CONTRIBUTING.md", "CONTRIBUTING.es.md"):
+        assert AUTHOR in (ROOT / path).read_text(), path
+
+
+def test_about_and_version_name_the_author(capsys):
+    import os
+    import pytest
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    _app = QApplication.instance() or QApplication([])
+    from xirc import app
+    from xirc.ui.main_window import about_html
+    html = about_html()
+    # "Author: y2k" once, and the full name only in the copyright line
+    assert "Autor:</b> y2k" in html and html.count(AUTHOR) == 1 and COPYRIGHT in html
+    assert "GPL&#8209;3.0&#8209;or&#8209;later" in html and "suyos" not in html
+    with pytest.raises(SystemExit):
+        app.main(["--version"])
+    assert COPYRIGHT in capsys.readouterr().out
+
+
+def test_tray_icon_fills_its_space(capsys):
+    """Next to the clock the desktop gives 16–24 px: the mark must use the whole width, not sit inside the app's
+    tile at half the size."""
+    from PIL import Image
+    res = ROOT / "src" / "xirc" / "resources"
+    for size in (16, 22, 24, 32, 48):
+        img = Image.open(res / f"tray-{size}.png")
+        assert img.size == (size, size)
+        left, top, right, bottom = img.getchannel("A").getbbox()
+        assert right - left >= size - 2, size              # edge to edge (1 px of outline each side)
+        assert (bottom - top) >= size * 0.4, size

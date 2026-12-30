@@ -1,154 +1,169 @@
-# Arquitectura de xIRC
+# xIRC architecture
 
-## Visión general
+**English** · [Español](ARCHITECTURE.es.md)
+
+## Overview
 
 ```
-┌──────────────────────────── hilo de la interfaz (Qt) ────────────────────────────┐
-│  MainWindow ─ NetworkTree ─ ChatView ─ UserList ─ InputLine ─ Diálogos           │
-│      ▲  eventos (Signal en cola)                         │ órdenes (call_soon_threadsafe)
+┌──────────────────────────── interface thread (Qt) ───────────────────────────────┐
+│  MainWindow ─ NetworkTree ─ ChatView ─ UserList ─ InputLine ─ Dialogs            │
+│      ▲  events (queued Signal)                           │ orders (call_soon_threadsafe)
 └──────┼───────────────────────────────────────────────────┼───────────────────────┘
-┌──────┴──────────────────────── hilo de red (asyncio) ────▼───────────────────────┐
-│  Manager ── Session (una por red) ── Connection (TCP/TLS) ── LineReader          │
+┌──────┴──────────────────────── network thread (asyncio) ─▼───────────────────────┐
+│  Manager ── Session (one per network) ── Connection (TCP/TLS) ── LineReader      │
 │     │            │                                                               │
-│     │            ├─ NetworkState (usuarios, canales, ISUPPORT)                   │
-│     │            ├─ CommandProcessor (/comandos, alias)                          │
+│     │            ├─ NetworkState (users, channels, ISUPPORT)                     │
+│     │            ├─ CommandProcessor (/commands, aliases)                        │
 │     │            └─ IgnoreList / Highlighter / STSStore                          │
-│     ├─ ChatLogger (registros) · DccManager · PluginHost                                                    │
+│     ├─ ChatLogger (logs) · HistoryStore · DccManager · PluginHost · ScriptEngine │
 └──────────────────────────────────────────────────────────────────────────────────┘
-          protocol/ (puro, sin E/S): Message, ISupport, CTCP, formato
-          config/  (JSON + almacén de contraseñas del sistema)
+          protocol/ (pure, no I/O): Message, ISupport, CTCP, formatting
+          config/  (JSON + the system's password store)
 ```
 
-## Módulos
+## Modules
 
-| Paquete | Responsabilidad | Depende de |
+| Package | Responsibility | Depends on |
 |---|---|---|
-| `xirc.protocol` | Análisis y construcción de líneas IRC, etiquetas IRCv3, ISUPPORT, *casemapping*, modos, CTCP, códigos de formato. Sin E/S. | — |
-| `xirc.core.transport` | Conexión TCP/TLS, troceado de líneas, control de envío. | protocol |
-| `xirc.core.session` | Una conexión a una red: registro, CAP, SASL, STS, seguimiento de estado, reconexión, *keep-alive*, traducción del tráfico a eventos. | protocol, transport, state |
-| `xirc.core.state` | Modelo en memoria de usuarios y canales. | protocol |
-| `xirc.core.commands` | Comandos de usuario y alias. | session |
-| `xirc.core.manager` | Hilo asyncio, conjunto de sesiones, registros, API segura entre hilos. | core, config, storage |
-| `xirc.core.events` | Eventos inmutables que el núcleo emite. | — |
-| `xirc.core.filters` | Ignorados y resaltados. | config |
-| `xirc.core.proxy` | Negociación SOCKS5 y HTTP CONNECT. | — |
-| `xirc.core.dcc` | Transferencias y chat DCC (asyncio). | session, events |
-| `xirc.core.plugins` | Carga de plugins y su API (versión, permisos). | session, commands |
-| `xirc.core.script_plugins` | Plugins en Lua (lupa, aislado) y JavaScript (QJSEngine) con la misma API. | plugins |
-| `xirc.core.plugin_catalog` | Catálogo de plugins: índice, sha256, comprobación de permisos. | plugins |
-| `xirc.core.fish`, `fish_store` | Cifrado FiSH (Blowfish CBC/ECB, DH1080) y sus claves en el almacén seguro. | config |
-| `xirc.core.upload_services` | Subida a servicios HTTP configurados por el usuario. | filehost |
-| `xirc.core.update_keys` | Claves públicas Ed25519 de las versiones. | — |
-| `xirc.core.mscript` | Lenguaje de scripts estilo mIRC (analizador, intérprete, eventos, temporizadores). | commands |
-| `xirc.core.certs` | Huellas de certificados fijadas (TOFU). | — |
-| `xirc.core.protection` | Protección anti-flood por canal. | state |
-| `xirc.core.updates` | Comprobación y descarga verificada de actualizaciones. | — |
-| `xirc.core.filehost` | Subida de archivos (`soju.im/FILEHOST`). | — |
-| `xirc.storage.history` | Historial SQLite con FTS5, cifrado opcional (AES-256-GCM) y carga por páginas. | — |
-| `xirc.i18n` | Traducciones (catálogos JSON). | — |
-| `xirc.crash` | Informe de errores. | — |
-| `xirc.tui` | Interfaz de terminal (curses). | core |
-| `xirc.spell` | Corrector ortográfico (pyspellchecker), carga en segundo plano. | — |
-| `xirc.config` | Configuración JSON, rutas, contraseñas (keyring). | — |
-| `xirc.storage.logs` | Registros de conversación en texto (opcionales). | — |
-| `xirc.ui` | Interfaz Qt: ventana, paneles, diálogos, temas, render HTML seguro. | core (solo eventos y Manager) |
+| `xirc.protocol` | Parsing and building IRC lines, IRCv3 tags, ISUPPORT, casemapping, modes, CTCP, formatting codes. No I/O. | — |
+| `xirc.core.transport` | TCP/TLS connection (local address, IP family), line splitting, send control. | protocol |
+| `xirc.core.session` | One connection to one network: registration, CAP, SASL, STS, logins (NickServ, services bots, LoC, xBNC), user modes, waiting for the login before joining, state tracking, reconnection, keep-alive, turning traffic into events. | protocol, transport, state |
+| `xirc.core.state` | In-memory model of users and channels. | protocol |
+| `xirc.core.commands` | User commands and aliases (`/server` like mIRC included). | session |
+| `xirc.core.manager` | asyncio thread, the set of sessions, logs, thread-safe API. | core, config, storage |
+| `xirc.core.events` | Immutable events emitted by the core. | — |
+| `xirc.core.xbnc` | xBNC login format (`user/network@device`) and parsing of the lines the xBNC panel gives. | — |
+| `xirc.core.filters` | Ignore rules and highlights. | config |
+| `xirc.core.proxy` | SOCKS5 and HTTP CONNECT negotiation. | — |
+| `xirc.core.dcc` | DCC transfers and chat (asyncio). | session, events |
+| `xirc.core.plugins` | Plugin loading and their API (version, permissions). | session, commands |
+| `xirc.core.script_plugins` | Lua (lupa, sandboxed) and JavaScript (QJSEngine) plugins with the same API. | plugins |
+| `xirc.core.plugin_catalog` | Plugin catalog: index, sha256, permission checks. | plugins |
+| `xirc.core.fish`, `fish_store` | FiSH encryption (Blowfish CBC/ECB, DH1080) and its keys in the secure store. | config |
+| `xirc.core.upload_services` | Uploads to HTTP services configured by the user. | filehost |
+| `xirc.core.update_keys` | Ed25519 public keys of the releases. | — |
+| `xirc.core.mscript` | mIRC-style scripting language (parser, interpreter, events, timers). | commands |
+| `xirc.core.certs` | Pinned certificate fingerprints (TOFU). | — |
+| `xirc.core.protection` | Per-channel flood protection. | state |
+| `xirc.core.updates` | Checking and verified download of updates. | — |
+| `xirc.core.filehost` | File upload (`soju.im/FILEHOST`). | — |
+| `xirc.storage.history` | SQLite history with FTS5, optional encryption (AES-256-GCM) and paged loading. | — |
+| `xirc.i18n` | Translations (JSON catalogs), first-start language. | — |
+| `xirc.crash` | Error report. | — |
+| `xirc.tui` | Terminal interface (curses). | core |
+| `xirc.spell` | Spell checker (pyspellchecker), loaded in the background. | — |
+| `xirc.config` | JSON settings, known networks, paths, passwords (keyring). | i18n |
+| `xirc.storage.logs` | Plain-text conversation logs (optional). | — |
+| `xirc.ui` | Qt interface: window, panels, dialogs, themes, safe HTML rendering. | core (events and Manager only) |
 
-La interfaz **nunca** toca el estado interno del núcleo: recibe instantáneas en forma de eventos y envía
-órdenes al `Manager`. Gracias a eso existe también la interfaz de terminal (`xirc --tui`), que usa el mismo
-núcleo sin cambios.
+The interface **never** touches the core's internal state: it receives snapshots as events and sends orders to
+the `Manager`. Thanks to that the terminal interface (`xirc --tui`) exists too, using the same core unchanged.
 
-### xBNC y redes hijas
+### xBNC
 
-Una red de tipo `xbnc` sin red concreta es una **conexión de control**: no entra en canales; pide
-`BOUNCER LISTNETWORKS` y, por cada red recibida, el `Manager` crea una `NetworkConfig` hija (`bnc_parent`,
-`bnc_netid`) que se conecta con `BOUNCER BIND`. Las hijas usan la contraseña de la padre y no se muestran en la
-lista de redes.
+A network of kind `xbnc` is one network of an xBNC account, exactly as the xBNC panel describes it: the session
+sends `PASS user/network@device:password` and behaves like a normal IRC connection afterwards. It does not ask
+for `soju.im/bouncer-networks`, because xBNC turns a login without a network plus that capability into a
+control connection. Before registration, any `ERROR` from xBNC is a login problem and stops reconnection.
 
-## Flujo de un mensaje
+Only with `bnc_all_networks` (advanced) is the entry a **control connection**: it does not join channels; it
+asks for `BOUNCER LISTNETWORKS` and, for each network received, the `Manager` creates a child `NetworkConfig`
+(`bnc_parent`, `bnc_netid`) that connects with `BOUNCER BIND`. Children use the parent's password and are not
+shown in the network list.
 
-1. `Connection.read()` entrega bytes → `LineReader` los separa en líneas (tolera fragmentos, `\n` y `\r\n`,
-   descarta líneas de más de 8 703 bytes).
-2. `decode_line` decodifica UTF-8 con alternativa configurable (cp1252 por defecto).
-3. `Message.parse` valida y produce etiquetas, origen, comando y parámetros; las líneas mal formadas se
-   descartan sin detener la sesión.
-4. `Session._dispatch` atiende *batches* y *labels*, y llama a `_on_<comando>`.
-5. El gestor actualiza `NetworkState` y emite eventos (`ChatLine`, `UserListChanged`, …).
-6. `Manager._emit` escribe el registro en disco y pasa el evento al `Bridge` Qt, que lo entrega en el hilo de
-   la interfaz (`Qt.QueuedConnection`).
-7. `MainWindow` convierte la línea en HTML escapado (`ui/render.py`) y la añade al `QTextDocument` del búfer.
+## The path of a message
 
-## Decisiones técnicas (ADR)
+1. `Connection.read()` delivers bytes → `LineReader` splits them into lines (it tolerates fragments, `\n`,
+   `\r\n` and a lone `\r`, and discards lines longer than 8,703 bytes).
+2. `decode_line` decodes UTF-8 with a configurable fallback (cp1252 by default).
+3. `Message.parse` validates and produces tags, source, command and parameters; malformed lines are discarded
+   without stopping the session.
+4. `Session._dispatch` handles batches and labels, and calls `_on_<command>`.
+5. The handler updates `NetworkState` and emits events (`ChatLine`, `UserListChanged`, …).
+6. `Manager._emit` writes the log and the history, and passes the event to the Qt `Bridge`, which delivers it
+   on the interface thread (`Qt.QueuedConnection`).
+7. `MainWindow` turns the line into escaped HTML (`ui/render.py`) and adds it to the buffer's `QTextDocument`.
+
+## Technical decisions (ADR)
 
 ### ADR-1: Python 3 + Qt 6 (PySide6)
 
-Opciones evaluadas: C++/Qt, Rust (iced, Slint, egui, GTK), Tauri (Rust + web), Electron, Python/Qt.
+Options considered: C++/Qt, Rust (iced, Slint, egui, GTK), Tauri (Rust + web), Electron, Python/Qt.
 
-- **Electron** se descartó por consumo de memoria.
-- **Tauri** ofrece buen render de texto pero depende de WebViews distintos en cada sistema
-  (WebKitGTK en Linux) y obliga a mantener dos lenguajes.
-- **Rust + iced/Slint** es rápido, pero la selección de texto enriquecido en historiales largos y la
-  accesibilidad (lectores de pantalla) son todavía limitadas en esas bibliotecas.
-- **C++/Qt** da el mejor rendimiento, pero el análisis de datos de red no confiables en C++ exige mucho cuidado
-  con la memoria.
-- **Python + Qt 6** combina un widget de texto enriquecido maduro (selección, búsqueda, enlaces,
-  accesibilidad), aspecto nativo en Linux/Windows/macOS, seguridad de memoria en el código propio, `asyncio` y
-  `ssl` estándar con verificación correcta, y una base de código pequeña y fácil de probar. El coste es un
-  consumo de memoria mayor que una aplicación C++ (unos 90 MB en reposo, medido en Linux), aceptable frente
-  a las alternativas web.
+- **Electron** was ruled out for its memory use.
+- **Tauri** renders text well but depends on a different WebView on each system (WebKitGTK on Linux) and means
+  maintaining two languages.
+- **Rust + iced/Slint** is fast, but rich text selection in long histories and accessibility (screen readers)
+  are still limited in those libraries.
+- **C++/Qt** gives the best performance, but parsing untrusted network data in C++ needs great care with
+  memory.
+- **Python + Qt 6** combines a mature rich text widget (selection, search, links, accessibility), a native look
+  on Linux/Windows/macOS, memory safety in our own code, standard `asyncio` and `ssl` with correct verification,
+  and a small code base that is easy to test. The cost is more memory than a C++ application (about 90 MB idle,
+  measured on Linux), acceptable compared with web-based alternatives.
 
-### ADR-2: núcleo asyncio en un hilo propio
+### ADR-2: asyncio core in its own thread
 
-Una sola tarea asyncio por red, en un hilo separado de Qt. La interfaz nunca se bloquea por la red y el núcleo
-se prueba con `pytest-asyncio` contra un servidor IRC simulado sin necesitar Qt.
+One asyncio task per network, in a thread separate from Qt. The interface is never blocked by the network, and
+the core is tested with `pytest-asyncio` against a simulated IRC server without needing Qt.
 
-### ADR-3: eventos inmutables como única interfaz núcleo→UI
+### ADR-3: immutable events as the only core→UI interface
 
-Evita condiciones de carrera (la UI no comparte objetos mutables con el hilo de red salvo la configuración,
-cuyas modificaciones son asignaciones atómicas de atributos).
+It avoids race conditions (the UI shares no mutable objects with the network thread except the configuration,
+whose changes are atomic attribute assignments).
 
-### ADR-4: TLS siempre verificado
+### ADR-4: TLS always verified
 
-`ssl.create_default_context()` con `CERT_REQUIRED` y comprobación de nombre. No existe opción para
-desactivarlo; los servidores con certificados propios se admiten añadiendo su CA. STARTTLS no se implementa:
-IRCv3 lo marcó como obsoleto en favor de STS, que sí se implementa.
+`ssl.create_default_context()` with `CERT_REQUIRED` and host name checking. There is no option to turn it off;
+servers with their own certificates are accepted by adding their CA, or by trusting one exact certificate
+fingerprint. STARTTLS is not implemented: IRCv3 deprecated it in favor of STS, which is implemented.
 
-### ADR-5: contraseñas fuera del archivo de configuración
+### ADR-5: passwords outside the configuration file
 
-Se usa `keyring` (almacén del sistema). Si no hay almacén, las contraseñas viven solo en memoria y se avisa al
-usuario. No hay cifrado casero con clave en disco, porque no aportaría seguridad real.
+`keyring` (the system's store) is used. If there is no store, passwords live only in memory and the user is
+warned. There is no home-made encryption with a key on disk, because it would add no real security.
 
-### ADR-6: HTML generado solo por xIRC
+### ADR-6: HTML generated only by xIRC
 
-Todo el texto recibido se escapa con `html.escape`; los enlaces se generan solo para esquemas permitidos
-(`http`, `https`, `ftp`, `irc`, `ircs`) y anclas internas (`xnick:`, `xchan:`). `QTextBrowser` no abre
-enlaces por sí solo; los gestiona `MainWindow._link_clicked`.
+All received text is escaped with `html.escape`; links are generated only for allowed schemes (`http`, `https`,
+`ftp`, `irc`, `ircs`) and internal anchors (`xnick:`, `xchan:`). `QTextBrowser` never opens links by itself;
+`MainWindow._link_clicked` handles them.
 
-### ADR-7: registros en texto plano con escapado
+### ADR-7: plain-text logs with escaping
 
-Una línea por evento con campos separados por tabuladores y `\t`, `\n`, `\r` escapados, de modo que un mensaje
-no puede falsificar líneas de registro. Los nombres de archivo se sanean para impedir recorrer directorios.
+One line per event with tab-separated fields and `\t`, `\n`, `\r` escaped, so that a message cannot forge log
+lines. File names are sanitized to prevent directory traversal.
 
-### ADR-8: historial en SQLite
+### ADR-8: history in SQLite
 
-El historial de mensajes se guarda en SQLite (WAL, una conexión por hilo) con un índice FTS5 (`unicode61`,
-sin acentos). `msgid` es único, así que lo que el bouncer reenvía no se duplica. Los registros de texto siguen
-disponibles para quien los quiera, pero ya no son la fuente de la búsqueda ni del historial al abrir ventanas.
+The message history is stored in SQLite (WAL, one connection per thread) with an FTS5 index (`unicode61`,
+without accents). `msgid` is unique, so what the bouncer sends again is not duplicated. Text logs are still
+available for whoever wants them, but they are no longer the source for search or for the history shown when a
+window opens.
 
-## Rendimiento
+### ADR-9: the interface in the user's language, the code in one source language
 
-Mediciones en [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+Interface texts are written once, in Spanish, inside `_()` (or `N_()` when they are defined at import time), and
+translated through JSON catalogs; texts with values use named placeholders so that translators see whole
+sentences. The core's messages (errors, server notices) are translated the same way, so the English interface
+has no Spanish left. The first start follows the system language.
 
-- Las actualizaciones de la lista de usuarios se agrupan (50 ms) y se aplazan hasta el final de `NAMES`.
-- Cada búfer tiene su propio `QTextDocument` con límite de bloques (`max_scrollback`); cambiar de ventana no
-  vuelve a dibujar el historial.
-- `LIST` se entrega en lotes de 250 canales.
-- Los mensajes salientes pasan por un *token bucket* para evitar expulsiones por *flood*.
+## Performance
 
-## Pruebas
+Measurements in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
-`tests/fake_server.py` implementa un servidor IRC programable (CAP, SASL, NAMES, *echo-message*, TLS,
-fragmentación byte a byte). Hay pruebas unitarias del protocolo, integración de la sesión real contra el
-servidor simulado (TLS válido, no confiable y con nombre incorrecto, STS, SASL correcto/fallido/obligatorio,
-reconexión, servidores sin IRCv3, UTF-8, mensajes en bloques y malformados, cambios de nick y privilegios) y
-pruebas de la interfaz en modo `offscreen`. `tests/fake_proxy.py` simula proxies SOCKS5/HTTP, y las pruebas de
-DCC transfieren archivos reales por sockets locales (activo, pasivo, reanudación y chat).
+- User-list updates are grouped (50 ms) and delayed until the end of `NAMES`.
+- Each buffer has its own `QTextDocument` with a block limit (`max_scrollback`); switching windows does not
+  redraw the history.
+- `LIST` is delivered in batches of 250 channels.
+- Outgoing messages go through a token bucket to avoid being kicked for flooding.
+
+## Tests
+
+`tests/fake_server.py` implements a programmable IRC server (CAP, SASL, NAMES, echo-message, TLS, byte-by-byte
+fragmentation, and an xBNC login emulation). There are unit tests of the protocol, integration tests of the real
+session against the simulated server (valid, untrusted and wrong-name TLS, STS, SASL correct/failed/required,
+services logins, Login on Connect, reconnection, servers without IRCv3, UTF-8, batched and malformed messages,
+nick and privilege changes, xBNC logins and errors) and tests of the interface in `offscreen` mode.
+`tests/fake_proxy.py` simulates SOCKS5/HTTP proxies, and the DCC tests transfer real files over local sockets
+(active, passive, resume and chat).

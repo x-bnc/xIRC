@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QDialog, QFileDialog, QF
                                QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
-from ..theme import (BUILTIN, COLOR_FIELDS, COLOR_LABELS, Colors, all_themes, load_custom_themes, theme_dir,
+from ..theme import (BUILTIN, COLOR_FIELDS, COLOR_LABELS, Colors, all_themes, load_custom_themes, theme_dir, theme_label,
                      theme_from_json, theme_to_json)
 from ...i18n import _
 
@@ -43,7 +43,7 @@ class ThemeDialog(QDialog):
             b.setFixedWidth(120)
             b.clicked.connect(lambda _u=False, key=f: self._pick(key))
             self.buttons[f] = b
-            form.addRow(COLOR_LABELS.get(f, f) + ":", b)
+            form.addRow(_(COLOR_LABELS.get(f, f)) + ":", b)
         holder = QWidget()
         holder.setLayout(form)
         scroll = QScrollArea()
@@ -82,7 +82,7 @@ class ThemeDialog(QDialog):
         load_custom_themes(self.dir)
         self.list.clear()
         for tid, c in all_themes().items():
-            it = QListWidgetItem(c.name + ("" if tid in BUILTIN else "  (propio)"))
+            it = QListWidgetItem(theme_label(c) + ("" if tid in BUILTIN else _("  (propio)")))
             it.setData(Qt.UserRole, tid)
             self.list.addItem(it)
             if tid == self.win.prefs.theme:
@@ -112,7 +112,7 @@ class ThemeDialog(QDialog):
             self._paint(self.buttons[key], c.name())
 
     def _current(self) -> Colors:
-        data = {"name": self.name.text().strip() or "Tema propio", "dark": self.dark.isChecked(), **self.values,
+        data = {"name": self.name.text().strip() or _("Tema propio"), "dark": self.dark.isChecked(), **self.values,
                 "nick_palette": getattr(self, "palette_nicks", [])}
         return theme_from_json(data)
 
@@ -136,7 +136,7 @@ class ThemeDialog(QDialog):
 
     def _save(self) -> str | None:
         c = self._current()
-        slug = re.sub(r"[^a-z0-9_-]+", "-", c.name.lower()).strip("-") or "tema"
+        slug = re.sub(r"[^a-z0-9_-]+", "-", c.name.lower()).strip("-") or "theme"
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / f"{slug}.json").write_text(json.dumps(theme_to_json(c), indent=2, ensure_ascii=False),
                                                encoding="utf-8")
@@ -148,13 +148,13 @@ class ThemeDialog(QDialog):
         return tid
 
     def _import(self) -> None:
-        path, _u = QFileDialog.getOpenFileName(self, _("Importar tema"), "", "Tema xIRC (*.json)")
+        path, _u = QFileDialog.getOpenFileName(self, _("Importar tema"), "", _("Tema xIRC (*.json)"))
         if not path:
             return
         try:
             c = theme_from_json(json.loads(Path(path).read_text(encoding="utf-8")))
         except (OSError, ValueError, TypeError) as exc:
-            QMessageBox.warning(self, _("xIRC"), f"No es un tema válido: {exc}")
+            QMessageBox.warning(self, _("xIRC"), _('No es un tema válido: {exc}').format(exc=exc))
             return
         self.name.setText(c.name)
         self.dark.setChecked(c.dark)
@@ -164,7 +164,7 @@ class ThemeDialog(QDialog):
 
     def _export(self) -> None:
         c = self._current()
-        path, _u = QFileDialog.getSaveFileName(self, _("Exportar tema"), f"{c.name}.json", "Tema xIRC (*.json)")
+        path, _u = QFileDialog.getSaveFileName(self, _("Exportar tema"), f"{c.name}.json", _("Tema xIRC (*.json)"))
         if path:
             Path(path).write_text(json.dumps(theme_to_json(c), indent=2, ensure_ascii=False), encoding="utf-8")
 

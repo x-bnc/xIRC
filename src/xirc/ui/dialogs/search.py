@@ -87,7 +87,7 @@ class SearchDialog(QDialog):
         self.buffer.addItem(_("Todas las conversaciones"), None)
         for net, _nn, buf, name in self.store.buffers():
             if nid is None or net == nid:
-                self.buffer.addItem(name or "(servidor)", buf)
+                self.buffer.addItem(name or _("(servidor)"), buf)
 
     def run(self) -> None:
         since = until = None
@@ -100,15 +100,15 @@ class SearchDialog(QDialog):
         self._rows = rows
         self.table.setRowCount(len(rows))
         for r, m in enumerate(rows):
-            vals = (m.time.astimezone().strftime("%d/%m/%Y %H:%M"), m.network_name, m.buffer_name or "(servidor)",
+            vals = (m.time.astimezone().strftime("%d/%m/%Y %H:%M"), m.network_name, m.buffer_name or _("(servidor)"),
                     m.nick, formatting.strip(m.text))
             for c, v in enumerate(vals):
                 item = QTableWidgetItem(v)
                 if c == 4:
                     item.setToolTip(v)
                 self.table.setItem(r, c, item)
-        self.status.setText(f"{len(rows)} resultados" + (" (máximo 500)" if len(rows) == 500 else "")
-                            + f" · {self.store.count()} mensajes guardados")
+        self.status.setText(_("{n} resultados").format(n=len(rows)) + (_(" (máximo 500)") if len(rows) == 500 else "")
+                            + _(' · {x} mensajes guardados').format(x=self.store.count()))
 
     def _open(self, index) -> None:
         m = self._rows[index.row()]
@@ -121,11 +121,11 @@ class SearchDialog(QDialog):
         if nid is None or buf is None:
             QMessageBox.information(self, _("xIRC"), _("Elige una red y una conversación para exportarla"))
             return
-        path, filt = QFileDialog.getSaveFileName(self, _("Exportar conversación"), f"{buf.strip('#') or 'servidor'}.txt",
-                                                 "Texto (*.txt);;JSON (*.json)")
+        path, filt = QFileDialog.getSaveFileName(self, _("Exportar conversación"), f"{buf.strip('#') or 'server'}.txt",
+                                                 _("Texto (*.txt);;JSON (*.json)"))
         if path:
             fmt = "json" if path.endswith(".json") or "JSON" in filt else "txt"
             try:
                 Path(path).write_text(self.store.export(nid, buf, fmt), encoding="utf-8")
             except OSError as exc:
-                QMessageBox.warning(self, _("xIRC"), f"No se pudo exportar: {exc}")
+                QMessageBox.warning(self, _("xIRC"), _('No se pudo exportar: {exc}').format(exc=exc))

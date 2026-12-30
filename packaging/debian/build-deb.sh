@@ -1,8 +1,9 @@
 #!/usr/bin/env sh
-# Construye un paquete .deb autocontenido (Debian 12+/Ubuntu 22.04+).
-# xIRC y sus dependencias Python se instalan en /opt/xirc (entorno virtual aislado),
-# porque PySide6 6.x no está empaquetado en todas las versiones de Debian/Ubuntu.
-# Requisitos de compilación: python3 (>=3.10), python3-venv, dpkg-deb.
+# Builds a self-contained .deb package (Debian 12+/Ubuntu 22.04+).
+# xIRC and its Python dependencies are installed in /opt/xirc (an isolated virtual environment),
+# because PySide6 6.x is not packaged in every Debian/Ubuntu version.
+# Build requirements: python3 (>=3.10), python3-venv, dpkg-deb. Use the system Python (PYTHON=/usr/bin/python3)
+# so that the package depends on a Python that the target system has.
 set -eu
 cd "$(dirname "$0")/../.."
 VERSION=1.0.0
@@ -15,7 +16,7 @@ PY="${PYTHON:-python3}"
 "$PY" -m venv --copies "$STAGE/opt/xirc"
 "$STAGE/opt/xirc/bin/python" -m pip install --no-cache-dir -r requirements.txt
 "$STAGE/opt/xirc/bin/python" -m pip install --no-cache-dir --no-deps dist/xirc-$VERSION-*.whl
-# el venv se creó en un directorio temporal: corrige las rutas de los scripts
+# the venv was created in a temporary folder: fix the paths in its scripts
 for f in "$STAGE"/opt/xirc/bin/*; do
   [ -f "$f" ] && sed -i "1s|^#!.*/python[0-9.]*$|#!/opt/xirc/bin/python3|" "$f" || true
 done
@@ -39,19 +40,19 @@ Architecture: $ARCH
 Installed-Size: $SIZE
 Depends: python$PYVER, libgl1, libegl1, libxkbcommon0, libxkbcommon-x11-0, libfontconfig1, libdbus-1-3, libxcb-cursor0
 Recommends: gnome-keyring | kwalletmanager
-Maintainer: xBNC project <https://github.com/x-bnc>
-Homepage: https://xbnc.org
-Description: Cliente IRC moderno para xBNC y cualquier red IRC
- xIRC es un cliente IRC de escritorio con soporte IRCv3, TLS verificado,
- SASL, múltiples redes y una interfaz Qt moderna con temas claro y oscuro.
+Maintainer: Luis P. (y2k) <https://github.com/x-bnc>
+Homepage: https://irc.xbnc.org
+Description: Modern IRC client for xBNC and any IRC network
+ xIRC is a desktop IRC client with IRCv3, verified TLS, SASL, several
+ networks at once and a modern Qt interface with dark and light themes.
 CTRL
 cat > "$STAGE/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
-# elimina los archivos .pyc generados en tiempo de ejecución
+# removes the .pyc files created at run time
 if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then rm -rf /opt/xirc; fi
 POSTRM
 chmod 755 "$STAGE/DEBIAN/postrm"
 mkdir -p dist
 dpkg-deb --root-owner-group --build "$STAGE" "dist/xirc_${VERSION}_${ARCH}.deb"
-echo "Paquete creado: dist/xirc_${VERSION}_${ARCH}.deb"
+echo "Package created: dist/xirc_${VERSION}_${ARCH}.deb"

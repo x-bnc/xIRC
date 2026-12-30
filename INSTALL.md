@@ -1,34 +1,66 @@
-# Instalación de xIRC 1.0.0
+# Installing xIRC 1.0.0
 
-xIRC es una aplicación Python + Qt 6. Hay tres formas de instalarla:
+**English** · [Español](INSTALL.es.md)
 
-1. **Instalador de usuario** (`install.sh` / `install.ps1`): la más sencilla; no necesita permisos de
-   administrador. Crea un entorno virtual aislado y un lanzador.
-2. **Paquetes del sistema** (`.deb`, `.rpm`, Arch `PKGBUILD`): se generan con los scripts de `packaging/`.
-3. **Ejecutable independiente** (PyInstaller): no necesita Python en el equipo de destino.
+xIRC is a Python + Qt 6 application. The quickest way is a [release package](#release-packages-the-quickest-way).
+To install it from this source code there are three ways:
 
-El `.zip` de la versión incluye el código fuente, la documentación, las pruebas y la rueda (`dist/*.whl`).
-Los paquetes binarios (`.deb`, `.exe`, `.dmg`, …) se construyen en cada plataforma con los scripts indicados.
+1. **User installer** (`install.sh` / `install.ps1`): the simplest; it needs no administrator rights. It creates
+   an isolated virtual environment and a launcher.
+2. **System packages** (`.deb`, `.rpm`, Arch `PKGBUILD`): built with the scripts in `packaging/`.
+3. **Standalone executable** (PyInstaller): it needs no Python on the target computer.
 
-## Requisitos comunes
+The release `.zip` includes the source code, the documentation, the tests and the wheel (`dist/*.whl`). Binary
+packages (`.deb`, `.exe`, `.dmg`, …) are built on each platform with the scripts given below.
 
-- Python 3.10 o superior con el módulo `venv`.
-- Conexión a Internet durante la instalación (descarga PySide6, pyspellchecker y las demás dependencias
-  desde PyPI).
+## Release packages (the quickest way)
 
-## 1. Instalador de usuario
+Each release on <https://irc.xbnc.org/#download> and on
+[GitHub Releases](https://github.com/x-bnc/xIRC/releases) has ready-made packages, built and tested by GitHub
+Actions:
 
-### Linux (Ubuntu/Debian, Fedora, Arch y derivadas)
+| File | System | How to install |
+|---|---|---|
+| `xIRC-1.0.0-setup.exe` | Windows 10 and 11, 64-bit | Open it and follow the installer |
+| `xIRC-1.0.0-windows-portable.zip` | Windows 10 and 11, 64-bit, without installing | Unzip it anywhere (a USB stick too) and open `xIRC\xirc.exe` |
+| `xIRC-1.0.0.dmg` | macOS on Apple Silicon (M1 or later) | Open it and drag xIRC to *Applications* |
+| `xirc_1.0.0_amd64.deb` | Ubuntu 22.04 (x86_64) | `sudo apt install ./xirc_1.0.0_amd64.deb` |
+| `xirc-1.0.0-linux-x86_64.tar.gz` | Other Linux distributions (x86_64) | `tar xzf xirc-1.0.0-linux-x86_64.tar.gz` and run `xirc/xirc` |
+| `xirc-1.0.0-py3-none-any.whl` | Any system with Python 3.10+ | `pipx install ./xirc-1.0.0-py3-none-any.whl` |
 
-Dependencias del sistema:
+- The `.deb` uses the Python of Ubuntu 22.04: on other Debian or Ubuntu versions use the Linux executable or
+  the user installer (below). The executable needs `libxcb-cursor0` and `libegl1`.
+- The portable edition keeps its settings, history and logs in the `xirc-data` folder next to `xirc.exe`
+  (because of the `portable.txt` file beside it; delete that file to use your user profile instead). Saved
+  passwords still go to the Credential Manager of the computer you use it on.
+- The Windows installer and the macOS app are not signed with a paid certificate yet. On Windows, SmartScreen
+  shows "Windows protected your PC": press *More info → Run anyway*. On macOS, the first time: *System Settings
+  → Privacy & Security → Open Anyway* (on older versions, right-click the app → *Open*).
+- Check a download: `sha256sum -c SHA256SUMS --ignore-missing` (with `SHA256SUMS` from the same release) and,
+  with the [GitHub CLI](https://cli.github.com), `gh attestation verify FILE --repo x-bnc/xIRC`, which proves
+  that GitHub built the file from this repository.
+- Updates: *Help → Check for updates*, or install the new package over the old one; your settings and history
+  are kept.
 
-| Distribución | Comando |
+## Common requirements
+
+- Python 3.10 or later with the `venv` module.
+- An Internet connection during installation (it downloads PySide6, pyspellchecker and the other dependencies
+  from PyPI).
+
+## 1. User installer
+
+### Linux (Ubuntu/Debian, Fedora, Arch and derivatives)
+
+System dependencies:
+
+| Distribution | Command |
 |---|---|
 | Ubuntu / Debian | `sudo apt install python3 python3-venv libxcb-cursor0 libegl1` |
 | Fedora | `sudo dnf install python3 xcb-util-cursor mesa-libEGL` |
 | Arch | `sudo pacman -S python xcb-util-cursor` |
 
-Después:
+Then:
 
 ```sh
 unzip xirc-1.0.0.zip
@@ -36,80 +68,102 @@ cd xirc-1.0.0
 ./install.sh
 ```
 
-`install.sh` instala en `~/.local/share/xirc/venv` y crea:
+It shows a single progress bar with the step it is on:
 
-- **xIRC en el menú de aplicaciones** (Actividades / menú de inicio de tu escritorio), con su icono;
-- **un icono en el escritorio** (`~/Escritorio/xirc.desktop`): ábrelo con doble clic. En GNOME, la primera vez
-  puede que tengas que pulsar con el botón derecho → *Permitir lanzar* (el instalador ya intenta marcarlo como
-  de confianza). Si no quieres el icono del escritorio: `XIRC_NO_DESKTOP_ICON=1 ./install.sh`;
-- el comando `~/.local/bin/xirc`, por si prefieres la terminal;
-- la asociación con enlaces `irc://` e `ircs://`.
+```text
+Installing xIRC 1.0.0
+[█████████████████░░░░░░░░░░░░░]  58%  Installing dependencies |
+```
 
-Variables opcionales: `XIRC_PREFIX`, `XIRC_BIN_DIR`, `PYTHON`, `XIRC_NO_DESKTOP_ICON`.
+Everything pip prints goes to `~/.local/share/xirc/install.log`. If a step fails, the installer stops, says
+which one and shows the last lines of that log. `./install.sh --verbose` shows everything as it happens; when the
+output is not a terminal (a script, a log), it prints one line per step.
 
-Para actualizar a una versión nueva, descomprime el `.zip` nuevo y vuelve a ejecutar `./install.sh`: tu
-configuración, tus redes y tu historial se conservan. También puedes usar *Ayuda → Buscar actualizaciones*.
+`install.sh` installs into `~/.local/share/xirc/venv` and creates:
 
-Para desinstalar: `./uninstall.sh` (conserva tu configuración y tus registros).
+- **xIRC in the applications menu** (Activities / your desktop's start menu), with its icon;
+- **an icon on the desktop** (`~/Desktop/xirc.desktop`, or the localized name of your desktop folder): open it
+  with a double click. On GNOME, the first time you may have to right-click → *Allow Launching* (the installer
+  already tries to mark it as trusted). If you do not want the desktop icon:
+  `XIRC_NO_DESKTOP_ICON=1 ./install.sh`;
+- the command `~/.local/bin/xirc`, if you prefer the terminal;
+- the handler for `irc://` and `ircs://` links.
+
+Optional variables: `XIRC_PREFIX`, `XIRC_BIN_DIR`, `PYTHON`, `XIRC_NO_DESKTOP_ICON`.
+
+To update to a new version, unzip the new `.zip` and run `./install.sh` again: your settings, networks and
+history are kept. You can also use *Help → Check for updates*.
+
+To uninstall: `./uninstall.sh` keeps your settings, history and logs for a future installation;
+`./uninstall.sh --purge` also deletes them, and the passwords xIRC saved in the system's password store. It
+lists what it will delete and asks first. `xirc --purge` does the same without uninstalling the program (with any
+kind of installation, for example a `.deb`).
 
 ### macOS
 
-Instala Python 3.10+ (python.org o Homebrew: `brew install python`) y ejecuta los mismos comandos que en Linux.
-El instalador crea `~/Applications/xIRC.app`, que aparece en Launchpad y Spotlight y se puede arrastrar al Dock.
+Install Python 3.10+ (python.org or Homebrew: `brew install python`) and run the same commands as on Linux. The
+installer creates `~/Applications/xIRC.app`, which appears in Launchpad and Spotlight and can be dragged to the
+Dock.
 
 ### Windows 10/11
 
-1. Instala Python 3.10+ desde <https://www.python.org/downloads/> (marca «Add python.exe to PATH»).
-2. Descomprime el `.zip`, abre PowerShell en la carpeta y ejecuta:
+1. Install Python 3.10+ from <https://www.python.org/downloads/> (tick "Add python.exe to PATH").
+2. Unzip the `.zip`, open PowerShell in the folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Se crean accesos directos «xIRC» en el menú Inicio y en el escritorio. La instalación va a
-`%LOCALAPPDATA%\xIRC\venv`; para desinstalar basta con borrar esa carpeta y los accesos directos.
+It shows the progress in a bar (pip's output goes to `%LOCALAPPDATA%\xIRC\install.log`; if a step fails it
+stops, says which one and shows the end of the log; `-Verbose` shows everything). "xIRC" shortcuts are created in
+the Start menu and on the desktop. The installation goes to
+`%LOCALAPPDATA%\xIRC\venv`. To uninstall:
+`powershell -ExecutionPolicy Bypass -File uninstall.ps1` keeps your settings and history; add `-Purge` to delete
+them too, with the passwords saved in the Credential Manager. The Windows installer's uninstaller asks the same
+question.
 
-## 2. Paquetes del sistema
+## 2. System packages
 
-Primero genera la rueda y el sdist:
+First build the wheel and the sdist:
 
 ```sh
 pip install -r requirements-dev.txt
-sh scripts/build.sh            # ejecuta las pruebas y deja los artefactos en dist/
+sh scripts/build.sh            # runs the tests and leaves the artifacts in dist/
 ```
 
-| Destino | Comando | Resultado |
+| Target | Command | Result |
 |---|---|---|
-| Debian / Ubuntu | `sh packaging/debian/build-deb.sh` | `dist/xirc_1.0.0_<arch>.deb` (instala en `/opt/xirc`) |
-| Fedora | `rpmbuild -bb packaging/fedora/xirc.spec --define "_sourcedir $PWD"` | RPM en `~/rpmbuild/RPMS` |
-| Arch | `cd packaging/arch && makepkg -si` | paquete nativo con `pyside6` del sistema |
+| Debian / Ubuntu | `sh packaging/debian/build-deb.sh` | `dist/xirc_1.0.0_<arch>.deb` (installs into `/opt/xirc`) |
+| Fedora | `rpmbuild -bb packaging/fedora/xirc.spec --define "_sourcedir $PWD"` | RPM in `~/rpmbuild/RPMS` |
+| Arch | `cd packaging/arch && makepkg -si` | native package with the system's `pyside6` |
 
-Instalar el `.deb`: `sudo apt install ./dist/xirc_1.0.0_amd64.deb`.
+Installing the `.deb`: `sudo apt install ./dist/xirc_1.0.0_amd64.deb`.
 
-Los paquetes `.deb` y `.rpm` incluyen un entorno virtual en `/opt/xirc` porque PySide6 6.x no está disponible
-como paquete en todas las versiones de Debian/Ubuntu/Fedora. Ese entorno usa el Python del sistema, así que
-**construye el paquete en la misma versión de distribución en la que se va a instalar** (por ejemplo, en un
-contenedor `debian:12` o `ubuntu:24.04`). El `PKGBUILD` de Arch usa los paquetes nativos.
+The `.deb` and `.rpm` packages include a virtual environment in `/opt/xirc` because PySide6 6.x is not packaged
+in every Debian/Ubuntu/Fedora version. That environment uses the system's Python, so **build the package on the
+same distribution version where it will be installed** (for example in a `debian:12` or `ubuntu:24.04`
+container). The Arch `PKGBUILD` uses native packages.
 
-Antes de publicar paquetes en un repositorio, sustituye los valores de ejemplo `example.invalid` (página web y
-correo del mantenedor) en `packaging/`.
+The packages give <https://irc.xbnc.org> as their web page and the xBNC project as maintainer; if you publish
+your own build in a repository, change them in `packaging/`.
 
-## 3. Ejecutable independiente (PyInstaller)
+## 3. Standalone executable (PyInstaller)
 
 ```sh
 pip install -r requirements-dev.txt
-python scripts/gen_icons.py                       # iconos .ico/.icns/.png
+python scripts/gen_icons.py                       # .ico/.icns/.png icons
 pyinstaller --noconfirm packaging/pyinstaller/xirc.spec
 ```
 
-- **Windows**: `scripts\build.ps1` genera `dist\xirc\xirc.exe` y, si tienes Inno Setup 6, el instalador
-  `dist\xIRC-1.0.0-setup.exe` (opcionalmente registra el manejador de enlaces `irc://`).
-- **macOS**: `sh packaging/macos/build-macos.sh` genera `dist/xIRC.app` y `dist/xIRC-1.0.0.dmg` (sin firmar).
+- **Windows**: `scripts\build.ps1` makes `dist\xirc\xirc.exe` and, if you have Inno Setup 6, the installer
+  `dist\xIRC-1.0.0-setup.exe` (it can register the `irc://` link handler).
+- **macOS**: `sh packaging/macos/build-macos.sh` makes `dist/xIRC.app` and `dist/xIRC-1.0.0.dmg` (signed and
+  notarized if the variables of [Signing for Windows and macOS](#signing-for-windows-and-macos) are set).
 - **Linux**: `dist/xirc/xirc`.
 
-PyInstaller no hace compilación cruzada: cada ejecutable se construye en su propio sistema operativo.
+PyInstaller does not cross-compile: each executable is built on its own operating system.
 
-## Ejecutar sin instalar
+## Running without installing
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
@@ -117,39 +171,61 @@ pip install -r requirements.txt
 PYTHONPATH=src python -m xirc                      # Windows: set PYTHONPATH=src && python -m xirc
 ```
 
-## Comprobar la instalación
+## Checking the installation
 
 ```sh
-xirc --version                                     # debe mostrar: xIRC 1.0.0
+xirc --version                                     # must show: xIRC 1.0.0
 pip install -r requirements-dev.txt
-QT_QPA_PLATFORM=offscreen python -m pytest -q      # todas las pruebas deben pasar
+QT_QPA_PLATFORM=offscreen python -m pytest -q      # every test must pass
 ```
 
-## Problemas frecuentes
+## Common problems
 
-- **`qt.qpa.plugin: Could not load the Qt platform plugin "xcb"`** (Linux): instala `libxcb-cursor0`
-  (Debian/Ubuntu) o `xcb-util-cursor` (Fedora/Arch).
-- **«no hay almacén seguro de contraseñas»**: instala y arranca GNOME Keyring o KWallet. Sin él, xIRC sigue
-  funcionando pero las contraseñas solo se recuerdan durante la sesión.
-- **Wayland**: Qt lo usa automáticamente; para forzar X11: `QT_QPA_PLATFORM=xcb xirc`.
+- **`qt.qpa.plugin: Could not load the Qt platform plugin "xcb"`** (Linux): install `libxcb-cursor0`
+  (Debian/Ubuntu) or `xcb-util-cursor` (Fedora/Arch).
+- **"there is no secure password store"**: install and start GNOME Keyring or KWallet. Without it xIRC keeps
+  working, but passwords are only remembered during the session.
+- **Wayland**: Qt uses it automatically; to force X11: `QT_QPA_PLATFORM=xcb xirc`.
 
-## Otros formatos de distribución
+## Other distribution formats
 
-Todos los archivos están en `packaging/`; los genera el flujo `release.yml` de GitHub Actions.
+All the files are in `packaging/`. The GitHub Actions `release.yml` workflow builds the wheel, the sdist, the
+`.deb`, the Linux executable, the Windows installer and the macOS `.dmg`; the formats in this table are built
+from those with their own tools.
 
-| Formato | Archivo |
+| Format | File |
 |---|---|
 | Flatpak | `packaging/flatpak/org.xbnc.xIRC.yml` (+ `packaging/linux/org.xbnc.xIRC.metainfo.xml`) |
 | Snap | `packaging/snap/snapcraft.yaml` |
-| Repositorio APT firmado | `packaging/apt/publish-apt-repo.sh` |
+| Signed APT repository | `packaging/apt/publish-apt-repo.sh` |
 | winget | `packaging/winget/xBNC.xIRC.yaml` |
 | Homebrew (cask) | `packaging/homebrew/xirc.rb` |
-| Firma (GPG, Authenticode, notarización de Apple) | `packaging/signing/sign-release.sh` |
+| Signing (GPG, signed APT/RPM packages, updater signature) | `packaging/signing/sign-release.sh` |
 
-La firma de Windows y macOS necesita certificados de desarrollador que no se incluyen; sin ellos los
-ejecutables funcionan pero el sistema muestra un aviso de «editor desconocido».
+### Signing for Windows and macOS
 
-## Interfaz de terminal
+`release.yml` is ready to sign: as soon as the certificates are added as secrets of the GitHub repository
+(*Settings → Secrets and variables → Actions*), every release is signed with no other change. Until then the
+files are built unsigned, the log says so in a notice, and the system shows the "unknown publisher" warning
+described above. When a certificate is present, any signing error stops the release: a half-signed release is
+never published. The certificates and passwords never go into the repository or into the logs.
 
-`xirc --tui` abre una interfaz de texto (curses) con las mismas redes y comandos. En Windows necesita
+| Secret | What it is |
+|---|---|
+| `WINDOWS_CERT_PFX_BASE64` | The Windows code-signing certificate (`.pfx`) in base64: `base64 -w0 cert.pfx` |
+| `WINDOWS_CERT_PASSWORD` | Its password |
+| `MACOS_CERT_P12_BASE64` | The Apple "Developer ID Application" certificate (`.p12`) in base64 |
+| `MACOS_CERT_PASSWORD` | Its password |
+| `MACOS_SIGN_IDENTITY` | The certificate's name, e.g. `Developer ID Application: Name (TEAMID)` |
+| `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Apple account, team and app-specific password, for notarization |
+
+On Windows, `packaging/signing/sign-windows.ps1` signs `xirc.exe` (so the installer and the portable edition
+carry the signed executable), the installer and its uninstaller, with an RFC 3161 timestamp, and verifies each
+signature. On macOS, `packaging/signing/sign-macos.sh` signs every library and the app with the hardened
+runtime (`packaging/macos/entitlements.plist`), then signs the `.dmg`, sends it to Apple's notary service,
+staples the ticket and checks it with Gatekeeper. Both scripts also work by hand with the same variables.
+
+## Terminal interface
+
+`xirc --tui` opens a text interface (curses) with the same networks and commands. On Windows it needs
 `pip install windows-curses`.

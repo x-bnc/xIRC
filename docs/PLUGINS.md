@@ -1,52 +1,56 @@
-# Plugins (Python, Lua y JavaScript)
+# Plugins (Python, Lua and JavaScript)
 
-xIRC puede ampliarse con plugins escritos en **Python 3**, **Lua** o **JavaScript**. Los tres usan la misma
-API, los mismos permisos y se gestionan igual. Para alias y eventos sencillos, mira también el
-[lenguaje de scripts estilo mIRC](SCRIPTING.md).
+**English** · [Español](es/PLUGINS.md)
 
-> **Seguridad:** un plugin de Python se ejecuta con tus mismos permisos: puede leer tus archivos, tus
-> conversaciones y enviar mensajes en tu nombre. Los de Lua y JavaScript no pueden acceder a archivos, procesos
-> ni a la red (solo a lo que les da la API y sus permisos). Instala solo plugins de fuentes en las que confíes.
+xIRC can be extended with plugins written in **Python 3**, **Lua** or **JavaScript**. All three use the same
+API and the same permissions, and are managed the same way. For simple aliases and events, see also the
+[mIRC-style scripting language](SCRIPTING.md).
 
-## Dónde van
+> **Security:** a Python plugin runs with your own permissions: it can read your files and your conversations
+> and send messages on your behalf. Lua and JavaScript plugins cannot reach files, processes or the network
+> (only what the API and their permissions give them). Only install plugins from sources you trust.
 
-| Sistema | Carpeta de plugins |
+## Where they go
+
+| System | Plugin folder |
 |---|---|
 | Linux | `~/.config/xirc/plugins/` |
 | Windows | `%LOCALAPPDATA%\xirc\plugins\` |
 | macOS | `~/Library/Application Support/xirc/plugins/` |
-| Modo portátil | `<carpeta>/config/plugins/` |
+| Portable mode | `<folder>/config/plugins/` |
 
-Los archivos `.py`, `.lua` y `.js` de esa carpeta se cargan al iniciar (se puede desactivar en
-*Preferencias → Avanzado*). Los que empiezan por `_` se ignoran. También se gestionan desde *Ventana → Plugins*
-(Ctrl+Shift+X), donde puedes instalar un archivo o desde el catálogo, cargar, descargar y recargar.
+The `.py`, `.lua` and `.js` files of that folder are loaded at start-up (this can be turned off in
+*Preferences → Advanced*). Files that start with `_` are ignored. They are also managed from *Window → Plugins*
+(Ctrl+Shift+X), where you can install a file or from the catalog, and load, unload and reload.
 
-Comandos: `/plugins`, `/load nombre|ruta`, `/unload nombre`, `/reload nombre`.
+Commands: `/plugins`, `/load name|path`, `/unload name`, `/reload name`.
 
-## Estructura mínima
+## Minimal structure
 
 ```python
-__plugin_name__ = "Hola"
+__plugin_name__ = "Hello"
 __plugin_version__ = "1.0"
-__plugin_description__ = "Saluda"
-__plugin_api__ = 1                       # versión de la API que necesita (opcional, por defecto 1)
-__plugin_permissions__ = ["commands"]    # permisos que usa (opcional, por defecto todos)
+__plugin_description__ = "Says hello"
+__plugin_api__ = 1                       # API version it needs (optional, default 1)
+__plugin_permissions__ = ["commands"]    # permissions it uses (optional, default all)
 
 def setup(xirc):
-    xirc.hook_command("hola", lambda ctx, args: ctx.reply(f"¡Hola, {args or 'mundo'}!"), help="/hola [nombre]")
+    xirc.hook_command("hello", lambda ctx, args: ctx.reply(f"Hello, {args or 'world'}!"), help="/hello [name]")
 
-def teardown():          # opcional: se llama al descargar el plugin
+def teardown():          # optional: called when the plugin is unloaded
     pass
 ```
 
-## Versión de la API y permisos
+## API version and permissions
 
-xIRC 1.0.0 ofrece la **API 1**. Si un plugin declara `__plugin_api__` mayor, no se carga y se explica por qué.
+xIRC 1.0.0 offers **API 1**. If a plugin declares a higher `__plugin_api__`, it is not loaded and the reason is
+shown.
 
-Si un plugin declara `__plugin_permissions__`, solo puede usar las funciones de esos permisos (las demás lanzan
-un error claro), y la ventana de plugins muestra la lista. Si no lo declara, tiene todos (compatibilidad).
+If a plugin declares `__plugin_permissions__`, it can only use the functions of those permissions (the others
+raise a clear error), and the plugins window shows the list. If it does not declare them, it has all of them
+(compatibility).
 
-| Permiso | Permite |
+| Permission | Allows |
 |---|---|
 | `read` | `hook_message` |
 | `send` | `command`, `say` |
@@ -54,121 +58,123 @@ un error claro), y la ventana de plugins muestra la lista. Si no lo declara, tie
 | `server` | `hook_server` |
 | `timers` | `hook_timer` |
 
-`print`, `networks`, `channels`, `users`, `nick`, `config` y `log` no necesitan permiso. Los permisos ayudan a
-saber qué hace un plugin, pero **no son un aislamiento**: el código Python sigue teniendo tus permisos de usuario.
+`print`, `networks`, `channels`, `users`, `nick`, `config` and `log` need no permission. Permissions help you
+know what a plugin does, but they **are not a sandbox**: Python code still has your user permissions.
 
-¿Solo quieres alias o reaccionar a eventos? El [lenguaje de scripts estilo mIRC](SCRIPTING.md) es más sencillo.
+Do you only want aliases or to react to events? The [mIRC-style scripting language](SCRIPTING.md) is simpler.
 
-## API (`xirc`, el objeto que recibe `setup`)
+## API (`xirc`, the object that `setup` receives)
 
-### Ganchos
+### Hooks
 
-| Método | Descripción |
+| Method | Description |
 |---|---|
-| `hook_command(nombre, callback(ctx, args), help="")` | Crea `/nombre`. `ctx.network_id`, `ctx.buffer` (canal/nick actual) y `ctx.reply(texto)` (muestra un texto local). No puede sustituir comandos integrados. |
-| `hook_message(callback(msg))` | Se llama con cada línea que se va a mostrar. Devuelve `xirc.EAT` para ocultarla (tampoco se registra en disco). |
-| `hook_server(callback(raw), command=None)` | Cada línea recibida del servidor (o solo las de `command`, p. ej. `"PRIVMSG"`). Solo observación. |
-| `hook_timer(segundos, callback, repeat=True)` | Temporizador. Devuelve una función para cancelarlo. Se cancela solo al descargar el plugin. |
+| `hook_command(name, callback(ctx, args), help="")` | Creates `/name`. `ctx.network_id`, `ctx.buffer` (current channel/nick) and `ctx.reply(text)` (shows local text). It cannot replace built-in commands. |
+| `hook_message(callback(msg))` | Called with every line about to be shown. Return `xirc.EAT` to hide it (it is not logged to disk either). |
+| `hook_server(callback(raw), command=None)` | Every line received from the server (or only those of `command`, e.g. `"PRIVMSG"`). Observation only. |
+| `hook_timer(seconds, callback, repeat=True)` | A timer. Returns a function that cancels it. It is canceled automatically when the plugin is unloaded. |
 
 `msg` (`PluginMessage`): `network`, `network_id`, `buffer`, `kind` (`privmsg`, `action`, `notice`, `join`,
-`part`, `quit`, `kick`, `nick`, `mode`, `topic`, `info`, `error`…), `nick`, `text`, `self_msg`, `highlight`, `time`.
+`part`, `quit`, `kick`, `nick`, `mode`, `topic`, `info`, `error`…), `nick`, `text`, `self_msg`, `highlight`,
+`time`.
 
-`raw` (`RawMessage`): `network`, `network_id`, `command`, `params` (tupla), `source`, `nick`, `tags`.
+`raw` (`RawMessage`): `network`, `network_id`, `command`, `params` (tuple), `source`, `nick`, `tags`.
 
-### Acciones
+### Actions
 
-| Método | Descripción |
+| Method | Description |
 |---|---|
-| `command(network_id, "/texto", buffer="")` | Ejecuta un comando como si lo escribieras en esa ventana |
-| `say(network_id, destino, texto)` | Envía un mensaje |
-| `print(network_id, buffer, texto)` | Muestra una línea local |
+| `command(network_id, "/text", buffer="")` | Runs a command as if you typed it in that window |
+| `say(network_id, target, text)` | Sends a message |
+| `print(network_id, buffer, text)` | Shows a local line |
 
-### Información y datos
+### Information and data
 
-| Método | Devuelve |
+| Method | Returns |
 |---|---|
-| `networks()` | lista de `{"id", "name", "connected", "nick"}` |
-| `channels(network_id)` | nombres de los canales en los que estás |
-| `users(network_id, canal)` | lista de `{"nick", "prefixes", "away", "account", "host"}` |
-| `nick(network_id)` | tu nick |
-| `config` / `save_config()` | diccionario persistente (JSON en `plugins/data/<plugin>.json`) |
-| `log(texto)` | escribe en el registro de diagnóstico |
+| `networks()` | list of `{"id", "name", "connected", "nick"}` |
+| `channels(network_id)` | names of the channels you are in |
+| `users(network_id, channel)` | list of `{"nick", "prefixes", "away", "account", "host"}` |
+| `nick(network_id)` | your nick |
+| `config` / `save_config()` | persistent dictionary (JSON in `plugins/data/<plugin>.json`) |
+| `log(text)` | writes to the diagnostic log |
 
-## Plugins en Lua
+## Lua plugins
 
-Lua 5.4/5.5 (paquete `lupa`, incluido). Los metadatos van en la tabla global `plugin`; la API se llama con
-punto (`xirc.say(...)`). Las listas y diccionarios llegan como tablas Lua.
+Lua 5.4/5.5 (the `lupa` package, included). The metadata goes in the global `plugin` table; the API is called
+with a dot (`xirc.say(...)`). Lists and dictionaries arrive as Lua tables.
 
 ```lua
-plugin = { name = "dados", version = "1.0", description = "Tira un dado",
+plugin = { name = "dice", version = "1.0", description = "Rolls a die",
            permissions = {"commands", "read", "send"} }
 
 function setup(xirc)
-  xirc.hook_command("dados", function(ctx, args)
+  xirc.hook_command("dice", function(ctx, args)
     ctx.reply("🎲 " .. math.random(1, tonumber(args) or 6))
-  end, "/dados [caras]")
+  end, "/dice [sides]")
   xirc.hook_message(function(msg)
-    if msg.text == "!hola" then xirc.say(msg.network_id, msg.buffer, "¡Hola, " .. msg.nick .. "!") end
-    -- devuelve xirc.EAT para ocultar la línea
+    if msg.text == "!hello" then xirc.say(msg.network_id, msg.buffer, "Hello, " .. msg.nick .. "!") end
+    -- return xirc.EAT to hide the line
   end)
 end
 
 function teardown() end
 ```
 
-- Sin `os`, `io`, `debug`, `package`, `require`, `load`, `dofile`, `loadfile` ni acceso al interior de Python.
-- Cada llamada se detiene si pasa de 3 segundos de CPU, y la memoria está limitada a 64 MB.
-- `xirc.config()` devuelve una copia de los datos guardados; `xirc.save_config(tabla)` los guarda.
-- `print(...)` escribe en el registro de xIRC.
+- No `os`, `io`, `debug`, `package`, `require`, `load`, `dofile`, `loadfile`, and no access to Python's
+  internals.
+- Each call is stopped if it uses more than 3 seconds of CPU, and memory is limited to 64 MB.
+- `xirc.config()` returns a copy of the saved data; `xirc.save_config(table)` saves it.
+- `print(...)` writes to the xIRC log.
 
-## Plugins en JavaScript
+## JavaScript plugins
 
-ECMAScript del motor de Qt (QJSEngine), sin acceso a archivos, red ni procesos.
+ECMAScript of Qt's engine (QJSEngine), without access to files, the network or processes.
 
 ```js
-var plugin = { name: "contador", version: "1.0", description: "Cuenta mensajes", permissions: ["commands", "read"] };
+var plugin = { name: "counter", version: "1.0", description: "Counts messages", permissions: ["commands", "read"] };
 
 function setup(xirc) {
   var n = 0;
   xirc.hook_message(function (msg) { if (msg.kind === "privmsg") n++; });
-  xirc.hook_command("contador", function (ctx, args) { ctx.reply(n + " mensajes"); }, "Cuántos mensajes");
+  xirc.hook_command("counter", function (ctx, args) { ctx.reply(n + " messages"); }, "How many messages");
 }
 ```
 
-- `msg.time` llega como texto ISO 8601. Devuelve `xirc.EAT` desde `hook_message` para ocultar una línea.
-- `xirc.hook_timer(segundos, función, repetir)` devuelve un número; `xirc.cancel_timer(n)` lo cancela.
-- `console.log(...)` escribe en el registro de xIRC.
-- **Un bucle infinito en JavaScript bloquea xIRC** (el motor no se puede interrumpir desde fuera mientras
-  ejecuta): igual que en Python, mantén las funciones cortas.
+- `msg.time` arrives as ISO 8601 text. Return `xirc.EAT` from `hook_message` to hide a line.
+- `xirc.hook_timer(seconds, function, repeat)` returns a number; `xirc.cancel_timer(n)` cancels it.
+- `console.log(...)` writes to the xIRC log.
+- **An infinite loop in JavaScript blocks xIRC** (the engine cannot be interrupted from outside while it
+  runs): as with Python, keep functions short.
 
-## Catálogo
+## Catalog
 
-*Plugins → Catálogo…* muestra los plugins publicados en el catálogo configurado (*Preferencias → Avanzado →
-Catálogo de plugins*; por defecto `https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/index.json`).
-Antes de instalar se muestran el lenguaje y los permisos. xIRC solo instala un archivo si:
+*Plugins → Catalog…* shows the plugins published in the configured catalog (*Preferences → Advanced → Plugin
+catalog*; by default `https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/index.json`). The language and
+the permissions are shown before installing. xIRC only installs a file if:
 
-- se descarga por HTTPS y mide menos de 1 MB;
-- su sha256 coincide con el del catálogo;
-- declara exactamente los permisos que muestra el catálogo.
+- it is downloaded over HTTPS and is smaller than 1 MB;
+- its sha256 matches the catalog's;
+- it declares exactly the permissions the catalog shows.
 
-La carpeta `plugins-catalog/` del código fuente es un catálogo listo para publicar, y
-`scripts/build_catalog.py` genera su `index.json`. Formato del índice en
+The `plugins-catalog/` folder of the source code is a catalog ready to publish, and `scripts/build_catalog.py`
+generates its `index.json`. The index format is in
 [`src/xirc/core/plugin_catalog.py`](../src/xirc/core/plugin_catalog.py).
 
-## Reglas
+## Rules
 
-- Todo se ejecuta en el hilo de red: no bloquees (nada de `time.sleep` ni descargas largas). Usa `hook_timer`.
-- Las excepciones se capturan y se muestran como error; no cierran xIRC.
-- Los textos enviados no pueden contener saltos de línea (se rechazan, igual que en los comandos).
+- Everything runs on the network thread: do not block (no `time.sleep`, no long downloads). Use `hook_timer`.
+- Exceptions are caught and shown as errors; they do not close xIRC.
+- Texts that are sent cannot contain line breaks (they are refused, as in commands).
 
-## Ejemplos incluidos
+## Included examples
 
-En [`examples/plugins/`](../examples/plugins):
+In [`examples/plugins/`](../examples/plugins) (their messages are in Spanish; they are short and easy to adapt):
 
-- `estadisticas.py` — `/top`: nicks más activos del canal.
-- `respuesta_ausente.py` — `/ausente <mensaje>`: respuesta automática a los privados.
-- `ocultar_bots.py` — `/bots add|del nick`: oculta los mensajes de ciertos nicks.
-- `dados.lua` — `/dados [caras]` y `!dados` en los canales (Lua).
-- `contador.js` — `/contador`: mensajes por canal (JavaScript).
+- `estadisticas.py` — `/top`: most active nicks of the channel.
+- `respuesta_ausente.py` — `/ausente <message>`: automatic reply to private messages.
+- `ocultar_bots.py` — `/bots add|del nick`: hides the messages of some nicks.
+- `dados.lua` — `/dados [sides]` and `!dados` in channels (Lua).
+- `contador.js` — `/contador`: messages per channel (JavaScript).
 
-Para probarlos: cópialos a la carpeta de plugins y escribe `/load estadisticas`.
+To try them: copy them to the plugin folder and type `/load estadisticas`.

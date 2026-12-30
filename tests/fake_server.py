@@ -21,6 +21,9 @@ class Client:
     sasl_mech: str | None = None
     password: str = ""
     bound: str = ""
+    xbnc_network: str = ""      # network chosen at login (xbnc_accounts mode)
+    xbnc_client: str = ""       # device name given at login
+    xbnc_control: bool = False  # soju.im/bouncer-networks control connection
 
 
 class FakeServer:
@@ -30,8 +33,11 @@ class FakeServer:
                  ssl_context: ssl.SSLContext | None = None, host: str = "127.0.0.1",
                  fragment: bool = False, cap_multiline: bool = False, accept_external: bool = False,
                  bnc_networks: dict[str, str] | None = None, history_targets: list[str] | None = None,
-                 big_channels: dict[str, int] | None = None):
+                 big_channels: dict[str, int] | None = None,
+                 xbnc_accounts: dict[str, tuple[str, list[str]]] | None = None):
         self.caps = caps            # None => server does not understand CAP
+        self.join_topic = "Welcome to {channel}"   # the topic sent when someone joins (screenshots translate it)
+        self.metadata_sets: list[tuple[str, str, str]] = []     # (nick, key, value) of METADATA SET
         self.sasl_user = sasl_user
         self.sasl_password = sasl_password
         self.nicks_in_use = {n.lower() for n in (nicks_in_use or set())}
@@ -44,6 +50,8 @@ class FakeServer:
         self.bnc_networks = bnc_networks or {}
         self.history_targets = history_targets or []
         self.big_channels = {k.lower(): v for k, v in (big_channels or {}).items()}   # channel -> extra users
+        # Behave like xBNC's login (crates/xbncd/src/downstream.rs::finish): user -> (password, networks)
+        self.xbnc_accounts = xbnc_accounts
         self.received: list[str] = []
         self.clients: list[Client] = []
         self.channels: dict[str, set[str]] = {}
@@ -126,8 +134,67 @@ class FakeServer:
         finally:
             writer.close()
 
+    @staticmethod
+    def parse_xbnc_login(s: str) -> tuple[str, str, str]:
+        """Same rules as xBNC's auth::parse_login: user, /network and @client in any order."""
+        import re
+        user = re.split(r"[/@]", s, maxsplit=1)[0]
+        network = client = ""
+        for sep, value in re.findall(r"([/@])([^/@]*)", s[len(user):]):
+            if value:
+                if sep == "/":
+                    network = value
+                else:
+                    client = value
+        return user, network, client
+
+    async def _xbnc_login(self, c: Client) -> bool:
+        async def refuse(text: str, numeric: str | None = "464") -> bool:
+            await self.send(f":fake.server NOTICE {c.nick} :{text}", c)
+            if numeric:
+                await self.send(f":fake.server {numeric} {c.nick} :{text}", c)
+            await self.send(f"ERROR :{text}", c)
+            c.writer.close()
+            return False
+        if not c.password:
+            return await refuse("You need to send your password.")
+        login, sep, pw = c.password.partition(":")
+        if not sep or not login:
+            login, pw = c.user, c.password
+        user, network, client = self.parse_xbnc_login(login)
+        account = self.xbnc_accounts.get(user)
+        if pw.strip("<>\"'").lower() in ("your_password", "password"):
+            return await refuse(f'"{pw}" is the example: write your password after the colon.')
+        if not account or account[0] != pw:
+            return await refuse(f'Wrong user or password (user "{user}").')
+        nets = account[1]
+        c.xbnc_client = client
+        if c.bound:
+            if c.bound not in {str(i + 1) for i in range(len(nets))}:
+                await self.send(f":fake.server FAIL BOUNCER INVALID_NETID BIND {c.bound} :Unknown network", c)
+                return await refuse("Unknown network", None)
+            c.xbnc_network = nets[int(c.bound) - 1]
+            return True
+        if not network and "soju.im/bouncer-networks" in c.caps:
+            c.xbnc_control = True
+            return True
+        if network:
+            found = next((n for n in nets if n.lower() == network.lower()), None)
+            if not found:
+                return await refuse(f'There is no network called "{network}" in your account. '
+                                    f'Your networks: {", ".join(nets)}', None)
+        elif len(nets) == 1:
+            found = nets[0]
+        else:
+            return await refuse(f"Say which network to use in the server password: {', '.join(nets)}. "
+                                f"Example: {user}/{nets[0]}@hexchat", None)
+        c.xbnc_network = found
+        return True
+
     async def _welcome(self, c: Client) -> None:
         if c.registered:
+            return
+        if self.xbnc_accounts is not None and not await self._xbnc_login(c):
             return
         c.registered = True
         await self.send(f":fake.server 001 {c.nick} :Welcome to FakeNet {c.nick}", c)
@@ -135,6 +202,8 @@ class FakeServer:
         await self.send(f":fake.server 005 {c.nick} {self.isupport} :are supported by this server", c)
         await self.send(f":fake.server 375 {c.nick} :- MOTD -", c)
         await self.send(f":fake.server 372 {c.nick} :- Hola ñandú 🚀", c)
+        await self.send(f":fake.server 372 {c.nick} :-  __  __ _ ___  ___", c)       # figlet, as many servers use
+        await self.send(f":fake.server 372 {c.nick} :-  \\ \\/ /| | _ \\/ __|", c)
         await self.send(f":fake.server 376 {c.nick} :End of MOTD", c)
 
     async def _process(self, c: Client, m: Message) -> None:
@@ -244,7 +313,7 @@ class FakeServer:
                 members.add(c.nick)
                 ext = " * :Real Name" if "extended-join" in c.caps else ""
                 await self.send(f":{c.nick}!u@host JOIN {ch}{ext}", c)
-                await self.send(f":fake.server 332 {c.nick} {ch} :Bienvenidos a {ch}", c)
+                await self.send(f":fake.server 332 {c.nick} {ch} :{self.join_topic.format(channel=ch)}", c)
                 names = " ".join(["@op", "+voiced", "%half", "plain", c.nick])
                 await self.send(f":fake.server 353 {c.nick} = {ch} :{names}", c)
                 extra = self.big_channels.get(ch.lower(), 0)
@@ -257,6 +326,17 @@ class FakeServer:
             if "echo-message" in c.caps:
                 tags = "@time=2026-01-01T12:00:00.000Z " if "server-time" in c.caps else ""
                 await self.send(f"{tags}:{c.nick}!u@host {cmd} {m.param(0)} :{m.param(1)}", c)
+            return
+        if cmd == "METADATA" and "draft/metadata-2" in c.caps:     # IRCv3 metadata (profile pictures)
+            target, sub = m.param(0), m.param(1).upper()
+            if sub == "SUB":
+                await self.send(f":fake.server 770 {c.nick} {' '.join(m.params[2:])}", c)
+            elif sub == "SET":
+                self.metadata_sets.append((c.nick, m.param(2), m.param(3) if len(m.params) > 3 else ""))
+                if len(m.params) > 3:
+                    await self.send(f":fake.server 761 {c.nick} * {m.param(2)} * :{m.param(3)}", c)
+                else:
+                    await self.send(f":fake.server 766 {c.nick} * {m.param(2)} :key not set", c)
             return
         if cmd == "QUIT":
             await self.send(f"ERROR :Closing Link: {c.nick} (Quit: {m.param(0)})", c)

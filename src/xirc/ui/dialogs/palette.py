@@ -53,23 +53,23 @@ class CommandPalette(QDialog):
         out = []
         for (nid, key), buf in w.buffers.items():
             net = w.manager.network_name(nid)
-            out.append((f"{buf.name or net}", f"Ventana · {net}", ("buffer", nid, key)))
+            out.append((f"{buf.name or net}", _('Ventana · {net}').format(net=net), ("buffer", nid, key)))
         for aid, act in w._actions.items():
             label = act.text().replace("&", "")
             sc = act.shortcut().toString()
-            out.append((label, "Acción" + (f" · {sc}" if sc else ""), ("action", aid)))
+            out.append((label, _("Acción") + (f" · {sc}" if sc else ""), ("action", aid)))
         for n in w.manager.config.networks:
-            out.append((f"Conectar a {n.name}", "Red", ("connect", n.id)))
+            out.append((_('Conectar a {name}').format(name=n.name), _("Red"), ("connect", n.id)))
         from ...core.commands import COMMANDS
         for name, info in sorted(COMMANDS.items()):
-            out.append((f"/{name}", info.help, ("command", name)))
+            out.append((f"/{name}", _(info.help), ("command", name)))
         return out
 
     def _filter(self, text: str) -> None:
         self.list.clear()
         t = text.strip()
         if t.startswith("/"):
-            item = QListWidgetItem(f"Ejecutar  {t}")
+            item = QListWidgetItem(_('Ejecutar  {t}').format(t=t))
             item.setData(Qt.UserRole, ("run", t))
             self.list.addItem(item)
         scored = []

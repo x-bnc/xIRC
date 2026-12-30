@@ -23,6 +23,7 @@ import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from ..i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -228,7 +229,7 @@ class HistoryStore:
     def enable_encryption(self, password: str) -> int:
         """Encrypt every stored message; returns how many. The plain-text search index is removed."""
         if self.encrypted:
-            raise ValueError("El historial ya está cifrado")
+            raise ValueError(_("El historial ya está cifrado"))
         salt = os.urandom(16)
         aead = self._aead_for(derive_key(password, salt))
         con = self._con()
@@ -246,7 +247,7 @@ class HistoryStore:
         if not self.encrypted:
             return
         if not self.unlock(password):
-            raise ValueError("Contraseña incorrecta")
+            raise ValueError(_("Contraseña incorrecta"))
         aead = self._aead
         self._rewrite(lambda n, b, nick, text: (self._dec(aead, n, b, nick), self._dec(aead, n, b, text)))
         for k in ("enc", "enc_salt", "enc_check"):
@@ -266,7 +267,7 @@ class HistoryStore:
         if not self.encrypted:
             return
         if not self.unlock(old):
-            raise ValueError("Contraseña incorrecta")
+            raise ValueError(_("Contraseña incorrecta"))
         old_aead = self._aead
         salt = os.urandom(16)
         new_aead = self._aead_for(derive_key(new, salt))
@@ -338,7 +339,7 @@ class HistoryStore:
             return []
         if self.locked:
             return []
-        rows = self._con().execute(f"SELECT {COLS} FROM messages WHERE network=? AND buffer=? "
+        rows = self._con().execute(f"SELECT {COLS} FROM messages WHERE network=? AND buffer=? "  # nosec B608
                                    "ORDER BY ts DESC, id DESC LIMIT ?", (network, buffer, limit)).fetchall()
         return [self._plain(r) for r in reversed(rows)]
 
@@ -346,7 +347,7 @@ class HistoryStore:
         """Up to *limit* messages older than *when*, oldest first (for scrolling back)."""
         if not self.enabled or self.locked or limit <= 0:
             return []
-        rows = self._con().execute(f"SELECT {COLS} FROM messages WHERE network=? AND buffer=? AND ts<? "
+        rows = self._con().execute(f"SELECT {COLS} FROM messages WHERE network=? AND buffer=? AND ts<? "  # nosec B608
                                    "ORDER BY ts DESC, id DESC LIMIT ?",
                                    (network, buffer, when.timestamp() - 1e-6, limit)).fetchall()
         return [self._plain(r) for r in reversed(rows)]
@@ -395,8 +396,9 @@ class HistoryStore:
             args.append(until.timestamp())
         if mentions_only:
             where.append("highlight=1")
-        sql = f"SELECT {COLS} FROM messages" + (" WHERE " + " AND ".join(where) if where else "") + \
-              " ORDER BY ts DESC LIMIT ?"
+        # Only constant columns and conditions; every value goes as a parameter.
+        cond = " WHERE " + " AND ".join(where) if where else ""
+        sql = f"SELECT {COLS} FROM messages{cond} ORDER BY ts DESC LIMIT ?"  # nosec B608
         args.append(limit)
         try:
             return [_row(r) for r in self._con().execute(sql, args).fetchall()]
@@ -420,8 +422,9 @@ class HistoryStore:
             args.append(until.timestamp())
         if mentions_only:
             where.append("highlight=1")
-        sql = f"SELECT {COLS} FROM messages" + (" WHERE " + " AND ".join(where) if where else "") + \
-              " ORDER BY ts DESC LIMIT ?"
+        # Only constant columns and conditions; every value goes as a parameter.
+        cond = " WHERE " + " AND ".join(where) if where else ""
+        sql = f"SELECT {COLS} FROM messages{cond} ORDER BY ts DESC LIMIT ?"  # nosec B608
         out = []
         for r in self._con().execute(sql, (*args, SEARCH_SCAN_LIMIT)):
             m = self._plain(r)

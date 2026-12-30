@@ -43,13 +43,14 @@ class _NoCookies(urllib.request.HTTPCookieProcessor):
 def _open(url: str, limit: int) -> tuple[bytes, str, str]:
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ValueError("Solo se admiten enlaces http(s)")
+        raise ValueError(_("Solo se admiten enlaces http(s)"))
     req = urllib.request.Request(url, headers={"User-Agent": f"Mozilla/5.0 (compatible; xIRC/{__version__}; link preview)",
                                                "Accept": "text/html,image/*;q=0.9,*/*;q=0.5"})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+    # Scheme checked above.
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # nosec B310
         final = r.geturl()
         if urllib.parse.urlsplit(final).scheme not in ("http", "https"):
-            raise ValueError("Redirección no permitida")
+            raise ValueError(_("Redirección no permitida"))
         ctype = r.headers.get("Content-Type", "")
         return r.read(limit + 1)[:limit + 1], ctype, final
 
@@ -77,33 +78,33 @@ def fetch_preview(url: str, max_bytes: int, with_images: bool = True) -> Preview
     try:
         if VIDEO_EXT.search(urllib.parse.urlsplit(url).path):
             # direct video file: nothing is downloaded; it opens in the system player
-            p.title = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]) or "Vídeo"
-            p.description = "Vídeo"
+            p.title = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]) or _("Vídeo")
+            p.description = _("Vídeo")
             p.video = url
             return p
         if IMAGE_EXT.search(urllib.parse.urlsplit(url).path):
             if not with_images:
-                p.title = "Imagen"
+                p.title = _("Imagen")
                 return p
             data, ctype, _u = _open(url, max_bytes)
             if len(data) > max_bytes:
-                p.error = "imagen demasiado grande"
+                p.error = _("imagen demasiado grande")
                 return p
             p.image = _image(data)
-            p.title = "Imagen"
+            p.title = _("Imagen")
             return p
         data, ctype, final = _open(url, HTML_LIMIT)
         if ctype.startswith("image/"):
             if with_images and len(data) <= max_bytes:
                 p.image = _image(data)
-            p.title = "Imagen"
+            p.title = _("Imagen")
             return p
         if ctype.startswith("video/"):
-            p.title, p.description, p.video = (urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1] or "Vídeo",
-                                               "Vídeo", url)
+            p.title, p.description, p.video = (urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1] or _("Vídeo"),
+                                               _("Vídeo"), url)
             return p
         if "html" not in ctype:
-            p.title = ctype.split(";")[0] or "Archivo"
+            p.title = ctype.split(";")[0] or _("Archivo")
             return p
         charset = re.search(r"charset=([\w-]+)", ctype)
         doc = data.decode(charset.group(1) if charset else "utf-8", errors="replace")

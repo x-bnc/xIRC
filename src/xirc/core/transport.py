@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from ..protocol.message import MAX_INCOMING_LINE_BYTES
 from .certs import fingerprint
 from .proxy import ProxyConfig, ProxyError, open_via_proxy
+from ..i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ class UntrustedCertificate(TLSVerificationError):
     def __init__(self, host: str, port: int, der: bytes, reason: str):
         self.host, self.port, self.der, self.reason = host, port, der, reason
         self.fingerprint = fingerprint(der)
-        super().__init__(f"Certificado TLS no válido para {host}: {reason}")
+        super().__init__(_('Certificado TLS no válido para {host}: {reason}').format(host=host, reason=reason))
 
 
 @dataclass
@@ -44,6 +45,7 @@ class ConnectParams:
     ca_file: str = ""
     proxy: ProxyConfig | None = None
     pinned_fingerprint: str | None = None
+    local_address: str = ""        # bind to this local IP (direct connections only)
 
 
 def make_tls_context(params: ConnectParams) -> ssl.SSLContext:
@@ -87,7 +89,7 @@ class LineReader:
         if len(self._buf) > self.max_line * 4:
             # no newline for a very long time: the peer is misbehaving
             self._buf.clear()
-            raise TransportError("El servidor envió datos sin fin de línea")
+            raise TransportError(_("El servidor envió datos sin fin de línea"))
         return lines
 
 
@@ -128,6 +130,11 @@ class Connection:
     async def _open_stream(self, ctx: ssl.SSLContext | None):
         p = self.params
         family = {"ipv4": socket.AF_INET, "ipv6": socket.AF_INET6}.get(p.ip_preference, socket.AF_UNSPEC)
+        local_addr = None
+        if p.local_address:
+            # the local address decides the IP family: an IPv4 source cannot reach an IPv6 server
+            family = socket.AF_INET6 if ":" in p.local_address else socket.AF_INET
+            local_addr = (p.local_address, 0)
         if p.proxy is not None and p.proxy.enabled:
             try:
                 sock = await open_via_proxy(p.proxy, p.host, p.port, p.timeout)
@@ -142,7 +149,7 @@ class Connection:
             asyncio.open_connection(
                 p.host, p.port, ssl=ctx, server_hostname=p.host if ctx else None,
                 family=family, happy_eyeballs_delay=0.25 if family == socket.AF_UNSPEC else None,
-                limit=MAX_INCOMING_LINE_BYTES * 4),
+                local_addr=local_addr, limit=MAX_INCOMING_LINE_BYTES * 4),
             timeout=p.timeout)
 
     def _unverified_ctx(self) -> ssl.SSLContext:
@@ -170,23 +177,23 @@ class Connection:
             try:
                 ctx = self._unverified_ctx() if pinned else make_tls_context(p)
             except (OSError, ssl.SSLError) as exc:
-                raise TransportError(f"No se pudo cargar el certificado/CA: {exc}") from exc
+                raise TransportError(_('No se pudo cargar el certificado/CA: {exc}').format(exc=exc)) from exc
         try:
             self.reader, self.writer = await self._open_stream(ctx)
         except asyncio.TimeoutError as exc:
-            raise TransportError(f"Tiempo de espera agotado al conectar con {p.host}:{p.port}") from exc
+            raise TransportError(_('Tiempo de espera agotado al conectar con {host}:{port}').format(host=p.host, port=p.port)) from exc
         except ssl.SSLCertVerificationError as exc:
             reason = exc.verify_message or str(exc.reason)
             der = await self.fetch_certificate()
             if der is not None:
                 raise UntrustedCertificate(p.host, p.port, der, reason) from exc
-            raise TLSVerificationError(f"Certificado TLS no válido para {p.host}: {reason}") from exc
+            raise TLSVerificationError(_('Certificado TLS no válido para {host}: {reason}').format(host=p.host, reason=reason)) from exc
         except ssl.SSLError as exc:
-            raise TransportError(f"Error TLS con {p.host}: {exc.reason or exc}") from exc
+            raise TransportError(_('Error TLS con {host}: {x}').format(host=p.host, x=exc.reason or exc)) from exc
         except socket.gaierror as exc:
-            raise TransportError(f"No se pudo resolver {p.host}: {exc.strerror}") from exc
+            raise TransportError(_('No se pudo resolver {host}: {strerror}').format(host=p.host, strerror=exc.strerror)) from exc
         except OSError as exc:
-            raise TransportError(f"No se pudo conectar con {p.host}:{p.port}: {exc.strerror or exc}") from exc
+            raise TransportError(_('No se pudo conectar con {host}:{port}: {x}').format(host=p.host, port=p.port, x=exc.strerror or exc)) from exc
         self.secure = ctx is not None
         if self.secure:
             obj = self.writer.get_extra_info("ssl_object")
@@ -196,9 +203,7 @@ class Connection:
                 self.writer.close()
                 self.writer = None
                 raise TLSVerificationError(
-                    f"¡La huella del certificado de {p.host}:{p.port} ha cambiado! Esperada {pinned}, recibida "
-                    f"{self.fingerprint}. Conexión rechazada: puede ser un ataque o un cambio de certificado. "
-                    "Si el cambio es legítimo, borra la huella guardada en la configuración de la red.")
+                    _('¡La huella del certificado de {host}:{port} ha cambiado! Esperada {pinned}, recibida {fingerprint}. Conexión rechazada: puede ser un ataque o un cambio de certificado. Si el cambio es legítimo, borra la huella guardada en la configuración de la red.').format(host=p.host, port=p.port, pinned=pinned, fingerprint=self.fingerprint))
             self.pinned = bool(pinned)
         peer = self.writer.get_extra_info("peername")
         self.peer = p.host if self.via_proxy else (f"{peer[0]}" if peer else p.host)
@@ -209,7 +214,7 @@ class Connection:
 
     def write_line(self, line: str) -> None:
         if self.writer is None or self.writer.is_closing():
-            raise TransportError("Conexión cerrada")
+            raise TransportError(_("Conexión cerrada"))
         self.writer.write(line.encode("utf-8") + b"\r\n")
 
     async def drain(self) -> None:

@@ -20,6 +20,7 @@ import struct
 
 from cryptography.hazmat.decrepit.ciphers.algorithms import Blowfish
 from cryptography.hazmat.primitives.ciphers import Cipher, modes
+from ..i18n import _
 
 B64_FISH = "./0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 _FISH_INDEX = {c: i for i, c in enumerate(B64_FISH)}
@@ -47,7 +48,7 @@ def parse_key(value: str) -> tuple[bytes, str]:
         mode, value = low[:3], value[4:]
     key = value.encode("utf-8")
     if not 4 <= len(key) <= 56:
-        raise FishError("La clave debe tener entre 4 y 56 bytes")
+        raise FishError(_("La clave debe tener entre 4 y 56 bytes"))
     return key, mode
 
 
@@ -86,7 +87,7 @@ def blowcrypt_b64decode(text: str) -> bytes:
             w = 0
             for n, ch in enumerate(part):
                 if ch not in _FISH_INDEX:
-                    raise FishError("Texto cifrado no válido")
+                    raise FishError(_("Texto cifrado no válido"))
                 w |= _FISH_INDEX[ch] << (6 * n)
             words.append(w & 0xFFFFFFFF)
         right, left = words
@@ -97,7 +98,8 @@ def blowcrypt_b64decode(text: str) -> bytes:
 def encrypt(key: bytes, mode: str, text: str) -> str:
     data = _pad(text.encode("utf-8"))
     if mode == "ecb":
-        enc = Cipher(Blowfish(key), modes.ECB()).encryptor()
+        # FiSH ECB, kept only for compatibility with old clients; CBC is the default.
+        enc = Cipher(Blowfish(key), modes.ECB()).encryptor()  # nosec B305
         return "+OK " + blowcrypt_b64encode(enc.update(data) + enc.finalize())
     iv = os.urandom(8)
     enc = Cipher(Blowfish(key), modes.CBC(iv)).encryptor()
@@ -111,22 +113,23 @@ def decrypt(key: bytes, text: str) -> str:
             payload = text[len(p):].strip()
             break
     else:
-        raise FishError("El mensaje no está cifrado con FiSH")
+        raise FishError(_("El mensaje no está cifrado con FiSH"))
     try:
         if payload.startswith("*"):
             raw = base64.b64decode(payload[1:] + "=" * (-len(payload[1:]) % 4))
             if len(raw) < 16 or len(raw) % 8:
-                raise FishError("Texto cifrado CBC incompleto")
+                raise FishError(_("Texto cifrado CBC incompleto"))
             dec = Cipher(Blowfish(key), modes.CBC(raw[:8])).decryptor()
             plain = dec.update(raw[8:]) + dec.finalize()
         else:
             raw = blowcrypt_b64decode(payload)
             if not raw:
-                raise FishError("Texto cifrado vacío")
-            dec = Cipher(Blowfish(key), modes.ECB()).decryptor()
+                raise FishError(_("Texto cifrado vacío"))
+            # FiSH ECB, kept only for compatibility with old clients; CBC is the default.
+            dec = Cipher(Blowfish(key), modes.ECB()).decryptor()  # nosec B305
             plain = dec.update(raw) + dec.finalize()
     except (ValueError, base64.binascii.Error) as exc:
-        raise FishError(f"No se pudo descifrar: {exc}") from exc
+        raise FishError(_('No se pudo descifrar: {exc}').format(exc=exc)) from exc
     return _unpad(plain).decode("utf-8", errors="replace").replace("\r", "").replace("\n", " ")
 
 
@@ -159,7 +162,7 @@ def dh1080_b64decode(text: str) -> bytes:
     try:
         return base64.b64decode(text + "=" * (-len(text) % 4), validate=True)
     except (ValueError, base64.binascii.Error) as exc:
-        raise FishError("Clave pública DH1080 no válida") from exc
+        raise FishError(_("Clave pública DH1080 no válida")) from exc
 
 
 def _int_to_bytes(n: int) -> bytes:
@@ -180,7 +183,7 @@ class DH1080:
     def shared_key(self, other_b64: str) -> str:
         other = int.from_bytes(dh1080_b64decode(other_b64), "big")
         if not 2 <= other <= DH1080_P - 2 or pow(other, DH1080_Q, DH1080_P) != 1:
-            raise FishError("La clave pública recibida no es válida")
+            raise FishError(_("La clave pública recibida no es válida"))
         secret = pow(other, self.private, DH1080_P)
         return dh1080_b64encode(hashlib.sha256(_int_to_bytes(secret)).digest())
 

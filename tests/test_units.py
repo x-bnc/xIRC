@@ -55,7 +55,7 @@ def test_corrupt_config_is_backed_up(tmp_path):
 def test_config_tolerates_bad_types():
     cfg = config_from_dict({"preferences": {"font_size": "huge", "theme": "neon", "autoscroll": False},
                             "networks": [{"name": "N", "servers": [{"host": "h", "port": "x"}], "nick": "n"}]})
-    assert cfg.preferences.font_size == 11
+    assert cfg.preferences.font_size == 12
     assert cfg.preferences.theme == "dark"
     assert cfg.preferences.autoscroll is False
     assert cfg.networks[0].servers[0].port == 6697
@@ -294,3 +294,37 @@ def test_irc_urls():
     for bad in ("http://x/#a", "irc:///#a", "irc://h:99999/#a"):
         with pytest.raises(ValueError):
             parse_irc_url(bad)
+
+
+def test_chat_font_is_unified_and_old_defaults_move_to_it():
+    """One font and one size for the whole chat: the system's monospaced font (the one of MOTDs) at 12 pt.
+    A configuration saved with the earlier defaults moves to it; one the person chose stays as it is."""
+    from xirc.config.settings import Preferences
+    assert Preferences().chat_monospace and Preferences().font_size == 12
+    old = config_from_dict({"version": 1, "preferences": {"font_size": 11, "chat_monospace": False}})
+    assert old.preferences.chat_monospace and old.preferences.font_size == 12
+    chosen = config_from_dict({"version": 1, "preferences": {"font_size": 14, "font_family": "Inter"}})
+    assert chosen.preferences.font_size == 14 and chosen.preferences.font_family == "Inter"
+    again = config_from_dict({"version": 2, "preferences": {"font_size": 11, "chat_monospace": False}})
+    assert again.preferences.font_size == 11 and not again.preferences.chat_monospace
+
+
+def test_group_header_format():
+    """"[ y2k ] - 13:19" above each group of messages; without timestamps, "[ y2k ]"."""
+    from datetime import datetime, timezone
+    from xirc.config.settings import Preferences
+    from xirc.ui.render import render_line
+    from xirc.ui.theme import BUILTIN
+    import re as _re
+    p = Preferences()
+    t = datetime(2026, 1, 1, 12, 19, tzinfo=timezone.utc)
+    html_ = render_line(kind="privmsg", text="hola", nick="y2k", prefix="", time=t, self_msg=False, highlight=False,
+                        history=False, prefs=p, colors=BUILTIN["dark"])
+    plain = _re.sub(r"<[^>]+>", "", html_).replace("&nbsp;", " ")
+    stamp = t.astimezone().strftime("%H:%M")
+    assert plain.startswith(f"[ y2k ] - {stamp}") and plain.endswith("hola")
+    p.show_timestamps = False
+    plain = _re.sub(r"<[^>]+>", "", render_line(kind="privmsg", text="hola", nick="y2k", prefix="", time=t,
+                    self_msg=False, highlight=False, history=False, prefs=p, colors=BUILTIN["dark"])).replace("&nbsp;", " ")
+    assert plain.startswith("[ y2k ]hola") or plain.startswith("[ y2k ]")
+    assert stamp not in plain

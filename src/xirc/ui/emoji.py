@@ -111,7 +111,7 @@ class EmojiPicker(QDialog):
 
 
 class ColorPicker(QDialog):
-    """IRC colour and formatting palette."""
+    """IRC color and formatting palette."""
     picked = Signal(str)
 
     def __init__(self, parent=None):
@@ -126,12 +126,14 @@ class ColorPicker(QDialog):
             b.clicked.connect(lambda _u=False, n=i: self._emit(f"{formatting.COLOR}{n:02d}"))
             grid.addWidget(b, i // 8, i % 8)
         row = QHBoxLayout()
-        for label, code, tip in (("B", formatting.BOLD, "Negrita (Ctrl+B)"), ("I", formatting.ITALIC, "Cursiva (Ctrl+I)"),
-                                 ("U", formatting.UNDERLINE, "Subrayado (Ctrl+U)"), ("S", formatting.STRIKE, "Tachado"),
-                                 ("⟲", formatting.RESET, "Quitar formato (Ctrl+O)")):
+        for label, code, tip in (("B", formatting.BOLD, _("Negrita (Ctrl+B)")), ("I", formatting.ITALIC, _("Cursiva (Ctrl+I)")),
+                                 ("U", formatting.UNDERLINE, _("Subrayado (Ctrl+U)")),
+                                 ("S", formatting.STRIKE, _("Tachado")),
+                                 ("⟲", formatting.RESET, _("Quitar formato (Ctrl+O)"))):
             b = QPushButton(label)
             b.setToolTip(tip)
             b.setFixedWidth(34)
+            b.setStyleSheet("padding: 4px 0px;")
             b.clicked.connect(lambda _u=False, c=code: self._emit(c))
             row.addWidget(b)
         lay = QVBoxLayout(self)

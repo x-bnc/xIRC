@@ -2,62 +2,78 @@
   <img src="docs/branding/logo-light.png" alt="xIRC" width="420">
 </p>
 
-<p align="center"><b>El cliente IRC de <a href="https://xbnc.org">xBNC</a>.</b> Moderno, multiplataforma y de código abierto.</p>
+<p align="center"><b>The IRC client of <a href="https://xbnc.org">xBNC</a>.</b> Modern, cross-platform and open source.</p>
+
+<p align="center">Author: <b>y2k</b></p>
+
+<p align="center"><a href="https://irc.xbnc.org"><b>irc.xbnc.org</b></a> · <a href="https://irc.xbnc.org/wiki/">Wiki</a> · <b>English</b> · <a href="README.es.md">Español</a></p>
 
 ---
 
-**xIRC 1.0.0** es un cliente IRC de escritorio para Linux, Windows y macOS. Funciona con cualquier red IRC,
-pero está hecho para sacar todo el partido a **[xBNC](https://xbnc.org)**, el bouncer que mantiene tus
-conexiones abiertas y guarda tu historial: con xIRC ves todas tus redes de xBNC con una sola cuenta, el
-historial llega sin duplicados y lo que lees en un dispositivo queda marcado como leído en los demás.
+**xIRC 1.0.0** is a desktop IRC client for Linux, Windows and macOS. It works with any IRC network, and it is
+made to get the most out of **[xBNC](https://xbnc.org)**, the bouncer that keeps your connections open and stores
+your history: xIRC connects to xBNC exactly the way the xBNC panel shows (one connection per network, with the
+login in the server password), the history arrives without duplicates, and what you read on one device is
+marked as read on the others.
 
-![xIRC con el tema Carbón](docs/images/xirc-dark.png)
+![xIRC with the Charcoal theme](docs/images/xirc-dark.png)
 
-## Lo más destacado
+## Highlights
 
-- **Integración con xBNC**: asistente de conexión, todas tus redes con una sola cuenta (`soju.im/bouncer-networks`),
-  un punto de lectura por dispositivo, marcas de leído compartidas (`draft/read-marker`), historial con
-  `draft/chathistory` (solo lo que te falta), menú xBNC (`*status`, añadir redes, panel web) y certificados
-  autofirmados aceptados de forma segura por huella.
-- **Scripting estilo mIRC**: alias con bloques, `if/elseif/else`, `while`, variables, más de 60 identificadores
-  (`$nick`, `$chan`, `$calc`, `$gettok`…), eventos `on TEXT/JOIN/CONNECT…`, temporizadores y un editor (Alt+R).
-- **Historial y búsqueda**: todo en SQLite con búsqueda de texto completo sin distinguir mayúsculas ni acentos,
-  filtros por red, canal, nick y fechas, y exportación a TXT/JSON.
-- **Mensajería moderna**: estilo agrupado con avatares, respuestas y reacciones (IRCv3), «está escribiendo…»,
-  entradas/salidas agrupadas, línea de mensajes nuevos, vistas previas de enlaces e imágenes (por privacidad,
-  al pulsar), emoji con selector y `:códigos:`.
-- **Productividad**: paleta de comandos (Ctrl+P), ventanas separables, búsqueda en el historial (Ctrl+Shift+F),
-  atajos configurables, identidades, favoritos, capturador de URL, usuarios vigilados.
-- **Para operadores**: panel del canal (modos, tema, bans/excepciones/invitaciones), motivos de expulsión,
-  confirmación de acciones masivas y protección anti-flood por canal.
-- **Cifrado**: mensajes de extremo a extremo con FiSH (compatible con mIRC, HexChat y el `*crypt` de xBNC) e
-  historial cifrado en tu equipo. Ver [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
-- **Seguridad**: TLS verificado siempre, STS, SASL, contraseñas en el almacén del sistema, bloqueo con contraseña,
-  actualizaciones verificadas con SHA-256 y firma Ed25519, plugins con permisos declarados.
-- **Personalización**: tema Carbón (verde y negro, por defecto), Claro, Alto contraste, Solarized, Dracula, Nord y
-  Gruvbox; editor de temas con importación/exportación; modo compacto y escala de la interfaz.
-- **Plugins** en Python, Lua y JavaScript, con catálogo dentro de la app.
-- **Accesible**: contraste WCAG AA en todos los temas, foco visible, lectores de pantalla, árabe/hebreo/CJK.
-- **Más**: DCC (archivos y chat), proxies SOCKS5/HTTP, vistas previas de vídeo, subida de archivos a tus propios
-  servicios, corrector ortográfico, interfaz en español e inglés, modo terminal (`xirc --tui`) y modo portátil.
+- **xBNC integration**: paste the line that the xBNC panel gives you (`/server bnc.example.com +6697
+  alice/ExampleNet@xirc:PASSWORD`) and xIRC fills everything in; one entry per network, as in mIRC; one read
+  position per device; shared read markers (`draft/read-marker`); history with `draft/chathistory` (only
+  what you missed); an xBNC menu (`*status`, add networks, web panel); self-signed certificates accepted safely
+  by fingerprint; a refused login stops reconnecting so that xBNC does not block your IP; *My xBNC → Status…*
+  shows each account as the panel sees it.
+- **Connects the way each network expects**: SASL PLAIN/EXTERNAL, NickServ, services bots such as QuakeNet's
+  Q or GameSurge's AuthServ, Undernet's Login on Connect, user modes on connect (`+x`), and channels joined only
+  once the login or the hidden host is confirmed. A list of known networks with checked servers, ports and TLS.
+- **mIRC-style scripting**: aliases with blocks, `if/elseif/else`, `while`, variables, more than 60 identifiers
+  (`$nick`, `$chan`, `$calc`, `$gettok`…), `on TEXT/JOIN/CONNECT…` events, timers and an editor (Alt+R).
+- **History and search**: everything in SQLite with full-text search that ignores case and accents, filters by
+  network, channel, nick and dates, and export to TXT/JSON.
+- **Modern messaging**: compact grouped messages by default (a roomier style with profile pictures from IRCv3
+  metadata, and a classic one, in Preferences), IRCv3 replies and reactions, "is typing…", grouped joins and
+  parts, a new-messages line, link and image previews (on click, for privacy), emoji with a picker and
+  `:shortcodes:`.
+- **Productivity**: command palette (Ctrl+P), detachable windows, history search (Ctrl+Shift+F), configurable
+  shortcuts, identities, favorites, URL grabber, watched users, `/server` like mIRC, networks that fold in
+  the list (one badge counts their unread messages), a mentions view (Ctrl+Shift+H), Preferences with a search
+  box, and importing your networks from HexChat or mIRC.
+- **For operators**: channel panel (modes, topic, bans/exceptions/invites), kick reasons, confirmation of mass
+  actions and per-channel flood protection.
+- **Encryption**: end-to-end messages with FiSH (compatible with mIRC, HexChat and xBNC's `*crypt`) and an
+  encrypted history on your computer. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
+- **Security**: TLS always verified, STS, SASL, passwords in the system's store, a lock with a password,
+  updates verified with SHA-256 and an Ed25519 signature, plugins with declared permissions.
+- **Personalization**: Charcoal theme (green and black, the default), Light, High contrast, Solarized, Dracula,
+  Nord, Gruvbox and the original Midnight, Paper and Amber; a theme editor with import/export; compact mode,
+  interface scaling and a tray icon in color, white or black.
+- **Plugins** in Python, Lua and JavaScript, with a catalog inside the app.
+- **Accessible**: WCAG AA contrast in every theme, visible focus, screen readers, Arabic/Hebrew/CJK text.
+- **More**: DCC (files and chat), SOCKS5/HTTP proxies, a local source address, video previews, uploads to your
+  own services, spell checking, an interface in English, Spanish, French, German, Portuguese and Italian (more
+  languages can be added), terminal mode (`xirc --tui`), a portable mode and a portable Windows edition, and
+  *Help → Report a problem…*, which prepares a GitHub issue without your personal data.
 
-La lista completa está en [CHANGELOG.md](CHANGELOG.md).
+The full list is in [CHANGELOG.md](CHANGELOG.md).
 
-## Capturas
+## Screenshots
 
-| Carbón (oscuro) | Claro |
+| Charcoal (dark) | Light |
 |---|---|
-| ![Carbón](docs/images/xirc-dark.png) | ![Claro](docs/images/xirc-light.png) |
+| ![Charcoal](docs/images/xirc-dark.png) | ![Light](docs/images/xirc-light.png) |
 
-| Estilo clásico | Asistente de xBNC |
+| Classic style | Adding your xBNC |
 |---|---|
-| ![Clásico](docs/images/xirc-classic.png) | ![Asistente](docs/images/xirc-wizard.png) |
+| ![Classic](docs/images/xirc-classic.png) | ![xBNC](docs/images/xirc-wizard.png) |
 
-| Editor de scripts | Preferencias |
+| Script editor | Preferences |
 |---|---|
-| ![Scripts](docs/images/xirc-scripts.png) | ![Preferencias](docs/images/xirc-preferences.png) |
+| ![Scripts](docs/images/xirc-scripts.png) | ![Preferences](docs/images/xirc-preferences.png) |
 
-## Instalación
+## Installation
 
 **Ubuntu / Debian / Fedora / Arch / macOS**
 
@@ -66,8 +82,8 @@ unzip xirc-1.0.0.zip && cd xirc-1.0.0
 ./install.sh
 ```
 
-Se crea **xIRC en el menú de aplicaciones y un icono en el escritorio** (doble clic para abrir). En macOS se
-crea `~/Applications/xIRC.app`. No hace falta volver a usar la terminal.
+This adds **xIRC to the applications menu and an icon on the desktop** (double-click to open). On macOS it
+creates `~/Applications/xIRC.app`. You do not need the terminal again.
 
 **Windows**
 
@@ -75,56 +91,77 @@ crea `~/Applications/xIRC.app`. No hace falta volver a usar la terminal.
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Crea accesos directos con el icono de xIRC en el menú Inicio y en el escritorio.
+It creates shortcuts with the xIRC icon in the Start menu and on the desktop.
 
-Paquetes `.deb`, `.rpm`, Arch, Flatpak, Snap, instalador de Windows y `.dmg`: [INSTALL.md](INSTALL.md).
+`.deb`, `.rpm`, Arch, Flatpak, Snap packages, the Windows installer and the `.dmg`: [INSTALL.md](INSTALL.md).
 
-## Primer arranque
+## First start
 
-Se abre un asistente:
+An assistant opens (you can open it again from *xIRC → Connection assistant…*):
 
-1. **Con tu xBNC**: servidor, puerto (6697), usuario y contraseña del panel, y el nombre de este dispositivo.
-   Si dejas la red vacía verás todas tus redes de xBNC.
-2. **Directamente a una red IRC**: eliges la red, tu nick y canales; opcionalmente registra el nick con NickServ.
+1. **With your xBNC**: in the xBNC panel, open *Networks → your network → Connect your IRC client* and copy
+   the mIRC line (for example `/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD`). Paste it in
+   *Panel line*, press **Fill in**, write your password and press **Connect**. Write several networks
+   (`ExampleNet, OtherNet`) to get one entry for each. Details in [docs/XBNC.md](docs/XBNC.md).
+2. **Straight to an IRC network**: choose a network from the list (Libera.Chat, OFTC, Undernet, QuakeNet,
+   DALnet, Rizon, EFnet, IRCnet, EsperNet, Snoonet, hackint, GameSurge, tilde.chat, IRC-Hispano), your nick and
+   channels. If you already have an account, xIRC uses the login that network expects (SASL, NickServ, Q, X…);
+   on networks with NickServ it can also register your nick.
 
-## Requisitos
+## Requirements
 
-- Python 3.10 o superior (probado con 3.10 y 3.13).
-- Dependencias que se instalan solas: PySide6-Essentials (Qt 6), platformdirs, keyring, pyspellchecker,
-  cryptography y lupa.
-- Linux: X11 o Wayland y, para guardar contraseñas, GNOME Keyring o KWallet.
+- Python 3.10 or later (tested with 3.10 and 3.13).
+- Dependencies installed automatically: PySide6-Essentials (Qt 6), platformdirs, keyring, pyspellchecker,
+  cryptography and lupa.
+- Linux: X11 or Wayland and, to keep passwords, GNOME Keyring or KWallet.
 
-## Uso desde la línea de comandos
+## Command line
 
 ```sh
-xirc                              # abre la aplicación
-xirc ircs://irc.libera.chat/#xirc # abre un enlace IRC
-xirc --tui                        # interfaz de texto en la terminal
-xirc --portable ./datos           # configuración e historial en ./datos
+xirc                              # opens the application
+xirc ircs://irc.example.org/#xirc # opens an IRC link
+xirc --tui                        # text interface in the terminal
+xirc --portable ./data            # settings and history in ./data
 xirc --debug | --minimized | --no-autoconnect | --version
+xirc --self-test                  # checks the installation without opening a window
 ```
 
-## Documentación
+## Documentation
+
+Every document is available in English and in Spanish ([Español](README.es.md)).
 
 | | |
 |---|---|
-| [docs/XBNC.md](docs/XBNC.md) | xIRC con xBNC |
-| [docs/SCRIPTING.md](docs/SCRIPTING.md) | Scripting estilo mIRC |
-| [docs/ENCRYPTION.md](docs/ENCRYPTION.md) | Cifrado FiSH y del historial |
-| [docs/COMMANDS.md](docs/COMMANDS.md) | Comandos |
-| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Opciones |
-| [docs/PLUGINS.md](docs/PLUGINS.md) | Plugins en Python, Lua y JavaScript |
-| [docs/PROTOCOL.md](docs/PROTOCOL.md) | IRC, IRCv3 y DCC |
-| [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | Accesibilidad |
-| [docs/TRANSLATING.md](docs/TRANSLATING.md) | Traducir xIRC |
-| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Rendimiento medido |
-| [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | Guía para desarrolladores |
+| [docs/XBNC.md](docs/XBNC.md) | xIRC with xBNC |
+| [docs/NETWORKS.md](docs/NETWORKS.md) | Connecting to IRC networks: logins, TLS, known networks |
+| [docs/SCRIPTING.md](docs/SCRIPTING.md) | mIRC-style scripting |
+| [docs/ENCRYPTION.md](docs/ENCRYPTION.md) | FiSH and history encryption |
+| [docs/COMMANDS.md](docs/COMMANDS.md) | Commands |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Options |
+| [docs/PLUGINS.md](docs/PLUGINS.md) | Plugins in Python, Lua and JavaScript |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | IRC, IRCv3 and DCC |
+| [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | Accessibility |
+| [docs/TRANSLATING.md](docs/TRANSLATING.md) | Translating xIRC |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Measured performance |
+| [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | Developer guide |
+| [docs/MANUAL_TESTS.md](docs/MANUAL_TESTS.md) | Manual tests before a release |
+| [docs/WEBSITE.md](docs/WEBSITE.md) | The website irc.xbnc.org and its wiki |
 | [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [FAQ.md](FAQ.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [INSTALL.md](INSTALL.md) | |
 
-## Enlaces
+## Links
 
-- xBNC: <https://xbnc.org> · Wiki: <https://xbnc.org/wiki/> · Código de xBNC: <https://github.com/x-bnc/xbnc>
+- xIRC: <https://irc.xbnc.org> · xIRC wiki: <https://irc.xbnc.org/wiki/> (this documentation, made into a
+  website; see [docs/WEBSITE.md](docs/WEBSITE.md))
+- xBNC: <https://xbnc.org> · xBNC wiki: <https://xbnc.org/wiki/> · xBNC source: <https://github.com/x-bnc/xbnc>
 
-## Licencia
+## Author and license
 
-xIRC: GPL-3.0-or-later ([LICENSE](LICENSE)). xBNC se distribuye con su propia licencia (Apache 2.0).
+**Author:** y2k
+
+© 2026 Luis P. (y2k) · Free software under GPL-3.0-or-later ([LICENSE](LICENSE))
+
+You may use, study, modify and share xIRC under the terms of the GNU General Public License, version 3 or later,
+which require every copy and every modified version to keep this copyright notice and the same license.
+Contributions are welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+xBNC is distributed under its own license (Apache 2.0).

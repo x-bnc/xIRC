@@ -5,6 +5,7 @@ import re
 
 from ..config.settings import IgnoreRule
 from ..protocol.isupport import casefold
+from ..i18n import _
 
 IGNORE_TYPES = ("all", "msg", "notice", "ctcp", "invite", "joinpart")
 
@@ -39,9 +40,9 @@ class IgnoreList:
     def add(self, mask: str, types: list[str], network_id: str = "") -> IgnoreRule:
         bad = [t for t in types if t not in IGNORE_TYPES]
         if bad:
-            raise ValueError(f"Tipo de ignorado desconocido: {', '.join(bad)}")
+            raise ValueError(_('Tipo de ignorado desconocido: {x}').format(x=', '.join(bad)))
         if not mask or any(c in mask for c in " \r\n\0"):
-            raise ValueError("Máscara no válida")
+            raise ValueError(_("Máscara no válida"))
         for r in self.rules:
             if r.mask.lower() == mask.lower() and r.network_id == network_id:
                 r.types = types

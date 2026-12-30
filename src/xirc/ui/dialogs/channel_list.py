@@ -30,7 +30,7 @@ class ChannelListDialog(QDialog):
         super().__init__(window)
         self.win = window
         self.network_id = network_id
-        self.setWindowTitle(f"Lista de canales — {window.manager.network_name(network_id)}")
+        self.setWindowTitle(_('Lista de canales — {x}').format(x=window.manager.network_name(network_id)))
         self.resize(760, 520)
         self.model = QStandardItemModel(0, 3)
         self.model.setHorizontalHeaderLabels([_("Canal"), _("Usuarios"), _("Tema")])
@@ -50,7 +50,7 @@ class ChannelListDialog(QDialog):
         self.search.textChanged.connect(self._filter)
         self.min_users = QSpinBox()
         self.min_users.setRange(0, 100000)
-        self.min_users.setPrefix("mín. usuarios: ")
+        self.min_users.setPrefix(_("mín. usuarios: "))
         self.min_users.valueChanged.connect(self._filter)
         self.status = QLabel(_("Solicitando lista al servidor…"))
         self.status.setObjectName("muted")
@@ -95,7 +95,7 @@ class ChannelListDialog(QDialog):
             self.model.appendRow([name, users, topic])
         self.view.setSortingEnabled(True)
         n = self.model.rowCount()
-        self.status.setText(f"{n} canales" + ("" if batch.finished else " (recibiendo…)"))
+        self.status.setText(_('{n} canales').format(n=n) + ("" if batch.finished else _(" (recibiendo…)")))
         if batch.finished:
             self.view.sortByColumn(1, Qt.DescendingOrder)
 

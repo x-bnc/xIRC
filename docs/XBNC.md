@@ -1,77 +1,205 @@
-# xIRC con xBNC
+# xIRC with xBNC
 
-[xBNC](https://xbnc.org) es un bouncer IRC: se queda conectado a tus redes día y noche, guarda el historial y
-te deja leerlo desde cualquier dispositivo. xIRC es su cliente de escritorio.
+**English** · [Español](es/XBNC.md)
 
-## Conectar
+[xBNC](https://xbnc.org) is an IRC bouncer: it stays connected to your networks day and night, keeps the
+history and lets you read it from any device. xIRC is its desktop client.
 
-La forma más rápida es el asistente (*xBNC → Configurar xBNC (asistente)…*, o al abrir xIRC por primera vez):
+## How xIRC connects to xBNC
 
-| Campo | Qué poner |
+xIRC connects exactly like the xBNC panel tells any client to (*Networks → your network → Connect your IRC
+client*), and exactly like the mIRC line the panel gives you:
+
+```
+/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD
+```
+
+| Part | Meaning |
 |---|---|
-| Servidor xBNC | El dominio o la IP de tu servidor (`sudo xbncd info` lo muestra) |
-| Puerto | `6697` (TLS). `8443` si elegiste un único puerto para el panel y el IRC |
-| Usuario y contraseña | Los mismos del panel web |
-| Dispositivo | Un nombre para este equipo (por defecto `xirc-<equipo>`). Cada dispositivo tiene su propio punto de lectura |
-| Red | Vacío = todas tus redes. O el nombre corto de una red concreta |
+| `bnc.example.com` | Your xBNC server (domain or IP) |
+| `+6697` | The IRC port with SSL/TLS shown by your panel. The `+` means TLS. Common values: 6697 (separate ports), 8443 (panel and IRC on one port) or any port your administrator chose |
+| `alice` | Your xBNC user (the same as in the web panel) |
+| `/ExampleNet` | The network: its short name in the panel |
+| `@xirc` | The device. Each device (`@laptop`, `@phone`, `@work`) has its own pending history. xIRC uses `xirc-<computer>` if you leave it empty |
+| `YOUR_PASSWORD` | The password of the panel |
 
-También puedes crear la conexión en *Lista de redes → Añadir → Tipo de conexión: Cuenta de xBNC*.
+So the **server password** that xIRC sends (`PASS`) is `user/network@device:password`. One connection is one
+network, as in mIRC: for two networks you have two entries (`alice/ExampleNet@…` and `alice/OtherNet@…`). xBNC also
+accepts the order `user@device/network`, but xIRC uses the panel's order.
 
-xIRC se autentica con la contraseña de servidor en el formato de xBNC: `usuario@dispositivo[/red]:contraseña`.
-La contraseña se guarda en el almacén seguro del sistema, nunca en archivos.
+## Adding your xBNC
 
-## Todas tus redes con una sola cuenta
+### From the panel line (recommended)
 
-Si dejas la red vacía y tu xBNC ofrece `soju.im/bouncer-networks`, xIRC:
+1. In the xBNC panel open *Networks → your network → Connect your IRC client* and copy the mIRC line.
+2. In xIRC open the first-start assistant, *xBNC → My xBNC… → Add…* or *Network list → Add xBNC…*.
+3. Paste the line in **Panel line** and press **Fill in**. Server, port, TLS, user, network and device are
+   filled in. If the line still says `YOUR_PASSWORD`, the password box stays empty: write your password there
+   (the pasted line is cleared so that no password stays visible).
+4. To add more networks of the same account, write them in **Networks** separated by commas
+   (`ExampleNet, OtherNet, ThirdNet`): xIRC creates one entry for each, all with the same password.
+5. **It will connect as** shows the server password and the equivalent mIRC line before you save. **Copy mIRC
+   line** copies it.
 
-1. abre una conexión de control y pide la lista de redes (`BOUNCER LISTNETWORKS`);
-2. abre una conexión por red, enlazada con `BOUNCER BIND` antes de terminar el registro;
-3. añade o quita redes en el panel izquierdo cuando cambian en xBNC (`soju.im/bouncer-networks-notify`).
+You can also paste just the server password (`alice/ExampleNet@xirc:password`) or `server:port` followed by it.
 
-*xBNC → Añadir una red…* crea la red en el bouncer (`BOUNCER ADDNETWORK`, o `*status addnetwork` si el servidor
-no admite la extensión).
+### Typing `/server`, as in mIRC
 
-Si tu xBNC no acepta conexiones sin red, escribe el nombre de la red en «Red concreta» y crea una entrada por red.
+In any window:
 
-## Historial sin duplicados
+```
+/server bnc.example.com +6697 alice/ExampleNet@xirc:your-password
+```
 
-- Al entrar en un canal, xIRC pide con `CHATHISTORY AFTER` solo los mensajes posteriores al último que tiene
-  guardado (o `LATEST` la primera vez).
-- Al conectar pregunta con `CHATHISTORY TARGETS` qué privados tienen mensajes nuevos y los abre.
-- Con `draft/event-playback` también recupera entradas, salidas, cambios de nick, temas y modos.
-- Cada mensaje con `msgid` se guarda una sola vez en el historial local (SQLite), aunque xBNC lo vuelva a enviar.
-- *xBNC → Recuperar historial de esta ventana…* pide más mensajes (o usa `/history 200`).
+xIRC creates the entry *ExampleNet (xBNC)* with your current nick (or reuses it if it already exists), keeps the
+password in the system's secure store and connects. See [COMMANDS.md](COMMANDS.md#connecting-with-server-as-in-mirc).
 
-## Leído en un sitio, leído en todos
+The password is taken as an xBNC login only when it has the xBNC form (`user/network`, optionally with
+`@device`); anything else, such as `user:password`, is sent as an ordinary server password. A login without a
+network is refused with a message asking for it: `/server` never connects all the networks of an account by
+itself (that is the explicit option described in
+[All your networks in a single connection](#all-your-networks-in-a-single-connection-advanced)).
 
-Con `draft/read-marker`, cuando lees una ventana xIRC envía `MARKREAD` con la hora del último mensaje. Si lo
-lees en otro dispositivo (por ejemplo en Goguma o en el panel web), xBNC avisa a xIRC y el contador de no
-leídos se pone a cero.
+### By hand
 
-## Certificados autofirmados
+*Network list → Add*, then *Connection type: Network through xBNC (bouncer)*. Fill in the xBNC user, password,
+network and device, and put the server and port in *Servers*. The **Panel line** box and the **It will connect
+as** preview are there too.
 
-Si instalaste xBNC con una IP, su certificado es autofirmado. xIRC no desactiva la verificación: te muestra la
-**huella SHA-256** del certificado. Compárala con la del servidor (`sudo xbncd info` o el panel) y, si coincide,
-pulsa *Confiar en este certificado*. Desde ese momento xIRC solo acepta exactamente ese certificado para ese
-servidor y puerto, y se niega a conectar si cambia. Puedes olvidar la huella en *Editar red → Autenticación*.
+## Fields
 
-## El menú xBNC
-
-| Opción | Qué hace |
+| Field | What to write |
 |---|---|
-| Estado de la conexión | `/msg *status status` |
-| Mis redes | `/msg *status networks` |
-| Clientes conectados | `/msg *status clients` |
-| Añadir una red… | Crea una red en tu xBNC |
-| Recuperar historial de esta ventana… | `CHATHISTORY` o `*status playbuffer` |
-| Abrir el panel web | Abre el panel en el navegador |
-| Wiki de xBNC | <https://xbnc.org/wiki/> |
+| xBNC server | Your domain or IP (`sudo xbncd info` on the server shows it) |
+| Port / SSL/TLS | The IRC port with SSL from your panel. Without SSL (6667) xBNC only accepts connections from your local network |
+| User and password | The same as in the web panel |
+| Networks | The short name of each network in the panel (for example `ExampleNet`) |
+| Device | A name for this computer; each device has its own read position and pending history |
+| Your nick | The nick xIRC shows for you until xBNC sends the real one |
+| Web panel | Optional: the address that *xBNC → Open the web panel* opens. Empty: xIRC finds it (below) |
 
-Las respuestas de `*status` aparecen en su propia ventana privada. También puedes escribir directamente
-`/msg *status help`.
+Passwords are kept in the system's secure store, never in files, and are never shown in the chat or in logs.
 
-## Subida de archivos
+## When xBNC refuses the login
 
-Si el servidor anuncia un servicio de subida (`soju.im/FILEHOST`), aparece el botón 📎 junto al campo de
-escritura: sube el archivo con tu cuenta y pega el enlace en el mensaje. Si tu servidor no lo anuncia, el
-botón no aparece (puedes usar DCC).
+xBNC explains the problem in the server window, and xIRC **stops reconnecting** (xBNC blocks an address after
+several failed logins, and a client that keeps retrying a wrong password counts too). The usual messages:
+
+| Message from xBNC | What to do |
+|---|---|
+| `Wrong user or password (user "…")` | Use the same user and password as in the panel |
+| `There is no network called "…" in your account. Your networks: …` | Use one of the names listed (the short name in the panel) |
+| `Say which network to use in the server password…` | Your account has several networks: write the network in the entry |
+| `"YOUR_PASSWORD" is the example…` | Write your password instead of the example text |
+| `Closing link: this port uses SSL/TLS…` | Tick SSL/TLS for that server |
+| `Closing link: this port only accepts connections from the local network…` | Use the port with SSL from outside your network |
+| `Too many failed logins from your address…` | Fix the password and wait, or ask an administrator to unblock the address |
+
+After fixing it, connect again (*Server → Connect*).
+
+## Self-signed certificates
+
+If xBNC was installed with an IP address, its certificate is self-signed. xIRC never turns certificate checks
+off: it shows the certificate's **SHA-256 fingerprint**. Compare it with the one on the server
+(`sudo xbncd info` or the panel) and, if it matches, press *Trust this certificate*. From then on xIRC accepts
+exactly that certificate for that server and port, and refuses to connect if it changes. You can forget the
+fingerprint in *Edit network → Authentication*.
+
+From inside your own network the domain's certificate does not match the local IP: connect with the domain, or
+trust the certificate's fingerprint the same way.
+
+## Logins to the IRC networks (X, Q, NickServ…)
+
+With xBNC, the login to each IRC network (SASL, Undernet's X, QuakeNet's Q, NickServ, hiding your IP with
+`+x`) is done by xBNC itself, configured in its panel. Nothing is needed in xIRC's *Authentication* tab.
+
+## Several servers, users and networks: My xBNC
+
+Each xBNC connection is one line of the panel, `/server host +port user/network@device:password`: one user on one
+server, one network, from one device. You can have as many as you need — several xBNC servers, several users and
+several networks on each — and *xBNC → My xBNC…* (Ctrl+Shift+B) shows them all:
+
+- Grouped by **account**: a user on a server. Its connections are the networks of that user, and they share its
+  password (the one of the panel). **Password…** changes it once for all of them.
+- **Paste lines…**: paste one line per connection, as many as you
+  have, mixing servers and users. Every row is checked before anything is added — a server, a network and the
+  password are needed — and the rows with errors are shown first. A line for a connection that already exists
+  (same server, user and network) updates it (port, TLS, device and password) instead of adding another one.
+- **Add…**: the form above, for one account and its networks.
+- **Connect**, **Disconnect**, **Edit…**, **Another network…** (the same account, another network
+  of it), **Delete** (only the xIRC entry; your xBNC does not change), **Status…** and **Web panel**.
+
+Each entry is named after its network, `ExampleNet (xBNC)`. When two servers have a network with the same name, the
+second one is named after its server, `ExampleNet (bnc.example.org)`, so that no two entries look the same. In the
+network panel xBNC entries show their name with a small **xBNC** badge instead of the `(xBNC)` suffix.
+
+The **device** is this computer: xBNC keeps where each device stopped reading. It is not a login of its own and
+has no password; xIRC uses the computer's name unless you write another one.
+
+### The status of an account
+
+**Status…** shows the selected account as your xBNC sees it, without opening the browser: the version of xBNC,
+how long it has been running, how many of its networks are connected and, for each network, its state, the nick,
+the channels, how many devices are connected and its last error.
+
+It reads the panel with a **read-only API token**: in the xBNC panel open *Your account → API tokens*, create
+one with the `read` scope and paste it in *API token*. xIRC keeps it in the system's password store, one per
+account, and it can only read: it cannot change anything in your xBNC. The panel's address is the one xIRC found
+(or you typed) for *Web panel*; it must be `https://`, and its certificate is verified like any other — a
+self-signed one is accepted only if you trusted it for that server. **Refresh** reads it again.
+
+## All your networks in a single connection (advanced)
+
+Clients with `soju.im/bouncer-networks` can show all the networks of the account through one login. xIRC can
+do it too: tick *All my networks in a single connection (advanced)* instead of writing networks. Then xIRC:
+
+1. opens a control connection without a network and asks for the list (`BOUNCER LISTNETWORKS`);
+2. opens one connection per network, bound with `BOUNCER BIND` before registration ends;
+3. adds or removes networks in the left panel when they change on xBNC (`soju.im/bouncer-networks-notify`).
+
+Only in this mode does xIRC ask the server for `soju.im/bouncer-networks`; a normal entry never asks for it,
+because a login without a network plus that capability is a control connection for xBNC.
+
+## History without duplicates
+
+- When joining a channel, xIRC asks with `CHATHISTORY AFTER` only for the messages after the last one it has
+  (or `LATEST` the first time).
+- On connect it asks with `CHATHISTORY TARGETS` which private chats have new messages, and opens them.
+- With `draft/event-playback` it also gets joins, parts, nick changes, topics and modes.
+- Each message with a `msgid` is stored once in the local history (SQLite), even if xBNC sends it again.
+- *xBNC → Fetch history for this window…* asks for more messages (or use `/history 200`).
+
+## Read in one place, read everywhere
+
+With `draft/read-marker`, when you read a window xIRC sends `MARKREAD` with the time of the last message. If
+you read it on another device (for example in Goguma or in the web panel), xBNC tells xIRC and the unread
+counter goes back to zero.
+
+## The xBNC menu
+
+| Option | What it does |
+|---|---|
+| Connection status | `/msg *status status` |
+| My networks | `/msg *status networks` |
+| Connected clients | `/msg *status clients` |
+| *status help | `/msg *status help` |
+| Add a network… | Creates a network on your xBNC (`*status addnetwork`, or `BOUNCER ADDNETWORK` in the all-networks mode) and adds its xIRC entry |
+| Fetch history for this window… | `CHATHISTORY`, or `*status playbuffer` |
+| Open the web panel | Opens the panel in the browser. The first time, if its address is empty, xIRC looks for it on your xBNC server: HTTPS on port 443, on 8443 (the panel's own port) and on the IRC port, and keeps the first one that answers like an xBNC panel (`/api/v1/health`), with its certificate verified. If none does, it asks you for the address and remembers it |
+| xBNC wiki | <https://xbnc.org/wiki/> |
+| My xBNC… (Ctrl+Shift+B) | All your xBNC connections grouped by account ([My xBNC](#several-servers-users-and-networks-my-xbnc)) |
+
+The replies of `*status` appear in their own private window.
+
+## File uploads
+
+If the server announces an upload service (`soju.im/FILEHOST`), the 📎 button appears next to the input box: it
+uploads the file with your account and pastes the link in the message. If your server does not announce it,
+the button does not appear (you can use DCC).
+
+## Older xIRC 1.0.0 builds
+
+Earlier builds of 1.0.0 sent the login as `user@device/network` and, with the network empty, used the
+all-networks mode. Now an entry needs its network: when you connect an older entry without one, xIRC says so in
+the server window; write the network in *Edit network → General → xBNC*, or tick the all-networks option to keep
+the old behavior.

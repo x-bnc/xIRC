@@ -1,4 +1,4 @@
-"""Line icons drawn for xIRC (24×24 SVG, stroke in the theme colour)."""
+"""Line icons drawn for xIRC (24×24 SVG, stroke in the theme color)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
@@ -21,7 +21,7 @@ _PATHS = {
     "settings": '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/>'
                 '<circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
     "emoji": '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
-    # "A" with an underline: IRC colours and formatting
+    # "A" with an underline: IRC colors and formatting
     "format": '<path d="M6 16 11 4h2l5 12M8 11.5h8"/><path d="M4 20h16"/>',
     "attach": '<path d="M20 11.5 12.2 19.3a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7L10 17a1.7 1.7 0 0 1-2.4-2.4L14.8 7.4"/>',
     "close": '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -48,7 +48,7 @@ def pixmap(name: str, color: str, size: int = 18, ratio: float = 2.0) -> QPixmap
 
 
 def icon(name: str, color: str, active: str = "", size: int = 18) -> QIcon:
-    """Icon in *color*; with *active*, the checked/hovered state uses that colour."""
+    """Icon in *color*; with *active*, the checked/hovered state uses that color."""
     ic = QIcon()
     ic.addPixmap(pixmap(name, color, size), QIcon.Normal, QIcon.Off)
     if active:

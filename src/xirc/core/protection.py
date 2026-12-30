@@ -6,6 +6,7 @@ from collections import defaultdict, deque
 from typing import TYPE_CHECKING
 
 from . import events as ev
+from ..i18n import _
 
 if TYPE_CHECKING:  # pragma: no cover
     from .manager import Manager
@@ -45,11 +46,11 @@ class FloodProtection:
             return
         self._acted[k] = now
         q.clear()
-        reason = f"Flood: {len(recent)} mensajes en {cp.flood_seconds} s (protección automática de xIRC)"
+        reason = _('Flood: {n_recent} mensajes en {flood_seconds} s (protección automática de xIRC)').format(n_recent=len(recent), flood_seconds=cp.flood_seconds)
         u = s.state.users.get(s.state.fold(e.nick))
         mask = f"*!*@{u.host}" if u and u.host else f"{e.nick}!*@*"
         if cp.flood_action in ("ban", "kickban"):
             s.send("MODE", ch.name, "+b", mask)
         if cp.flood_action in ("kick", "kickban"):
             s.send("KICK", ch.name, e.nick, reason)
-        s._info(e.key, f"Protección anti-flood: acción «{cp.flood_action}» contra {e.nick} ({reason})", kind="mode")
+        s._info(e.key, _('Protección anti-flood: acción «{flood_action}» contra {nick} ({reason})').format(flood_action=cp.flood_action, nick=e.nick, reason=reason), kind="mode")

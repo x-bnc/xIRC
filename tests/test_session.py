@@ -209,7 +209,10 @@ async def test_highlight_and_ctcp_reply():
     await srv.send(":op!u@h PRIVMSG #h :testers no cuenta")
     await srv.send(":op!u@h PRIVMSG tester :\x01VERSION\x01")
     reply = await srv.wait_for("NOTICE op :\x01VERSION")
-    assert "xIRC" in reply
+    from xirc import WEBSITE, __version__
+    from xirc.core import sysinfo
+    # straight to a server: "xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org"
+    assert f"xIRC {__version__} · {sysinfo.system_description()} - {WEBSITE}\x01" in reply
     hl = [l.text for l in rec.lines("privmsg") if l.highlight]
     assert hl == ["hola tester, qué tal", "me gusta XIRC"]
     await _shutdown(s, srv)

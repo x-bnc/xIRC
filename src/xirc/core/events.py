@@ -36,6 +36,7 @@ class ConnectionStateChanged(Event):
     detail: str = ""
     server: str = ""
     secure: bool = False
+    fingerprint: str = ""    # SHA-256 of the server's certificate (shown in the TLS label)
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,9 @@ class BufferOpened(Event):
     key: str                 # casefolded name
     kind: BufferKind
     focus: bool = False
+    # time of the message that opened it: that message and the later ones are already in the history and
+    # arrive live, so the window loads only the history before it (no line is shown twice)
+    since: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +87,7 @@ class ChatLine(Event):
     msgid: str = ""
     notify: bool = False     # consumer should notify (PM / highlight, not muted)
     reply_to: str = ""       # +draft/reply: msgid this message answers
+    block: str = ""          # server introduction it belongs to (folded into one line)
     encrypted: bool = False  # FiSH: the text was encrypted on the wire
 
 
@@ -219,3 +224,16 @@ class ListModeEntry(Event):
 class ListModeEnd(Event):
     channel: str
     mode: str
+
+
+@dataclass(frozen=True)
+class AvatarSupport(Event):
+    """Whether the network shares profile pictures (IRCv3 draft/metadata-2)."""
+    supported: bool
+
+
+@dataclass(frozen=True)
+class AvatarChanged(Event):
+    """A user's profile picture (an https URL; empty: none)."""
+    nick: str
+    url: str

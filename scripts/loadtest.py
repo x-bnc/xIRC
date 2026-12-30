@@ -138,8 +138,10 @@ def main() -> int:
     for k in range(a.messages):
         i = rnd.randrange(a.networks)
         lines.append((i, f":user{k % 300}!u@h PRIVMSG {rnd.choice(chans)} :mensaje {k} con un enlace https://xbnc.org"))
-    for i, line in lines:
-        asyncio.run_coroutine_threadsafe(servers[i].send(line), loop)
+    async def burst():                     # the servers send it; the interface thread only receives
+        for i, line in lines:
+            await servers[i].send(line)
+    asyncio.run_coroutine_threadsafe(burst(), loop)
 
     def received():
         return sum(1 for b in win.buffers.values() for r in b.records if r.text.startswith("mensaje "))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 
 from . import fish
+from ..i18n import _
 
 _TABLE = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ[]\\~", "abcdefghijklmnopqrstuvwxyz{}|^")
 
@@ -52,7 +53,7 @@ class FishKeyStore:
         fish.parse_key(value)                              # validate first
         net = self._net(network_id)
         if net is None:
-            raise fish.FishError("Red desconocida")
+            raise fish.FishError(_("Red desconocida"))
         persisted = self.secrets.set(_owner(network_id, target), "fish_key", value)
         if irc_lower(target) not in {irc_lower(t) for t in net.fish_targets}:
             net.fish_targets.append(target)

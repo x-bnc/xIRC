@@ -2,43 +2,51 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from ..i18n import _
+from ..i18n import N_, _
 
 
 @dataclass(frozen=True)
 class ActionDef:
     id: str
-    label: str
+    text: str           # Spanish source text, marked with N_(); translated when shown
     default: str
+
+    @property
+    def label(self) -> str:
+        return _(self.text)
 
 
 ACTIONS: list[ActionDef] = [
-    ActionDef("network_list", _("Lista de redes"), "Ctrl+S"),
-    ActionDef("channel_list", _("Lista de canales"), "Ctrl+Shift+L"),
-    ActionDef("preferences", _("Preferencias"), "Ctrl+,"),
-    ActionDef("next_buffer", _("Ventana siguiente"), "Ctrl+PgDown"),
-    ActionDef("prev_buffer", _("Ventana anterior"), "Ctrl+PgUp"),
-    ActionDef("next_unread", _("Siguiente ventana con actividad"), "Alt+A"),
-    ActionDef("close_buffer", _("Cerrar ventana"), "Ctrl+W"),
-    ActionDef("search", _("Buscar en la conversación"), "Ctrl+F"),
-    ActionDef("clear", _("Limpiar ventana"), "Ctrl+L"),
-    ActionDef("toggle_userlist", _("Mostrar/ocultar usuarios"), "F7"),
-    ActionDef("toggle_networks", _("Mostrar/ocultar redes"), "F9"),
-    ActionDef("toggle_topic", _("Mostrar/ocultar tema"), "Ctrl+Shift+T"),
-    ActionDef("toggle_menubar", _("Mostrar/ocultar menú"), "Ctrl+Shift+M"),
-    ActionDef("focus_input", _("Ir al campo de escritura"), "Ctrl+Shift+I"),
-    ActionDef("dcc_window", _("Transferencias DCC"), "Ctrl+Shift+D"),
-    ActionDef("url_grabber", _("Capturador de URL"), "Ctrl+Shift+U"),
-    ActionDef("notify_list", _("Usuarios vigilados"), "Ctrl+Shift+N"),
-    ActionDef("plugins", _("Plugins"), "Ctrl+Shift+X"),
-    ActionDef("palette", _("Paleta de comandos"), "Ctrl+P"),
-    ActionDef("history_search", _("Buscar en el historial"), "Ctrl+Shift+F"),
-    ActionDef("script_editor", _("Editor de scripts"), "Alt+R"),
-    ActionDef("channel_ops", _("Opciones del canal"), "Ctrl+Shift+O"),
-    ActionDef("detach", _("Separar ventana"), "Ctrl+Shift+W"),
-    ActionDef("themes", _("Temas"), "Ctrl+Shift+Y"),
-    ActionDef("lock", _("Bloquear xIRC"), "Ctrl+Alt+L"),
-    ActionDef("quit", _("Salir"), "Ctrl+Q"),
+    ActionDef("network_list", N_("Lista de redes"), "Ctrl+S"),
+    ActionDef("channel_list", N_("Lista de canales"), "Ctrl+Shift+L"),
+    ActionDef("preferences", N_("Preferencias"), "Ctrl+,"),
+    ActionDef("next_buffer", N_("Ventana siguiente"), "Ctrl+PgDown"),
+    ActionDef("prev_buffer", N_("Ventana anterior"), "Ctrl+PgUp"),
+    ActionDef("next_unread", N_("Siguiente ventana con actividad"), "Alt+A"),
+    ActionDef("close_buffer", N_("Cerrar ventana"), "Ctrl+W"),
+    ActionDef("search", N_("Buscar en la conversación"), "Ctrl+F"),
+    ActionDef("clear", N_("Limpiar ventana"), "Ctrl+L"),
+    ActionDef("toggle_userlist", N_("Mostrar/ocultar usuarios"), "F7"),
+    ActionDef("toggle_networks", N_("Mostrar/ocultar redes"), "F9"),
+    ActionDef("toggle_topic", N_("Mostrar/ocultar tema"), "Ctrl+Shift+T"),
+    ActionDef("toggle_menubar", N_("Mostrar/ocultar menú"), "Ctrl+Shift+M"),
+    ActionDef("fold_networks", N_("Plegar todas las redes"), ""),
+    ActionDef("unfold_networks", N_("Desplegar todas las redes"), ""),
+    ActionDef("focus_input", N_("Ir al campo de escritura"), "Ctrl+Shift+I"),
+    ActionDef("dcc_window", N_("Transferencias DCC"), "Ctrl+Shift+D"),
+    ActionDef("url_grabber", N_("Capturador de URL"), "Ctrl+Shift+U"),
+    ActionDef("notify_list", N_("Usuarios vigilados"), "Ctrl+Shift+N"),
+    ActionDef("plugins", N_("Plugins"), "Ctrl+Shift+X"),
+    ActionDef("palette", N_("Paleta de comandos"), "Ctrl+P"),
+    ActionDef("history_search", N_("Buscar en el historial"), "Ctrl+Shift+F"),
+    ActionDef("mentions", N_("Menciones"), "Ctrl+Shift+H"),
+    ActionDef("script_editor", N_("Editor de scripts"), "Alt+R"),
+    ActionDef("channel_ops", N_("Opciones del canal"), "Ctrl+Shift+O"),
+    ActionDef("detach", N_("Separar ventana"), "Ctrl+Shift+W"),
+    ActionDef("themes", N_("Temas"), "Ctrl+Shift+Y"),
+    ActionDef("lock", N_("Bloquear xIRC"), "Ctrl+Alt+L"),
+    ActionDef("xbnc_accounts", N_("Mis xBNC"), "Ctrl+Shift+B"),
+    ActionDef("quit", N_("Salir"), "Ctrl+Q"),
 ]
 
 ACTIONS_BY_ID = {a.id: a for a in ACTIONS}

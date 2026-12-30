@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import __version__
+from ..i18n import _
 
 log = logging.getLogger(__name__)
 API = os.environ.get("XIRC_UPDATE_API", "https://api.github.com")
@@ -53,9 +54,9 @@ def public_keys(extra: str = "") -> list[bytes]:
         try:
             raw = base64.b64decode(k, validate=True)
         except ValueError as exc:
-            raise UpdateError(f"Clave pública de actualizaciones no válida: {k[:12]}…") from exc
+            raise UpdateError(_('Clave pública de actualizaciones no válida: {x}…').format(x=k[:12])) from exc
         if len(raw) != 32:
-            raise UpdateError(f"Clave pública de actualizaciones no válida: {k[:12]}…")
+            raise UpdateError(_('Clave pública de actualizaciones no válida: {x}…').format(x=k[:12]))
         out.append(raw)
     return out
 
@@ -87,27 +88,28 @@ def parse_version(v: str) -> tuple:
 
 def _get(url: str, limit: int = 5_000_000) -> bytes:
     if not url.startswith("https://") and not url.startswith(API):
-        raise UpdateError("Solo se permiten descargas HTTPS")
+        raise UpdateError(_("Solo se permiten descargas HTTPS"))
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        # Scheme checked above.
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # nosec B310
             data = r.read(limit + 1)
     except OSError as exc:
-        raise UpdateError(f"No se pudo consultar {url}: {exc}") from exc
+        raise UpdateError(_('No se pudo consultar {url}: {exc}').format(url=url, exc=exc)) from exc
     if len(data) > limit:
-        raise UpdateError("Respuesta demasiado grande")
+        raise UpdateError(_("Respuesta demasiado grande"))
     return data
 
 
 def check_for_update(repo: str, channel: str = "stable", current: str = __version__) -> ReleaseInfo | None:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo or ""):
-        raise UpdateError("Repositorio de actualizaciones no válido (formato usuario/repositorio)")
+        raise UpdateError(_("Repositorio de actualizaciones no válido (formato usuario/repositorio)"))
     try:
         releases = json.loads(_get(f"{API}/repos/{repo}/releases?per_page=20"))
     except json.JSONDecodeError as exc:
-        raise UpdateError("Respuesta de GitHub no válida") from exc
+        raise UpdateError(_("Respuesta de GitHub no válida")) from exc
     if not isinstance(releases, list):
-        raise UpdateError(str(releases.get("message", "Respuesta inesperada")) if isinstance(releases, dict) else "?")
+        raise UpdateError(str(releases.get("message", _("Respuesta inesperada"))) if isinstance(releases, dict) else "?")
     best: ReleaseInfo | None = None
     for r in releases:
         if r.get("draft") or (r.get("prerelease") and channel != "beta"):
@@ -125,18 +127,18 @@ def check_for_update(repo: str, channel: str = "stable", current: str = __versio
 
 def download_verified(info: ReleaseInfo, asset: str, dest_dir: Path, extra_keys: str = "") -> Path:
     if asset not in info.assets:
-        raise UpdateError(f"La versión {info.version} no incluye {asset}")
+        raise UpdateError(_('La versión {version} no incluye {asset}').format(version=info.version, asset=asset))
     sums_name = next((n for n in info.assets if n.upper() in ("SHA256SUMS", "SHA256SUMS.TXT")), None)
     if not sums_name:
-        raise UpdateError("La versión no publica SHA256SUMS: no se puede verificar la descarga")
+        raise UpdateError(_("La versión no publica SHA256SUMS: no se puede verificar la descarga"))
     raw_sums = _get(info.assets[sums_name])
     keys = public_keys(extra_keys)
     if keys:
         sig_name = next((n for n in info.assets if n.upper() == sums_name.upper() + ".SIG"), None)
         if not sig_name:
-            raise UpdateError("La versión no está firmada (falta SHA256SUMS.sig): descarga rechazada")
+            raise UpdateError(_("La versión no está firmada (falta SHA256SUMS.sig): descarga rechazada"))
         if not verify_signature(raw_sums, _get(info.assets[sig_name], limit=4096), keys):
-            raise UpdateError("La firma de la versión no es válida: descarga rechazada")
+            raise UpdateError(_("La firma de la versión no es válida: descarga rechazada"))
         info.signed = True
     sums = raw_sums.decode("utf-8", "replace")
     expected = None
@@ -145,11 +147,11 @@ def download_verified(info: ReleaseInfo, asset: str, dest_dir: Path, extra_keys:
         if len(parts) >= 2 and parts[-1].lstrip("*") == asset:
             expected = parts[0].lower()
     if not expected or not re.fullmatch(r"[0-9a-f]{64}", expected):
-        raise UpdateError(f"SHA256SUMS no contiene {asset}")
+        raise UpdateError(_('SHA256SUMS no contiene {asset}').format(asset=asset))
     data = _get(info.assets[asset], limit=300_000_000)
     got = hashlib.sha256(data).hexdigest()
     if got != expected:
-        raise UpdateError(f"La suma SHA-256 de {asset} no coincide: descarga rechazada")
+        raise UpdateError(_('La suma SHA-256 de {asset} no coincide: descarga rechazada').format(asset=asset))
     dest_dir.mkdir(parents=True, exist_ok=True)
     path = dest_dir / Path(asset).name
     path.write_bytes(data)
@@ -159,11 +161,11 @@ def download_verified(info: ReleaseInfo, asset: str, dest_dir: Path, extra_keys:
 def install_wheel(wheel: Path) -> None:
     """pip-install a verified wheel into the current environment (install.sh / venv installs)."""
     if not wheel.name.endswith(".whl"):
-        raise UpdateError("Solo se pueden instalar paquetes .whl")
+        raise UpdateError(_("Solo se pueden instalar paquetes .whl"))
     cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--upgrade", str(wheel)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
-        raise UpdateError("pip no pudo instalar la actualización:\n" + (r.stderr or r.stdout)[-2000:])
+        raise UpdateError(_("pip no pudo instalar la actualización:\n") + (r.stderr or r.stdout)[-2000:])
 
 
 def can_self_update() -> bool:

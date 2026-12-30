@@ -8,8 +8,9 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QObject, QSize
+from PySide6.QtGui import QColor, QFontMetrics, QPalette
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QStyledItemDelegate, QTableView
 
 RESOURCES = Path(__file__).resolve().parent.parent / "resources"
 
@@ -45,7 +46,15 @@ DARK_NICKS = ("#e0956f", "#8fd14f", "#e6c15a", "#c39bf0", "#6cc5d9", "#f07c8c", 
 LIGHT_NICKS = ("#b8552a", "#3c8a16", "#9a6f00", "#7b3fbf", "#00799a", "#c0392b", "#00806a", "#b35400",
                "#4652b0", "#00838f", "#8a4f2e", "#9c2fa6", "#5b7f1d", "#8f6d00", "#00695c", "#c2410c")
 
-# Brand colours taken from the xIRC logo
+from ..i18n import N_, _  # noqa: E402
+
+
+def theme_label(c: "Colors") -> str:
+    """Display name of a theme in the interface language."""
+    return _(c.name)
+
+
+# Brand colors taken from the xIRC logo
 BRAND_LIME = "#c6f514"
 BRAND_GREEN = "#7fd41f"
 BRAND_GREEN_DARK = "#2e9a12"
@@ -53,28 +62,28 @@ BRAND_GREEN_DARK = "#2e9a12"
 BUILTIN: dict[str, Colors] = {
     # Three levels of charcoal: window (header and side panels) < base (chat) < surface (fields)
     "dark": Colors(
-        name="Carbón (xIRC)", dark=True, window="#0f0f0f", base="#151515", alt_base="#1c1c1c", surface="#1e1e1e",
+        name=N_("Carbón (xIRC)"), dark=True, window="#0f0f0f", base="#151515", alt_base="#1c1c1c", surface="#1e1e1e",
         border="#272727", text="#e8e8e8", muted="#8a8a8a", accent=BRAND_GREEN, accent_text="#0b0b0b",
         highlight_bg="#25300f", error="#ff6b6b", join="#8fd14f", part="#e08a72", notice="#c9a0f5",
-        action="#c3a8f5", self_nick="#a6e85a", link="#9be04a", timestamp="#5e5e5e", selection="#1d2912",
+        action="#c3a8f5", self_nick="#a6e85a", link="#9be04a", timestamp="#747474", selection="#1d2912",
         nick_palette=DARK_NICKS),
     "light": Colors(
-        name="Claro (xIRC)", dark=False, window="#f2f4f0", base="#ffffff", alt_base="#e8ece4", surface="#ffffff",
+        name=N_("Claro (xIRC)"), dark=False, window="#f2f4f0", base="#ffffff", alt_base="#e8ece4", surface="#ffffff",
         border="#dde2d8", text="#1a1f17", muted="#697263", accent=BRAND_GREEN_DARK, accent_text="#ffffff",
         highlight_bg="#f2f9dc", error="#c62828", join="#2e7d32", part="#b23c17", notice="#8e24aa",
-        action="#6a1b9a", self_nick="#237a0d", link="#237a0d", timestamp="#9aa294", selection="#e2f2d4",
+        action="#6a1b9a", self_nick="#237a0d", link="#237a0d", timestamp="#7f8779", selection="#e2f2d4",
         nick_palette=LIGHT_NICKS),
     "contrast": Colors(
-        name="Alto contraste", dark=True, window="#000000", base="#000000", alt_base="#0a0a0a", surface="#000000",
+        name=N_("Alto contraste"), dark=True, window="#000000", base="#000000", alt_base="#0a0a0a", surface="#000000",
         border="#ffffff", text="#ffffff", muted="#d0d0d0", accent="#b6ff00", accent_text="#000000",
         highlight_bg="#5a4a00", error="#ff6060", join="#7dff7d", part="#ffa07a", notice="#ff9cff",
         action="#ffd27f", self_nick="#b6ff00", link="#7fdcff", timestamp="#d0d0d0", selection="#004d00",
         nick_palette=("#ffffff", "#7fdcff", "#b6ff00", "#ffd27f", "#ff9cff", "#7dff7d", "#ffa07a", "#ffff66")),
     "solarized": Colors(
-        name="Solarized oscuro", dark=True, window="#002b36", base="#002b36", alt_base="#073642", surface="#073642",
+        name=N_("Solarized oscuro"), dark=True, window="#002b36", base="#002b36", alt_base="#073642", surface="#073642",
         border="#0d4a57", text="#93a1a1", muted="#657b83", accent="#859900", accent_text="#002b36",
         highlight_bg="#3a3a00", error="#dc322f", join="#859900", part="#cb4b16", notice="#6c71c4",
-        action="#d33682", self_nick="#b58900", link="#268bd2", timestamp="#586e75", selection="#0f4b57",
+        action="#d33682", self_nick="#b58900", link="#268bd2", timestamp="#657b83", selection="#0f4b57",
         nick_palette=("#b58900", "#cb4b16", "#dc322f", "#d33682", "#6c71c4", "#268bd2", "#2aa198", "#859900")),
     "dracula": Colors(
         name="Dracula", dark=True, window="#21222c", base="#282a36", alt_base="#2d2f3d", surface="#2d2f3d",
@@ -94,15 +103,36 @@ BUILTIN: dict[str, Colors] = {
         highlight_bg="#4a3b1a", error="#fb4934", join="#b8bb26", part="#fe8019", notice="#d3869b",
         action="#d3869b", self_nick="#fabd2f", link="#83a598", timestamp="#7c6f64", selection="#3c3836",
         nick_palette=("#fb4934", "#b8bb26", "#fabd2f", "#83a598", "#d3869b", "#8ec07c", "#fe8019", "#ebdbb2")),
+    # Original xIRC themes
+    "midnight": Colors(
+        name=N_("Medianoche"), dark=True, window="#0b1020", base="#10172a", alt_base="#151d33", surface="#18213a",
+        border="#24304d", text="#e3e8f4", muted="#8d98b3", accent="#5aa8ff", accent_text="#06101f",
+        highlight_bg="#1b2c4d", error="#ff6b7a", join="#6fd3a0", part="#f0a070", notice="#b59cff",
+        action="#d6a2f0", self_nick="#7fc4ff", link="#78b8ff", timestamp="#5f6a88", selection="#1d3155",
+        nick_palette=("#7fc4ff", "#6fd3a0", "#f0c674", "#f0a070", "#b59cff", "#ff8fa3", "#5fd6d6", "#c3e88d",
+                      "#a8b8ff", "#f7a8d8", "#9ad0ff", "#e6b673")),
+    "paper": Colors(
+        name=N_("Papel"), dark=False, window="#f4efe6", base="#fbf8f2", alt_base="#efe8db", surface="#fffdf8",
+        border="#ddd3c2", text="#2b2620", muted="#6b6254", accent="#a94e1b", accent_text="#ffffff",
+        highlight_bg="#fbe8c8", error="#b3261e", join="#3b7a1e", part="#a34a1c", notice="#7a3d99",
+        action="#6d3b8c", self_nick="#8a4a12", link="#1f5fa8", timestamp="#968a76", selection="#f0dfc4",
+        nick_palette=("#a94e1b", "#3b7a1e", "#1f5fa8", "#7a3d99", "#9a6a00", "#b3261e", "#00796b", "#5b4bb0",
+                      "#8a4a12", "#2e7d5b", "#a0306e", "#4a6a1a")),
+    "amber": Colors(
+        name=N_("Ámbar"), dark=True, window="#0d0a05", base="#110d06", alt_base="#18120a", surface="#1b150c",
+        border="#2e2414", text="#ffc766", muted="#b08a4a", accent="#ffb000", accent_text="#120d05",
+        highlight_bg="#3a2a08", error="#ff6a4d", join="#ffd27a", part="#e0904a", notice="#ffcf8a",
+        action="#f5b860", self_nick="#ffe0a0", link="#ffd27a", timestamp="#7a6136", selection="#2e220c",
+        nick_palette=("#ffb000", "#ffd27a", "#e0904a", "#ffcf8a", "#f5b860", "#ffe0a0", "#d9a441", "#ff9f40")),
 }
 
 COLOR_FIELDS = [f.name for f in dataclasses.fields(Colors) if f.name not in ("name", "dark", "nick_palette")]
 COLOR_LABELS = {
-    "window": "Fondo de ventana", "base": "Fondo del chat y listas", "alt_base": "Fondo alternativo",
-    "surface": "Barras y botones", "border": "Bordes", "text": "Texto", "muted": "Texto secundario",
-    "accent": "Color primario", "accent_text": "Texto sobre el primario", "highlight_bg": "Fondo de menciones",
-    "error": "Errores", "join": "Entradas", "part": "Salidas", "notice": "Avisos (NOTICE)", "action": "Acciones (/me)",
-    "self_nick": "Tu nick", "link": "Enlaces", "timestamp": "Hora", "selection": "Selección",
+    "window": N_("Fondo de ventana"), "base": N_("Fondo del chat y listas"), "alt_base": N_("Fondo alternativo"),
+    "surface": N_("Barras y botones"), "border": N_("Bordes"), "text": N_("Texto"), "muted": N_("Texto secundario"),
+    "accent": N_("Color primario"), "accent_text": N_("Texto sobre el primario"), "highlight_bg": N_("Fondo de menciones"),
+    "error": N_("Errores"), "join": N_("Entradas"), "part": N_("Salidas"), "notice": N_("Avisos (NOTICE)"), "action": N_("Acciones (/me)"),
+    "self_nick": N_("Tu nick"), "link": N_("Enlaces"), "timestamp": N_("Hora"), "selection": N_("Selección"),
 }
 
 _custom: dict[str, Colors] = {}
@@ -135,12 +165,12 @@ def _valid_color(v: str) -> bool:
 def theme_from_json(data: dict) -> Colors:
     base = BUILTIN["dark" if data.get("dark", True) else "light"]
     values = dataclasses.asdict(base)
-    values["name"] = str(data.get("name") or "Tema personalizado")[:60]
+    values["name"] = str(data.get("name") or _("Tema personalizado"))[:60]
     values["dark"] = bool(data.get("dark", True))
     for k in COLOR_FIELDS:
         if k in data:
             if not _valid_color(data[k]):
-                raise ValueError(f"Color no válido para {k}: {data[k]!r}")
+                raise ValueError(_('Color no válido para {k}: {x!r}').format(k=k, x=data[k]))
             values[k] = QColor(data[k]).name()
     pal = data.get("nick_palette")
     if isinstance(pal, list) and pal and all(_valid_color(c) for c in pal):
@@ -196,8 +226,8 @@ def _readable(fg: str, backgrounds: list[str], target: str, minimum: float = MIN
 
 
 def ensure_contrast(c: Colors) -> Colors:
-    """Raise every text colour of a theme (built-in or custom) to WCAG AA contrast on the surfaces
-    it is drawn on, and pick the accent's text colour so buttons stay readable."""
+    """Raise every text color of a theme (built-in or custom) to WCAG AA contrast on the surfaces
+    it is drawn on, and pick the accent's text color so buttons stay readable."""
     bgs = [getattr(c, f) for f in BACKGROUND_FIELDS]
     target = "#ffffff" if c.dark else "#000000"
     changes = {f: _readable(getattr(c, f), bgs, target) for f in TEXT_FIELDS}
@@ -213,7 +243,7 @@ def ensure_contrast(c: Colors) -> Colors:
 
 
 def nick_color(nick: str, colors: Colors) -> str:
-    h = int(hashlib.md5(nick.lower().encode("utf-8")).hexdigest()[:8], 16)
+    h = int(hashlib.md5(nick.lower().encode("utf-8"), usedforsecurity=False).hexdigest()[:8], 16)
     return colors.nick_palette[h % len(colors.nick_palette)]
 
 
@@ -222,7 +252,7 @@ def logo_path(colors: Colors) -> Path:
 
 
 def mix(a: str, b: str, t: float) -> str:
-    """Colour between *a* (t=0) and *b* (t=1)."""
+    """Color between *a* (t=0) and *b* (t=1)."""
     ca, cb = QColor(a), QColor(b)
     return QColor(round(ca.red() + (cb.red() - ca.red()) * t), round(ca.green() + (cb.green() - ca.green()) * t),
                   round(ca.blue() + (cb.blue() - ca.blue()) * t)).name()
@@ -254,12 +284,56 @@ def apply_theme(app: QApplication, theme: str, accent: str, ui_font_size: int, c
     f.setPointSize(max(7, ui_font_size))
     app.setFont(f)
     app.setStyleSheet(stylesheet(c, compact))
+    RoomyRows.install(app, compact)
     return c
+
+
+class RoomyDelegate(QStyledItemDelegate):
+    """The default delegate with a minimum row height, so rows in lists and trees never sit cramped together:
+    some desktops ignore the stylesheet's item padding."""
+
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        return QSize(size.width(), max(size.height(), RoomyRows.row_height(option.font)))
+
+
+class RoomyRows(QObject):
+    """Gives every list, tree and table of the application room between rows (8 px more than the text,
+    4 px in compact mode), whatever the desktop's style does with the stylesheet."""
+    _instance: "RoomyRows | None" = None
+    compact = False
+
+    @classmethod
+    def row_height(cls, font) -> int:
+        return QFontMetrics(font).height() + (6 if cls.compact else 12)
+
+    @classmethod
+    def install(cls, app: QApplication, compact: bool) -> None:
+        cls.compact = compact
+        if cls._instance is None:
+            cls._instance = RoomyRows(app)
+            app.installEventFilter(cls._instance)
+        for w in app.allWidgets():                       # windows already open (compact mode toggled)
+            if isinstance(w, QAbstractItemView):
+                cls._instance.fit(w)
+
+    def fit(self, view: QAbstractItemView) -> None:
+        if type(view.itemDelegate()) is QStyledItemDelegate:   # only views that use Qt's plain delegate
+            view.setItemDelegate(RoomyDelegate(view))
+        if isinstance(view, QTableView):
+            view.verticalHeader().setMinimumSectionSize(self.row_height(view.font()))
+            view.verticalHeader().setDefaultSectionSize(self.row_height(view.font()))
+        view.doItemsLayout()
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Polish and isinstance(obj, QAbstractItemView):
+            self.fit(obj)
+        return False
 
 
 def stylesheet(c: Colors, compact: bool = False) -> str:
     """Qt stylesheet shared by every theme: flat surfaces separated by tone, rounded controls,
-    the primary colour only for selection, focus and main actions."""
+    the primary color only for selection, focus and main actions."""
     pad = "3px 9px" if compact else "6px 14px"
     field_pad = "3px 6px" if compact else "6px 9px"
     item_pad = "2px 6px" if compact else "5px 8px"
@@ -273,14 +347,14 @@ def stylesheet(c: Colors, compact: bool = False) -> str:
     return f"""
         * {{ outline: none; }}
         QMainWindow, QDialog {{ background: {c.window}; }}
-        QToolTip {{ background: {c.surface}; color: {c.text}; border: 1px solid {c.border}; border-radius: 6px;
+        QToolTip {{ background: {c.surface}; color: {c.text}; border: 1px solid {c.border};
                    padding: 5px 8px; }}
 
         /* menu bar and menus */
         QMenuBar {{ background: {c.window}; color: {c.muted}; border: none; padding: 2px 6px; }}
         QMenuBar::item {{ background: transparent; padding: 4px 9px; border-radius: 6px; }}
         QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {hover}; color: {c.text}; }}
-        QMenu {{ background: {c.surface}; border: 1px solid {c.border}; border-radius: 10px; padding: 6px; }}
+        QMenu {{ background: {c.surface}; border: 1px solid {c.border}; padding: 6px; }}
         QMenu::item {{ padding: 6px 22px 6px 12px; border-radius: 6px; }}
         QMenu::item:selected {{ background: {sel}; color: {c.text}; }}
         QMenu::item:disabled {{ color: {c.muted}; }}
@@ -343,7 +417,7 @@ def stylesheet(c: Colors, compact: bool = False) -> str:
                            width: 10px; height: 10px; }}
         QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QDateTimeEdit::down-arrow {{ image: url("{down}");
                            width: 10px; height: 10px; }}
-        QComboBox QAbstractItemView {{ background: {c.surface}; border: 1px solid {c.border}; border-radius: 8px;
+        QComboBox QAbstractItemView {{ background: {c.surface}; border: 1px solid {c.border};
                            padding: 4px; selection-background-color: {sel}; selection-color: {c.text}; }}
         QPlainTextEdit#input {{ border-radius: 12px; padding: {'4px 8px' if compact else '8px 12px'};
                            background: {c.surface}; }}
@@ -394,7 +468,9 @@ def stylesheet(c: Colors, compact: bool = False) -> str:
                                background: {c.surface}; }}
         QRadioButton::indicator:checked {{ border: 5px solid {c.accent}; width: 8px; height: 8px;
                                background: {c.accent_text if not c.dark else c.base}; }}
-        QStatusBar {{ background: {c.window}; border-top: 1px solid {soft_border}; color: {c.muted}; }}
+        QStatusBar {{ background: {c.window}; border-top: 1px solid {soft_border}; color: {c.muted};
+                      padding: 2px 10px; }}
+        QStatusBar QLabel {{ padding: 0 4px; }}
         QStatusBar::item {{ border: none; }}
         QProgressBar {{ border: none; border-radius: 5px; text-align: center; background: {c.alt_base};
                         min-height: 10px; }}
@@ -407,5 +483,7 @@ def stylesheet(c: Colors, compact: bool = False) -> str:
         QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{
                            height: 0; width: 0; background: transparent; }}
         QLabel#muted {{ color: {c.muted}; }}
+        *[searchMatch="true"] {{ border: 1px solid {c.accent}; border-radius: 4px; }}
+        QLabel[searchMatch="true"] {{ color: {c.accent}; border: none; }}
         QLabel#typing {{ color: {c.muted}; font-style: italic; }}
     """

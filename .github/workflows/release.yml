@@ -1,67 +1,216 @@
-name: Publicar versión
+name: Release
+# Builds a release from a vX.Y.Z tag. Nothing is published unless every step passes:
+#   1. the version in the code matches the tag;
+#   2. every test (tests.yml) and every security check (security.yml) passes;
+#   3. each package is built on its own system by GitHub, installed and started (xirc --self-test);
+#   4. GitHub signs a build provenance attestation for every file (public repositories, or Enterprise Cloud);
+#   5. the release is created as a DRAFT, invisible to users.
+# xirc-admin then downloads the draft, verifies checksums, provenance and versions, adds the maintainer's Ed25519
+# signature (SHA256SUMS.sig, checked by the in-app updater) and only then publishes it. If anything fails, it
+# deletes the draft and the tag.
 on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        name: The tag matches the version in the code
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          code="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/xirc/__init__.py)"
+          proj="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
+          echo "tag=$tag code=$code pyproject=$proj"
+          [ "$tag" = "$code" ] && [ "$tag" = "$proj" ] || { echo "::error::Tag v$tag does not match the code ($code / $proj)"; exit 1; }
+          grep -q "^## \[$tag\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $tag"; exit 1; }
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: version
+    uses: ./.github/workflows/tests.yml
+
+  security:
+    needs: version
+    uses: ./.github/workflows/security.yml
+
   build:
+    needs: [version, tests, security]
     strategy:
+      fail-fast: true
       matrix:
         os: [ubuntu-22.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements-dev.txt
-      - name: Linux — rueda, sdist, .deb y ejecutable
+
+      # ---------------------------------------------------------------- Linux
+      - name: Linux — system packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 libxcb-cursor0 dpkg-dev python3-venv
+      - name: Linux — wheel and sdist
+        if: runner.os == 'Linux'
+        run: SKIP_TESTS=1 sh scripts/build.sh
+      - name: Linux — the wheel installs and starts
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 dpkg-dev
-          SKIP_TESTS=1 sh scripts/build.sh
-          sh packaging/debian/build-deb.sh
+          python -m venv /tmp/wheel-test
+          /tmp/wheel-test/bin/pip install dist/xirc-"$VERSION"-py3-none-any.whl
+          [ "$(/tmp/wheel-test/bin/xirc --version)" = "xIRC $VERSION" ]
+          /tmp/wheel-test/bin/xirc --self-test
+      - name: Linux — .deb (with the system Python, so its dependency exists on the target system)
+        if: runner.os == 'Linux'
+        run: PYTHON=/usr/bin/python3 sh packaging/debian/build-deb.sh
+      - name: Linux — the .deb installs and starts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/xirc_"$VERSION"_*.deb
+          [ "$(xirc --version)" = "xIRC $VERSION" ]
+          xirc --self-test
+          sudo apt-get remove -y xirc
+      - name: Linux — standalone executable
+        if: runner.os == 'Linux'
+        run: |
           python -m PyInstaller --noconfirm packaging/pyinstaller/xirc.spec
-          tar -C dist -czf dist/xirc-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz xirc && rm -rf dist/xirc
-      - name: Windows — ejecutable e instalador
+          dist/xirc/xirc --self-test
+          tar -C dist -czf dist/xirc-"$VERSION"-linux-x86_64.tar.gz xirc
+          rm -rf dist/xirc
+          mkdir /tmp/tar-test && tar -C /tmp/tar-test -xzf dist/xirc-"$VERSION"-linux-x86_64.tar.gz
+          /tmp/tar-test/xirc/xirc --self-test
+
+      # -------------------------------------------------------------- Windows
+      - name: Windows — executable (signed when the certificate is in the secrets)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          python -m PyInstaller --noconfirm packaging/pyinstaller/xirc.spec
+          ./packaging/signing/sign-windows.ps1 dist\xirc\xirc.exe
+          $p = Start-Process dist\xirc\xirc.exe -ArgumentList "--self-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "xirc.exe --self-test failed ($($p.ExitCode))" }
+      - name: Windows — portable edition (.zip, no installation)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          Copy-Item -Recurse dist\xirc "portable\xIRC"
+          Copy-Item packaging\windows\portable.txt "portable\xIRC\portable.txt"
+          Compress-Archive -Path "portable\xIRC" -DestinationPath "dist\xIRC-$env:VERSION-windows-portable.zip"
+          # unzip it elsewhere and start it: it keeps its data next to it
+          Expand-Archive "dist\xIRC-$env:VERSION-windows-portable.zip" -DestinationPath C:\xirc-portable-test
+          $p = Start-Process C:\xirc-portable-test\xIRC\xirc.exe -ArgumentList "--self-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the portable xirc.exe failed its self-test ($($p.ExitCode))" }
+      - name: Windows — installer (installer and uninstaller signed when the certificate is in the secrets)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
           choco install innosetup -y --no-progress
-          python -m PyInstaller --noconfirm packaging/pyinstaller/xirc.spec
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/xirc.iss
+          $iscc = @("/DAppVersion=$env:VERSION")
+          if ($env:WINDOWS_CERT_PFX_BASE64) {
+            $sign = (Resolve-Path packaging\signing\sign-windows.ps1).Path
+            $iscc += "/DSIGN", "/Sxirc=pwsh -NoProfile -File `"$sign`" `$f"
+          }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" @iscc packaging/windows/xirc.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Remove-Item -Recurse -Force dist/xirc
-      - name: macOS — xIRC.app y .dmg
+      - name: Windows — the installer installs and xIRC starts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-Item "dist\xIRC-$env:VERSION-setup.exe"
+          $i = Start-Process $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=C:\xirc-test" -Wait -PassThru
+          if ($i.ExitCode -ne 0) { throw "the installer failed ($($i.ExitCode))" }
+          $p = Start-Process C:\xirc-test\xirc.exe -ArgumentList "--self-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installed xirc.exe failed its self-test ($($p.ExitCode))" }
+
+      # ---------------------------------------------------------------- macOS
+      - name: macOS — xIRC.app and .dmg (signed and notarized when the certificate is in the secrets)
         if: runner.os == 'macOS'
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           python -m PyInstaller --noconfirm packaging/pyinstaller/xirc.spec
-          hdiutil create -volname xIRC -srcfolder dist/xIRC.app -ov -format UDZO dist/xIRC-${GITHUB_REF_NAME#v}.dmg
+          packaging/signing/sign-macos.sh app dist/xIRC.app
+          dist/xIRC.app/Contents/MacOS/xirc --self-test
+          hdiutil create -volname xIRC -srcfolder dist/xIRC.app -ov -format UDZO dist/xIRC-"$VERSION".dmg
+          packaging/signing/sign-macos.sh dmg dist/xIRC-"$VERSION".dmg
           rm -rf dist/xirc dist/xIRC.app
-      - uses: actions/upload-artifact@v4
+      - name: macOS — the .dmg opens and xIRC starts
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/xirc-dmg dist/xIRC-"$VERSION".dmg
+          /tmp/xirc-dmg/xIRC.app/Contents/MacOS/xirc --self-test
+          hdiutil detach /tmp/xirc-dmg
+
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.os }}
           path: dist/*
+          if-no-files-found: error
 
-  publish:
-    needs: build
+  draft:
+    needs: [version, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create the draft release
+      id-token: write        # sign the provenance with GitHub's Sigstore identity
+      attestations: write    # store the provenance
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
-      - name: Firmar y calcular SHA256SUMS
-        env:
-          GPG_KEY: ${{ secrets.GPG_KEY_ID }}
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          XIRC_UPDATE_SIGNING_KEY: ${{ secrets.XIRC_UPDATE_SIGNING_KEY }}
+      - name: Every expected file is there
         run: |
-          pip install cryptography
-          if [ -n "$GPG_PRIVATE_KEY" ]; then echo "$GPG_PRIVATE_KEY" | gpg --batch --import; fi
-          sh packaging/signing/sign-release.sh dist
-      - uses: softprops/action-gh-release@v2
+          cd dist
+          for f in "xirc-$VERSION-py3-none-any.whl" "xirc-$VERSION.tar.gz" "xirc-$VERSION-linux-x86_64.tar.gz" \
+                   "xIRC-$VERSION-setup.exe" "xIRC-$VERSION-windows-portable.zip" "xIRC-$VERSION.dmg"; do
+            [ -s "$f" ] || { echo "::error::Missing $f"; exit 1; }
+          done
+          ls xirc_"$VERSION"_*.deb >/dev/null || { echo "::error::Missing the .deb"; exit 1; }
+          ls -l
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Build provenance signed by GitHub
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
         with:
-          files: dist/*
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          subject-path: dist/*
+      - name: Draft release (not visible until xirc-admin verifies and publishes it)
+        run: |
+          {
+            echo "## xIRC $VERSION"
+            echo
+            awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {f=1; next} f && /^## \[/ {exit} f' CHANGELOG.md
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "xIRC $VERSION" --notes-file notes.md

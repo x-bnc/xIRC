@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from ..config.settings import write_json_atomic
+from ..i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ def fingerprint(der: bytes) -> str:
 def normalize_fp(fp: str) -> str:
     clean = "".join(c for c in fp.upper() if c in "0123456789ABCDEF")
     if len(clean) != 64:
-        raise ValueError("Una huella SHA-256 tiene 64 caracteres hexadecimales")
+        raise ValueError(_("Una huella SHA-256 tiene 64 caracteres hexadecimales"))
     return ":".join(clean[i:i + 2] for i in range(0, 64, 2))
 
 

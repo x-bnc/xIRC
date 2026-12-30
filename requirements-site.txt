@@ -1,0 +1,4 @@
+# Website generator (scripts/build_site.py), versions tested for xIRC 1.0.0. It needs Python 3.11 or later
+# (the app itself still runs on 3.10); on 3.10 nothing is installed and tests/test_site.py is skipped.
+Markdown==3.11.4; python_version >= "3.11"
+pillow==13.0.0; python_version >= "3.11"

@@ -38,6 +38,10 @@ class Buffer:
     read_ts: object = None                                # draft/read-marker timestamp
     typing: dict = field(default_factory=dict)            # nick -> (state, monotonic time)
     messages: dict = field(default_factory=dict)          # msgid -> (nick, text) for replies/reactions
+    motd_block: str | None = None                         # introduction whose lines are the last drawn
+    motd_groups: dict = field(default_factory=dict)       # introduction id -> its lines drawn so far
+    motd_prescan: dict | None = None                      # while redrawing: introduction id -> all its lines
+    motd_open: set = field(default_factory=set)           # ids of server introductions the user opened
 
     @property
     def is_channel(self) -> bool:
@@ -76,6 +80,8 @@ class Buffer:
         self.lines = 0
         self.jp_events = []
         self.last_group = None
+        self.motd_block = None
+        self.motd_groups = {}
 
     def replace_last(self, html: str) -> None:
         """Replace the content of the last block (used to grow join/part summaries)."""

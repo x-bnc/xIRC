@@ -5,7 +5,7 @@ Version:        1.0.0
 Release:        1%{?dist}
 Summary:        Cliente IRC moderno y multiplataforma
 License:        GPL-3.0-or-later
-URL:            https://xbnc.org
+URL:            https://irc.xbnc.org
 BuildRequires:  python3 >= 3.10
 Requires:       python3 >= 3.10, mesa-libGL, mesa-libEGL, libxkbcommon-x11, fontconfig, xcb-util-cursor
 Recommends:     gnome-keyring

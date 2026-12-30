@@ -11,7 +11,7 @@ import logging
 log = logging.getLogger(__name__)
 
 SERVICE = "xirc"
-KINDS = ("server_password", "auth_password", "proxy_password", "upload_token", "fish_key")
+KINDS = ("server_password", "auth_password", "proxy_password", "upload_token", "fish_key", "panel_token")
 
 
 class SecretStore:

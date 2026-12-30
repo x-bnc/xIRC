@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from urllib.parse import unquote, urlsplit
+from ..i18n import _
 
 
 @dataclass(frozen=True)
@@ -18,15 +19,15 @@ def parse_irc_url(url: str) -> IrcUrl:
     parts = urlsplit(url.strip())
     scheme = parts.scheme.lower()
     if scheme not in ("irc", "ircs"):
-        raise ValueError("La URL debe empezar por irc:// o ircs://")
+        raise ValueError(_("La URL debe empezar por irc:// o ircs://"))
     host = parts.hostname or ""
     if not host or any(c in host for c in " \r\n\0/"):
-        raise ValueError("La URL no contiene un servidor válido")
+        raise ValueError(_("La URL no contiene un servidor válido"))
     tls = scheme == "ircs"
     try:
         port = parts.port or (6697 if tls else 6667)
     except ValueError as exc:
-        raise ValueError("Puerto no válido en la URL") from exc
+        raise ValueError(_("Puerto no válido en la URL")) from exc
     path = unquote(parts.path.lstrip("/"))
     chans = []
     for item in path.split(","):
@@ -34,7 +35,7 @@ def parse_irc_url(url: str) -> IrcUrl:
         if not item or item.lower() in ("isnick", "isserver", "needpass", "needkey"):
             continue
         if any(c in item for c in " \r\n\0\x07"):
-            raise ValueError("Nombre de canal no válido en la URL")
+            raise ValueError(_("Nombre de canal no válido en la URL"))
         chans.append(item if item[0] in "#&+!" else "#" + item)
     key = ""
     for q in parts.query.split("&"):

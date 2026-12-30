@@ -1,69 +1,74 @@
-# Rendimiento
+# Performance
 
-Cifras medidas con `scripts/benchmark.py` en el entorno de construcción de la versión 1.0.0
-(Linux, 2 núcleos virtuales, sin GPU, Python 3.13, PySide6 6.12, Qt en modo `offscreen`).
-Tómalas como orden de magnitud: en un equipo de escritorio normal suelen ser mejores.
+**English** · [Español](es/PERFORMANCE.md)
 
-| Prueba | Resultado |
+Figures measured with `scripts/benchmark.py` in the build environment of version 1.0.0 (Linux, 2 virtual
+cores, no GPU, Python 3.13, PySide6 6.12, Qt in `offscreen` mode). Take them as an order of magnitude: on a
+normal desktop computer they are usually better.
+
+| Test | Result |
 |---|---|
-| Análisis de líneas IRC con etiquetas IRCv3 | ≈ 210 000 líneas/s |
-| Troceado del flujo de red en líneas | ≈ 3 500 000 líneas/s |
-| Guardado en el historial SQLite (con índice de texto completo) | ≈ 18 000 mensajes/s |
-| Búsqueda de texto completo en 50 000 mensajes | ≈ 42 ms por búsqueda |
-| Formato HTML + añadido a la ventana de chat, estilo clásico | ≈ 10 000 líneas/s |
-| Formato HTML + añadido a la ventana de chat, estilo moderno (con avatares) | ≈ 2 300 líneas/s |
-| Memoria máxima del proceso de la prueba (Qt + 50 000 mensajes + 20 000 líneas) | ≈ 217 MB |
+| Parsing IRC lines with IRCv3 tags | ≈ 230,000 lines/s |
+| Splitting the network stream into lines | ≈ 1,900,000 lines/s |
+| Storing in the SQLite history (with the full-text index) | ≈ 18,000 messages/s |
+| Full-text search in 50,000 messages | ≈ 42 ms per search |
+| HTML formatting + adding to the chat window, compact style (the default) | ≈ 10,000 lines/s |
+| HTML formatting + adding to the chat window, classic style | ≈ 9,400 lines/s |
+| HTML formatting + adding to the chat window, modern style | ≈ 9,900 lines/s |
+| HTML formatting + adding to the chat window, modern style with profile pictures | ≈ 2,300 lines/s |
+| Peak memory of the test process (Qt + 50,000 messages + 68,000 lines) | ≈ 218 MB |
 
-Un canal muy activo recibe decenas de mensajes por segundo como mucho, y la recuperación de historial de un
-bouncer suele traer unos cientos de líneas por canal; ambos casos quedan holgadamente por debajo de estas cifras.
+A very busy channel gets a few dozen messages per second at most, and a bouncer's history playback usually
+brings a few hundred lines per channel; both cases stay well below these figures.
 
-El estilo moderno es más lento porque los avatares son imágenes dentro del documento de texto de Qt, y cada
-una tiene un coste al insertarse y al descartar las líneas más antiguas. Sigue muy por encima de lo que llega en
-la práctica, pero se nota al redibujar una ventana entera; por eso al cambiar el estilo o el tema solo se
-redibuja la ventana visible y el resto al abrirlas. Si quieres la máxima velocidad, usa el estilo clásico o
-desactiva los avatares.
+Profile pictures (optional, off by default) are slower because each one is an image inside Qt's text document,
+and each one costs something when it is inserted and when the oldest lines are discarded. It is still far above
+what arrives in practice, but it shows when a whole window is redrawn; that is why changing the style or the
+theme only redraws the visible window, and the others when they are opened.
 
-## Prueba de carga
+## Load test
 
-`scripts/loadtest.py` ejecuta xIRC de verdad (gestor de conexiones + ventana) contra servidores IRC locales
-simulados. Resultado con 50 redes, 10 canales por red, un canal de 5 000 usuarios y una ráfaga de 3 000
-mensajes repartidos entre todos los canales:
+`scripts/loadtest.py` runs the real xIRC (connection manager + window) against simulated local IRC servers.
+Results of three runs: many networks; six networks behind a bouncer, as in a normal xBNC setup; and the same
+with a burst ten times longer, like a bouncer replaying hours of history on every network when you connect.
 
-| Medida | Resultado | Límite de `--check` |
-|---|---|---|
-| Conectar las 50 redes y entrar en los 501 canales | 1,4 s | 90 s |
-| Abrir el canal de 5 005 usuarios con su lista | 0,17 s | 3 s |
-| Mensajes procesados, guardados y mostrados | ≈ 1 450 mensajes/s | 150 mensajes/s |
-| Pausa más larga de la interfaz durante la ráfaga | 290 ms | 1 500 ms |
-| Memoria del proceso al final | 190 MB | 1 500 MB |
+| Measure | 50 networks × 10 channels, 5,000 users, 3,000 messages | 6 networks × 30 channels, 3,000 users, 3,000 messages | 6 × 30, 30,000 messages | `--check` limit |
+|---|---|---|---|---|
+| Connecting every network and joining every channel | 1.4 s (501 channels) | 0.5 s (181 channels) | 0.5 s | 90 s |
+| Opening the biggest channel with its user list | 0.18 s | 0.10 s | 0.10 s | 3 s |
+| Messages processed, stored and shown | ≈ 1,350 messages/s | ≈ 1,800 messages/s | ≈ 1,600 messages/s | 150 messages/s |
+| Longest pause of the interface during the burst | 163 ms | 80 ms | 88 ms | 1,500 ms |
+| Process memory at the end | 189 MB | 170 MB | 254 MB | 1,500 MB |
 
-GitHub Actions la ejecuta con `--check` en cada cambio, junto con el fuzzing (20 000 casos por analizador).
+GitHub Actions runs it with `--check` on every change, together with the fuzzing (20,000 cases per parser).
 
-## Historiales largos
+## Long histories
 
-La ventana de chat mantiene en memoria solo las últimas `max_scrollback` líneas (5 000 por defecto). Al subir
-hasta arriba, xIRC carga del historial local los 200 mensajes anteriores, manteniendo la posición de lectura, y
-puede seguir hasta el primer mensaje guardado. Al volver abajo, la ventana recupera su tamaño normal. Así un
-canal con cientos de miles de mensajes se puede recorrer entero sin que la ventana los tenga todos a la vez.
+The chat window keeps in memory only the last `max_scrollback` lines (5,000 by default). When you scroll to the
+top, xIRC loads the previous 200 messages from the local history, keeping your reading position, and can go on
+to the first message stored. When you go back down, the window returns to its normal size. So a channel with
+hundreds of thousands of messages can be read from start to end without the window holding them all at once.
 
-## Cómo se mantiene fluido
+## How it stays smooth
 
-- La red va en un hilo propio (asyncio); la interfaz nunca espera a la red ni a la base de datos de red.
-- Cada ventana tiene su propio documento con un máximo de líneas (`max_scrollback`, 5000 por defecto); las
-  más antiguas se descartan de la pantalla pero siguen en el historial y en la búsqueda.
-- Las actualizaciones de la lista de usuarios se agrupan y la lista de canales llega en lotes.
-- Las vistas previas de enlaces se descargan en segundo plano con límite de tamaño.
+- The network runs in its own thread (asyncio); the interface never waits for the network.
+- Events reach the interface through a queue that it handles in slices of at most 30 ms, letting the window
+  paint and read the keyboard between slices; a long burst never freezes it, and the order is kept.
+- Each window has its own document with a maximum number of lines (`max_scrollback`, 5,000 by default); the
+  oldest are dropped from the screen but stay in the history and in search.
+- User-list updates are grouped, and the channel list arrives in batches.
+- Link previews are downloaded in the background with a size limit.
 
-## Límites conocidos
+## Known limits
 
-- La ventana de chat usa el widget de texto de Qt (`QTextDocument`) con carga por páginas, no un widget que
-  dibuje solo lo visible. Mientras lees páginas antiguas, la ventana crece; subir `max_scrollback` a cientos de
-  miles de líneas hará más lento el cambio de tamaño de la ventana.
-- La memoria crece con el número de ventanas abiertas y con `max_scrollback`.
+- The chat window uses Qt's text widget (`QTextDocument`) with paged loading, not a widget that only draws what
+  is visible. While you read old pages the window grows; raising `max_scrollback` to hundreds of thousands of
+  lines will make resizing the window slower.
+- Memory grows with the number of open windows and with `max_scrollback`.
 
-## Repetir las mediciones
+## Repeating the measurements
 
 ```sh
 QT_QPA_PLATFORM=offscreen python scripts/benchmark.py
-QT_QPA_PLATFORM=offscreen python scripts/loadtest.py [--networks 50] [--channels 10] [--users 5000] [--check]
+QT_QPA_PLATFORM=offscreen python scripts/loadtest.py [--networks 50] [--channels 10] [--users 5000] [--messages 3000] [--check]
 ```

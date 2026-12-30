@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import __version__
+from ..i18n import _
 
 MAX_INDEX = 2 * 1024 * 1024
 MAX_PLUGIN = 1024 * 1024
@@ -51,15 +52,16 @@ class CatalogEntry:
 
 def _get(url: str, limit: int) -> bytes:
     if not url.startswith("https://") and not url.startswith("http://127.0.0.1"):
-        raise CatalogError("Solo se permiten direcciones https://")
+        raise CatalogError(_("Solo se permiten direcciones https://"))
     req = urllib.request.Request(url, headers={"User-Agent": f"xIRC/{__version__} (plugin catalog)"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        # Scheme checked above.
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # nosec B310
             data = r.read(limit + 1)
     except OSError as exc:
-        raise CatalogError(f"No se pudo descargar {url}: {exc}") from exc
+        raise CatalogError(_('No se pudo descargar {url}: {exc}').format(url=url, exc=exc)) from exc
     if len(data) > limit:
-        raise CatalogError("El archivo es demasiado grande")
+        raise CatalogError(_("El archivo es demasiado grande"))
     return data
 
 
@@ -68,9 +70,9 @@ def parse_index(data: bytes, base_url: str = "") -> list[CatalogEntry]:
     try:
         doc = json.loads(data)
     except ValueError as exc:
-        raise CatalogError("El catálogo no es un JSON válido") from exc
+        raise CatalogError(_("El catálogo no es un JSON válido")) from exc
     if not isinstance(doc, dict) or not isinstance(doc.get("plugins"), list):
-        raise CatalogError("El catálogo no tiene la lista «plugins»")
+        raise CatalogError(_("El catálogo no tiene la lista «plugins»"))
     out = []
     for i, p in enumerate(doc["plugins"]):
         try:
@@ -80,18 +82,18 @@ def parse_index(data: bytes, base_url: str = "") -> list[CatalogEntry]:
                              permissions=[str(x) for x in p.get("permissions", [])], api=int(p.get("api", 1)),
                              author=str(p.get("author", "")), homepage=str(p.get("homepage", "")))
         except (KeyError, TypeError, ValueError) as exc:
-            raise CatalogError(f"Entrada {i + 1} del catálogo incompleta: {exc}") from exc
+            raise CatalogError(_('Entrada {x} del catálogo incompleta: {exc}').format(x=i + 1, exc=exc)) from exc
         if not re.fullmatch(r"[a-z0-9_]{1,40}", e.id):
-            raise CatalogError(f"Identificador de plugin no válido: {e.id!r}")
+            raise CatalogError(_('Identificador de plugin no válido: {id!r}').format(id=e.id))
         if e.language not in LANG_EXT:
-            raise CatalogError(f"{e.id}: lenguaje no admitido ({e.language})")
+            raise CatalogError(_('{id}: lenguaje no admitido ({language})').format(id=e.id, language=e.language))
         e.file = e.file or e.id + LANG_EXT[e.language]
         if Path(e.file).name != e.file or Path(e.file).stem != e.id or Path(e.file).suffix != LANG_EXT[e.language]:
-            raise CatalogError(f"{e.id}: nombre de archivo no válido ({e.file})")
+            raise CatalogError(_('{id}: nombre de archivo no válido ({file})').format(id=e.id, file=e.file))
         if not re.fullmatch(r"[0-9a-f]{64}", e.sha256):
-            raise CatalogError(f"{e.id}: suma sha256 no válida")
+            raise CatalogError(_('{id}: suma sha256 no válida').format(id=e.id))
         if set(e.permissions) - set(PERMISSIONS):
-            raise CatalogError(f"{e.id}: permisos desconocidos")
+            raise CatalogError(_("{id}: permisos desconocidos").format(id=e.id))
         if e.api > API_VERSION:
             continue                     # needs a newer xIRC: not offered
         if base_url and not e.url.startswith(("https://", "http://")):
@@ -121,14 +123,14 @@ def install(entry: CatalogEntry, directory: Path) -> Path:
     data = _get(entry.url, MAX_PLUGIN)
     got = hashlib.sha256(data).hexdigest()
     if got != entry.sha256:
-        raise CatalogError(f"La suma sha256 de {entry.file} no coincide con el catálogo: no se instala")
+        raise CatalogError(_('La suma sha256 de {file} no coincide con el catálogo: no se instala').format(file=entry.file))
     directory.mkdir(parents=True, exist_ok=True)
     tmp = directory / f".{entry.file}.descarga"
     tmp.write_bytes(data)
     try:
         perms = declared_permissions(tmp, Path(entry.file).suffix)
         if perms is None or sorted(perms) != sorted(entry.permissions):
-            raise CatalogError(f"{entry.file} no declara los mismos permisos que muestra el catálogo: no se instala")
+            raise CatalogError(_('{file} no declara los mismos permisos que muestra el catálogo: no se instala').format(file=entry.file))
         dest = directory / entry.file
         tmp.replace(dest)
     finally:

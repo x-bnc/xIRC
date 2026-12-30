@@ -1,18 +1,19 @@
-# Catálogo de plugins de xIRC
+# xIRC plugin catalog
 
-Esta carpeta es un catálogo listo para publicar. xIRC lo lee desde
-*Plugins → Catálogo…* (dirección configurable en *Preferencias → Avanzado*).
+**English** · [Español](README.es.md)
 
-Para publicarlo:
+This folder is a catalog ready to publish. xIRC reads it from *Plugins → Catalog…* (the address can be changed in
+*Preferences → Advanced*).
 
-1. Crea un repositorio público (por defecto xIRC busca `github.com/x-bnc/xirc-plugins`, rama `main`).
-2. Sube el contenido de esta carpeta.
-3. Cada vez que añadas o cambies un plugin, regenera el índice:
+To publish it:
+
+1. Create a public repository (by default xIRC looks for `github.com/x-bnc/xirc-plugins`, branch `main`).
+2. Upload the contents of this folder.
+3. Every time you add or change a plugin, regenerate the index:
 
    ```sh
    python scripts/build_catalog.py plugins-catalog https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/ > plugins-catalog/index.json
    ```
 
-xIRC solo instala un plugin si su suma sha256 coincide con la del índice y si declara exactamente los
-permisos que muestra el catálogo. Revisa el código de cada plugin antes de añadirlo: los plugins en Python
-se ejecutan con los permisos del usuario.
+xIRC only installs a plugin if its sha256 sum matches the index and if it declares exactly the permissions the
+catalog shows. Review the code of every plugin before adding it: Python plugins run with the user's permissions.

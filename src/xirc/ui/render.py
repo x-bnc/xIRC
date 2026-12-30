@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 from urllib.parse import quote
 
-from ..config.settings import Preferences
+from ..config.settings import GROUPED_STYLES, Preferences
 from ..protocol import formatting
 from .theme import Colors, nick_color
 from ..i18n import _
@@ -25,7 +25,6 @@ BIDI_FSI = "\u2068"     # first strong isolate
 BIDI_PDI = "\u2069"     # pop directional isolate
 AVATAR_D = 28      # avatar circle diameter (px)
 AVATAR_W = 40      # avatar column width: the message text starts here, under the nick
-SMALL_EVENTS = {"join", "part", "quit", "kick", "mode", "nick", "topic", "invite", "ctcp", "reaction"}
 
 
 def _trim_url(url: str) -> tuple[str, str]:
@@ -68,6 +67,38 @@ def _linkify_channels(text: str, link_color: str) -> str:
     return "".join(out)
 
 
+# The monospaced font for MOTDs, help tables and ASCII art; set by the window from the system's fixed font
+# (a generic "monospace" is not resolved on every system).
+MONO_FAMILY = "monospace"
+
+_BOX_DRAWING = re.compile(r"[\u2500-\u259f\u2800-\u28ff]")      # box drawing, blocks, braille art
+_ART_SYMBOLS = set("_|/\\()[]<>.'`\"-=+*#~^:;,8o0O@$%&")
+
+
+def is_ascii_art(text: str) -> bool:
+    """A line drawn with characters (figlet, boxes, banners): it only reads well in a monospaced font with its
+    spaces kept. Ordinary messages are not: they need 3 spaces in a row, a box-drawing character, or to be made
+    almost only of drawing symbols."""
+    plain = formatting.strip(text)
+    if _BOX_DRAWING.search(plain) or "   " in plain.strip():
+        return True
+    chars = [ch for ch in plain if not ch.isspace()]
+    return len(chars) >= 12 and sum(ch in _ART_SYMBOLS for ch in chars) / len(chars) >= 0.6
+
+
+def keep_spaces(fragment: str) -> str:
+    """Rich text joins runs of spaces into one; keep them (outside tags), and still let long lines wrap."""
+    def text_part(t: str) -> str:
+        t = re.sub(r" {2,}", lambda m: "&nbsp;" * (len(m.group(0)) - 1) + " ", t)
+        return "&nbsp;" + t[1:] if t.startswith(" ") else t
+    return "".join(part if part.startswith("<") else text_part(part)
+                   for part in re.split(r"(<[^>]*>)", fragment))
+
+
+def mono_span(fragment: str) -> str:
+    return f'<span style="font-family:\'{html.escape(MONO_FAMILY)}\'">{keep_spaces(fragment)}</span>'
+
+
 def format_text(text: str, colors: Colors, render_colors: bool = True) -> str:
     parts = []
     for span in formatting.parse(text):
@@ -85,7 +116,7 @@ def format_text(text: str, colors: Colors, render_colors: bool = True) -> str:
         if deco:
             css.append("text-decoration:" + " ".join(deco))
         if st.monospace:
-            css.append("font-family:monospace")
+            css.append(f"font-family:'{html.escape(MONO_FAMILY)}'")
         if render_colors:
             fg, bg = (st.bg, st.fg) if st.reverse else (st.fg, st.bg)
             if st.reverse and not fg and not bg:
@@ -96,6 +127,28 @@ def format_text(text: str, colors: Colors, render_colors: bool = True) -> str:
                 css.append(f"background-color:{bg}")
         parts.append(f'<span style="{";".join(css)}">{body}</span>')
     return "".join(parts)
+
+
+DEFAULT_HEADER = "[ {nick} ] - {time}"
+
+
+def group_header(prefs: Preferences, nick_html: str, stamp_html: str, colors: Colors) -> str:
+    """The line above a group of messages, from *prefs.header_format* ("[ {nick} ] - {time}"): the nick in its
+    color, the time in the time color and the rest muted. Without timestamps the time and the separator
+    before it go away ("[ alice ]")."""
+    fmt = prefs.header_format if "{nick}" in (prefs.header_format or "") else DEFAULT_HEADER
+    if not prefs.show_timestamps:
+        before_time = fmt.split("{time}")[0]
+        fmt = before_time.rstrip(" -–—·|:,") if "{time}" in fmt else fmt
+    out = []
+    for i, piece in enumerate(re.split(r"(\{nick\}|\{time\})", fmt)):
+        if piece == "{nick}":
+            out.append(nick_html)
+        elif piece == "{time}":
+            out.append(stamp_html)
+        elif piece:
+            out.append(f'<span style="color:{colors.muted}">{keep_spaces(html.escape(piece))}</span>')
+    return "".join(out)
 
 
 def render_line(*, kind: str, text: str, nick: str, prefix: str, time: datetime, self_msg: bool,
@@ -114,6 +167,8 @@ def render_line(*, kind: str, text: str, nick: str, prefix: str, time: datetime,
     else:
         stamp_html = f'<span style="color:{colors.timestamp}">{stamp_html}</span>'
     body = format_text(text, colors, prefs.render_irc_colors)
+    if kind in ("motd", "help") or is_ascii_art(text):
+        body = mono_span(body)
     if encrypted:
         body = (f'<span style="color:{colors.accent};font-size:small" title="{_("Cifrado con FiSH")}">🔒</span>'
                 f'&nbsp;{body}')
@@ -123,7 +178,7 @@ def render_line(*, kind: str, text: str, nick: str, prefix: str, time: datetime,
         body = f"{BIDI_FSI}{body}{BIDI_PDI}"
     if preview_link:
         body += (f'&nbsp; <a href="xpreview:{quote(preview_link, safe="")}" style="color:{colors.accent};'
-                 f'text-decoration:none;font-size:small">↗&nbsp;{_("vista previa")}</a>')
+                 f'text-decoration:none">↗&nbsp;{html.escape(_("vista previa")).replace(" ", "&nbsp;")}</a>')
     pre = ""
     nick_anchor = ""
     ncol = colors.text
@@ -140,8 +195,9 @@ def render_line(*, kind: str, text: str, nick: str, prefix: str, time: datetime,
         short = formatting.strip(rt)
         short = short if len(short) <= 80 else short[:77] + "…"
         quote_html = (f'<span style="color:{colors.muted}">↪ {html.escape(rn)}: «{html.escape(short)}»</span><br/>')
-    modern = prefs.message_style == "modern"
-    indent = AVATAR_W if prefs.show_avatars else 0
+    modern = prefs.message_style in GROUPED_STYLES
+    compact = prefs.message_style == "compact"
+    indent = avatar_indent(prefs)                      # pictures: modern style only
     if modern and kind in ("privmsg", "action") and nick:
         inner = body if kind == "privmsg" else f'<i style="color:{colors.action}">{body}</i>'
         style = f"margin-left:{indent}px;margin-bottom:0;"
@@ -150,19 +206,20 @@ def render_line(*, kind: str, text: str, nick: str, prefix: str, time: datetime,
         if history:
             style += f"color:{colors.muted};"
         if grouped:
-            return f'<p style="{style}margin-top:1px">{quote_html}{inner}</p>'
+            return f'<p style="{style}margin-top:{0 if compact else 1}px">{quote_html}{inner}</p>'
         avatar = (f'<img src="avatar:{quote(nick.lower(), safe="")}" width="{AVATAR_W}" height="{AVATAR_D}" '
-                  f'style="vertical-align:middle"/>' if prefs.show_avatars else "")
-        head = (f'{avatar}{pre}{nick_anchor}&nbsp;&nbsp;<span style="font-size:small">{stamp_html}</span>')
+                  f'style="vertical-align:middle"/>' if indent else "")
+        head = avatar + group_header(prefs, pre + nick_anchor, stamp_html, colors)
         # hanging indent: the avatar sits in the margin, nick and text share the same left edge
-        return (f'<p style="{style}margin-top:10px;text-indent:-{indent}px">{head}<br/>'
+        return (f'<p style="{style}margin-top:{5 if compact else 10}px;text-indent:-{indent}px">{head}<br/>'
                 f'{quote_html}{inner}</p>')
     if modern:
-        # events in the modern style: small, muted, aligned with the messages, no timestamp column
+        # events in the grouped styles: the same font and size as the messages (one size for the whole chat),
+        # told apart by their color; aligned with the messages, no timestamp column
         content = _event_content(kind, body, nick, nick_anchor, colors)
         extra = f"background-color:{colors.highlight_bg};" if highlight else ""
-        size = "font-size:small;" if kind in SMALL_EVENTS else ""
-        return (f'<p style="margin-left:{indent}px;margin-top:3px;margin-bottom:0;{size}{extra}">'
+        top = 0 if kind in ("motd", "help") else 3        # ASCII art and tables: lines touch, as drawn
+        return (f'<p style="margin-left:{indent}px;margin-top:{top}px;margin-bottom:0;{extra}">'
                 f'{quote_html}{content}</p>')
     ts = f"{stamp_html}&nbsp; " if prefs.show_timestamps else ""
     if kind == "privmsg":
@@ -212,6 +269,32 @@ def _event_content(kind: str, body: str, nick: str, nick_anchor: str, colors: Co
     return f'<span style="color:{colors.muted}">{body}</span>'
 
 
+def avatar_indent(prefs: Preferences) -> int:
+    """The room the picture column takes (modern style with pictures shown), 0 otherwise."""
+    return AVATAR_W if prefs.message_style == "modern" and prefs.show_avatars else 0
+
+
+def motd_block_id(line) -> str:
+    """The server introduction a line belongs to (the session names it; older records: their time)."""
+    return getattr(line, "block", "") or line.time.isoformat()
+
+
+def render_motd_summary(events: list, colors: Colors, prefs: Preferences, is_open: bool) -> str:
+    """The one line that stands for the server's introduction (welcome details, user counts and MOTD).
+    Click it to open or fold it again."""
+    block = quote(motd_block_id(events[0]), safe="")
+    n = len(events)
+    if is_open:
+        label = _("▾ Información del servidor y mensaje del día · ocultar")
+    else:
+        label = (_("▸ Información del servidor y mensaje del día ({n} línea) · mostrar") if n == 1 else
+                 _("▸ Información del servidor y mensaje del día ({n} líneas) · mostrar")).format(n=n)
+    indent = avatar_indent(prefs)
+    return (f'<p style="margin-left:{indent}px;margin-top:3px;margin-bottom:0">'
+            f'<a href="xmotd:{block}" style="color:{colors.accent};text-decoration:none">'
+            f'{html.escape(label)}</a></p>')
+
+
 def render_joinpart_summary(events: list, colors: Colors, prefs: Preferences) -> str:
     """One line summarising consecutive joins/parts/quits."""
     joins = [e.nick for e in events if e.kind == "join"]
@@ -219,18 +302,16 @@ def render_joinpart_summary(events: list, colors: Colors, prefs: Preferences) ->
 
     def names(lst: list[str]) -> str:
         uniq = list(dict.fromkeys(lst))
-        shown = ", ".join(uniq[:5]) + (f" y {len(uniq) - 5} más" if len(uniq) > 5 else "")
+        shown = ", ".join(uniq[:5]) + (_(' y {x} más').format(x=len(uniq) - 5) if len(uniq) > 5 else "")
         return html.escape(shown)
     parts = []
     if joins:
-        parts.append(f'<span style="color:{colors.join}">→ {len(joins)} {"entrada" if len(joins) == 1 else "entradas"}'
-                     f' ({names(joins)})</span>')
+        parts.append(_('<span style="color:{join}">→ {n_joins} {x} ({x2})</span>').format(join=colors.join, n_joins=len(joins), x=_("entrada") if len(joins) == 1 else _("entradas"), x2=names(joins)))
     if leaves:
-        parts.append(f'<span style="color:{colors.part}">← {len(leaves)} {"salida" if len(leaves) == 1 else "salidas"}'
-                     f' ({names(leaves)})</span>')
-    if prefs.message_style == "modern":
-        indent = AVATAR_W if prefs.show_avatars else 0
-        return (f'<p style="margin-left:{indent}px;margin-top:3px;margin-bottom:0;font-size:small">'
+        parts.append(_('<span style="color:{part}">← {n_leaves} {x} ({x2})</span>').format(part=colors.part, n_leaves=len(leaves), x=_("salida") if len(leaves) == 1 else _("salidas"), x2=names(leaves)))
+    if prefs.message_style in GROUPED_STYLES:
+        indent = avatar_indent(prefs)
+        return (f'<p style="margin-left:{indent}px;margin-top:3px;margin-bottom:0">'
                 f'{" · ".join(parts)}</p>')
     ts = ""
     if prefs.show_timestamps:

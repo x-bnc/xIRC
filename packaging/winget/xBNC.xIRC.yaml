@@ -3,15 +3,17 @@
 PackageIdentifier: xBNC.xIRC
 PackageVersion: 1.0.0
 PackageLocale: es-ES
-Publisher: xBNC project
+Publisher: Luis P. (y2k)
+Author: Luis P. (y2k)
+Copyright: Copyright (C) 2026 Luis P. (y2k)
 PackageName: xIRC
 License: GPL-3.0-or-later
 ShortDescription: Cliente IRC moderno, hecho para xBNC
-PackageUrl: https://xbnc.org
+PackageUrl: https://irc.xbnc.org
 Installers:
   - Architecture: x64
     InstallerType: inno
-    InstallerUrl: https://github.com/x-bnc/xirc/releases/download/v1.0.0/xIRC-1.0.0-setup.exe
+    InstallerUrl: https://github.com/x-bnc/xIRC/releases/download/v1.0.0/xIRC-1.0.0-setup.exe
     InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
 ManifestType: singleton
 ManifestVersion: 1.6.0

@@ -9,7 +9,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 pytest.importorskip("PySide6.QtWidgets")
-from PySide6.QtCore import QCoreApplication, Qt  # noqa: E402
+from PySide6.QtCore import QCoreApplication, Qt, QUrl  # noqa: E402
+from PySide6.QtGui import QTextDocument  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
@@ -19,10 +20,11 @@ from xirc.config.secrets import SecretStore  # noqa: E402
 from xirc.config.settings import ConfigStore, NetworkConfig, ServerEntry  # noqa: E402
 from xirc.core.events import BufferKind, ConnState  # noqa: E402
 from xirc.core.manager import Manager  # noqa: E402
+from xirc.ui import render as render_mod  # noqa: E402
 from xirc.ui.main_window import Bridge, MainWindow  # noqa: E402
 
 CAPS = {"multi-prefix": "", "server-time": "", "message-tags": "", "echo-message": "", "batch": "",
-        "away-notify": "", "extended-join": "", "userhost-in-names": ""}
+        "away-notify": "", "extended-join": "", "userhost-in-names": "", "draft/metadata-2": "max-subs=10"}
 
 
 class ServerThread:
@@ -101,8 +103,8 @@ def test_full_flow(env):
     win._submit("/join #test")
     wait_until(lambda: (net.id, "#test") in win.buffers and win.buffers[(net.id, "#test")].users)
     assert win.current == (net.id, "#test")
-    assert win.userlist.list.count() == 5
-    assert win.topic.text() == "Bienvenidos a #test"
+    wait_until(lambda: win.userlist.list.count() == 5)      # the list fills in as NAMES arrives
+    assert win.topic.text() == "Welcome to #test"
 
     # sending (echo-message) and receiving with IRC formatting and links
     win._submit("hola desde xIRC")
@@ -272,6 +274,7 @@ def test_modern_ui_features(env, tmp_path):
     win, manager, srv, net = env
     p = manager.prefs
     p.message_style = "modern"
+    p.show_avatars = True                 # the fake network shares profile pictures (draft/metadata-2)
     p.collapse_joinpart = True
     win.apply_preferences()
     win.connect_network(net.id)
@@ -346,7 +349,10 @@ def test_modern_ui_features(env, tmp_path):
     assert not win.colors.dark and win.logo_label.pixmap() is not None
 
 
-def test_script_editor_and_wizard(env, tmp_path):
+def test_script_editor_and_wizard(env, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warnings.append(a[2]))
     win, manager, srv, net = env
     manager.scripts.directory = tmp_path / "scripts"
     from xirc.ui.dialogs.script_editor import ScriptEditor
@@ -361,14 +367,38 @@ def test_script_editor_and_wizard(env, tmp_path):
 
     from xirc.ui.dialogs.wizard import FirstRunWizard
     w = FirstRunWizard(win)
-    w.b_host.setText("bnc.example.org")
-    w.b_user.setText("ana")
-    w.b_pass.setText("clave")
+    # the line copied from the xBNC panel fills everything but the password
+    w.bnc.paste.setText("/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD")
+    w.bnc._from_paste()
+    assert (w.bnc.host.text(), w.bnc.port.value(), w.bnc.tls.isChecked()) == ("bnc.example.com", 6697, True)
+    assert (w.bnc.user.text(), w.bnc.networks.text(), w.bnc.device.text()) == ("alice", "ExampleNet", "xirc")
+    assert w.bnc.password.text() == "" and w.bnc.paste.text() == ""
+    assert "alice/ExampleNet@xirc:YOUR_PASSWORD" in w.bnc.preview.text()
+    w.bnc.networks.setText("ExampleNet, OtherNet")
     w._finish()
-    created = w.result_network
-    assert created.kind == "xbnc" and created.bnc_user == "ana" and created.servers[0].port == 6697
-    assert manager.secrets.get(created.id, "server_password") == "clave"
+    assert not w.result_networks and warnings   # no password yet: nothing created, the user is told
+    w.bnc.password.setText("clave")
+    w._finish()
+    created = w.result_networks
+    assert [n.bnc_network for n in created] == ["ExampleNet", "OtherNet"]
+    assert all(n.kind == "xbnc" and n.servers[0].port == 6697 and n.servers[0].tls for n in created)
+    assert all(manager.secrets.get(n.id, "server_password") == "clave" for n in created)
     assert manager.config.first_run_done
+
+    # direct connection to a known network with an existing account (QuakeNet: Q, no TLS)
+    w = FirstRunWizard(win)
+    w.opt_irc.setChecked(True)
+    w.i_net.setCurrentIndex(w.i_net.findText("QuakeNet"))
+    w.i_nick.setText("pepe")
+    w.i_mode.setCurrentIndex(w.i_mode.findData("login"))
+    assert not w.i_mode.model().item(2).isEnabled()     # QuakeNet has no NickServ registration
+    w.i_account.setText("pepeq")
+    w.i_pw.setText("secreto")
+    w._finish()
+    q = w.result_network
+    assert q.auth_method == "service" and q.auth_service == "Q@CServe.quakenet.org" and q.user_modes == "+x"
+    assert q.servers[0].port == 6667 and not q.servers[0].tls
+    assert manager.secrets.get(q.id, "auth_password") == "secreto"
 
 
 def test_modern_look(env):
@@ -390,6 +420,12 @@ def test_modern_look(env):
     buf = win.buffers[(net.id, "#look")]
     srv.send(":ana!u@h PRIVMSG #look :hola, esto es una prueba")
     wait_until(lambda: "esto es una prueba" in buf.document.toPlainText())
+    last = buf.document.lastBlock().blockFormat()
+    assert last.leftMargin() == 0                   # no pictures by default: no column for them
+    p.show_avatars = True
+    win.apply_preferences()
+    srv.send(":bea!u@h PRIVMSG #look :y ahora con fotos")
+    wait_until(lambda: "con fotos" in buf.document.toPlainText())
     last = buf.document.lastBlock().blockFormat()
     assert last.leftMargin() == AVATAR_W and last.textIndent() == -AVATAR_W   # text aligned with the nick
     win.select_buffer(net.id, "")
@@ -422,6 +458,11 @@ def test_scroll_back_loads_older_history(env):
     win._submit("/join #viejo")
     wait_until(lambda: (net.id, "#viejo") in win.buffers and win.buffers[(net.id, "#viejo")].users)
     buf = win.buffers[(net.id, "#viejo")]
+    wait_until(lambda: "Welcome to #viejo" in buf.document.toPlainText())
+    QTest.qWait(200)
+    shown = buf.document.toPlainText()
+    # the join and the topic are already in the history when the window opens: shown once, not twice
+    assert shown.count("Has entrado en #viejo") == 1 and shown.count("Welcome to #viejo") == 1, shown[-400:]
     assert "mensaje antiguo 649" in buf.document.toPlainText()
     assert "mensaje antiguo 599" not in buf.document.toPlainText()
     for _i in range(3):
@@ -454,3 +495,382 @@ def test_accessible_texts(env):
     srv.send(":ana!u@h PRIVMSG #acc :hola")
     item = win.tree.items[(net.id, "#acc")]
     wait_until(lambda: "sin leer" in (item.data(0, Qt.AccessibleTextRole) or ""))
+
+
+def test_network_editor_xbnc_and_logins(env, monkeypatch):
+    """The network editor builds the xBNC login like the panel and shows only the fields each login needs."""
+    from PySide6.QtWidgets import QMessageBox
+    from xirc.ui.dialogs.network_edit import NetworkEditDialog
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warnings.append(a[2]))
+    win, manager, srv, net = env
+    n = NetworkConfig(name="nueva", servers=[ServerEntry("irc.example.org", 6697, True)], nick="tester")
+    d = NetworkEditDialog(n, manager.secrets, win, known_hosts=manager.known_hosts)
+    d.show()
+    d.kind.setCurrentIndex(d.kind.findData("xbnc"))
+    assert not d.bnc_box.isHidden() and d.server_pw.isHidden()
+    d.bnc_paste.setText("/server bnc.example.com +6697 alice/ExampleNet@xirc:secreto")
+    d._bnc_from_paste()
+    assert (d.bnc_user.text(), d.bnc_network.text(), d.bnc_device.text()) == ("alice", "ExampleNet", "xirc")
+    assert d._read_servers()[0].host == "bnc.example.com" and d._read_servers()[0].port == 6697
+    assert "alice/ExampleNet@xirc:YOUR_PASSWORD" in d.bnc_preview.text()
+    assert "/server bnc.example.com +6697" in d.bnc_preview.text()
+    d._save()
+    assert not warnings, warnings
+    assert n.kind == "xbnc" and n.bnc_network == "ExampleNet" and n.has_server_password
+    assert manager.secrets.get(n.id, "server_password") == "secreto"
+
+    # QuakeNet-style services login: the target and message appear only for that method
+    q = NetworkConfig(name="QuakeNet", servers=[ServerEntry("irc.quakenet.org", 6667, False)], nick="tester")
+    d = NetworkEditDialog(q, manager.secrets, win)
+    d.show()
+    d.auth.setCurrentIndex(d.auth.findData("service"))
+    assert not d.service_row.isHidden() and not d.auth_command.isHidden() and d.loc_flags.isHidden()
+    d.service_examples.setCurrentIndex(1)
+    d._service_example(1)
+    assert d.auth_service.text() == "Q@CServe.quakenet.org"
+    d.auth_user.setText("cuentaq")
+    d._save()
+    assert warnings and "contraseña" in warnings[-1]          # a login method needs its password
+    d.auth_pw.setText("pw")
+    d.user_modes.setText("+x")
+    d._save()
+    assert q.auth_method == "service" and q.auth_command == "AUTH {account} {password}" and q.user_modes == "+x"
+    d.auth.setCurrentIndex(d.auth.findData("undernet_loc"))
+    assert not d.loc_flags.isHidden() and d.service_row.isHidden()
+
+
+def test_closing_a_network_closes_it_for_good(env, monkeypatch):
+    """Closing a connected network disconnects it and closes it and its channels; the disconnection's last
+    messages do not open it again, and connecting it again does."""
+    from PySide6.QtWidgets import QMessageBox
+    win, manager, srv, net = env
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Yes))
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    win._submit("/join #test")
+    wait_until(lambda: (net.id, "#test") in win.buffers)
+    win.close_buffer(net.id, "")
+    QTest.qWait(1200)
+    QCoreApplication.processEvents()
+    assert [k for k in win.buffers if k[0] == net.id] == []
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    assert (net.id, "") in win.buffers
+
+
+def test_my_xbnc_panel(env, monkeypatch):
+    """xBNC → My xBNC: paste several lines, see them grouped by account, change an account's password."""
+    from PySide6.QtWidgets import QDialogButtonBox, QInputDialog
+    from xirc.ui.dialogs.xbnc_accounts import PasteConnectionsDialog, XbncAccountsDialog
+    win, manager, srv, net = env
+    paste = PasteConnectionsDialog(manager, win)
+    paste.text.setPlainText("/server bnc.example.com +6697 alice/ExampleNet@laptop:pw1\n"
+                            "/server bnc.example.com +6697 alice/OtherNet@laptop:pw1\n"
+                            "/server other.example.net +7000 bob/OFTC@laptop:pw2\n"
+                            "/server bad.example.org +6697 eve@laptop:pw")
+    ok = paste.buttons.button(QDialogButtonBox.Ok)
+    assert not ok.isEnabled() and paste.rows.item(0).text().startswith("✗ ")     # the row to fix comes first
+    paste.text.setPlainText("\n".join(paste.text.toPlainText().splitlines()[:3]))
+    assert ok.isEnabled() and ok.text().endswith("3")
+    paste.connect_now.setChecked(False)
+    paste._ok()
+    assert paste.text.toPlainText() == ""                                       # no password left on screen
+    created, _updated = paste.result
+    assert len(created) == 3
+    d = XbncAccountsDialog(win)
+    assert d.tree.topLevelItemCount() == 2 and d.tree.topLevelItem(0).childCount() == 2
+    assert d.summary.text() == "3 conexiones en 2 cuentas"
+    d.tree.setCurrentItem(d.tree.topLevelItem(0))
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("nueva", True)))
+    d._password()
+    assert manager.secrets.get(created[1].id, "server_password") == "nueva"
+    assert manager.secrets.get(created[2].id, "server_password") == "pw2"
+    d.close()
+
+
+def test_server_introduction_is_folded_and_opens(env):
+    """The MOTD (often figlet art) is one line until you click it; opened, it is drawn in a fixed-width
+    font with its spaces kept, so the drawing is readable."""
+    from PySide6.QtCore import QUrl
+    from xirc.core.session import SERVER
+    win, manager, srv, net = env
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    buf = win.buffers[(net.id, SERVER)]
+    wait_until(lambda: "Información del servidor y mensaje del día (" in buf.document.toPlainText())
+    QTest.qWait(100)
+    text = buf.document.toPlainText()
+    assert "ñandú" not in text and "Welcome to FakeNet" in text      # folded; the welcome stays visible
+    assert text.count("Información del servidor y mensaje del día") == 1
+    win.current = (net.id, SERVER)
+    from urllib.parse import quote
+    block = quote(render_mod.motd_block_id(next(e for e in buf.records if e.kind == "motd")), safe="")
+    win._link_clicked(QUrl("xmotd:" + block))
+    text = buf.document.toPlainText()
+    assert "Hola ñandú" in text and "ocultar" in text
+    assert "\\ \\/ /| | _ \\/ __|" in text.replace("\u00a0", " ")     # every space of the drawing kept
+    html = buf.document.toHtml()
+    assert "font-family" in html and render_mod.MONO_FAMILY in html
+    win._link_clicked(QUrl("xmotd:" + block))      # fold it again
+    assert "ñandú" not in buf.document.toPlainText()
+    manager.prefs.motd_display = "full"
+    win.apply_preferences()
+    assert "Hola ñandú" in buf.document.toPlainText()
+    assert "Información del servidor" not in buf.document.toPlainText()
+    manager.prefs.motd_display = "hidden"
+    win.apply_preferences()
+    assert "ñandú" not in buf.document.toPlainText() and "Información del servidor" not in buf.document.toPlainText()
+
+
+def test_introduction_stays_one_line_with_lines_in_between(env):
+    """Undernet puts notices and status lines between parts of its introduction: still one folded line,
+    with the right count, where the introduction started."""
+    from datetime import datetime, timezone
+    from xirc.core import events as ev
+    from xirc.core.session import SERVER
+    win, manager, srv, net = env
+    now = datetime.now(timezone.utc)
+
+    def line(kind, text, block=""):
+        win.on_event(ev.ChatLine(net.id, SERVER, kind, text, now, block=block))
+
+    line("motd", "Your host is dallas.example.net", "intro-1")
+    line("motd", "There are 10 users", "intro-1")
+    line("info", "Welcome to the network")                 # not part of it
+    line("motd", "- Message of the day -", "intro-1")
+    line("motd", "-  __  __", "intro-1")
+    line("motd_end", "dallas.example.net", "intro-1")
+    text = win.buffers[(net.id, SERVER)].document.toPlainText()
+    assert text.count("Información del servidor y mensaje del día") == 1
+    assert "(4 líneas)" in text and "Welcome to the network" in text
+    assert text.index("Información del servidor") < text.index("Welcome to the network")
+
+
+def test_profile_pictures(env, monkeypatch):
+    """IRCv3 metadata: the picture someone published is shown next to their messages, yours is published,
+    and on a network that does not share pictures there is no column for them."""
+    from PySide6.QtGui import QColor, QImage
+    from xirc.ui import avatars
+    win, manager, srv, net = env
+    red = QImage(80, 80, QImage.Format_ARGB32)
+    red.fill(QColor("#ff0000"))
+    asked = []
+    monkeypatch.setattr(avatars, "fetch", lambda url: (asked.append(url), red)[1])
+    p = manager.prefs
+    p.message_style = "modern"
+    p.show_avatars = True
+    p.avatar_url = "https://pics.example/{size}/me.png"
+    win.apply_preferences()
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    wait_until(lambda: ("tester", "avatar", "https://pics.example/{size}/me.png") in srv.server.metadata_sets)
+    win._submit("/join #pics")
+    wait_until(lambda: (net.id, "#pics") in win.buffers and win.buffers[(net.id, "#pics")].users)
+    buf = win.buffers[(net.id, "#pics")]
+    srv.send(":fake.server METADATA ana avatar * :https://pics.example/{size}/ana.png")
+    srv.send(":fake.server METADATA bob avatar * :http://insecure.example/bob.png")   # never downloaded
+    srv.send(":ana!u@h PRIVMSG #pics :mi foto")
+    wait_until(lambda: "mi foto" in buf.document.toPlainText())
+    wait_until(lambda: "https://pics.example/{size}/ana.png" in win.avatar_fetcher.done, timeout=5)
+    QTest.qWait(600)                                  # the redraw after the pictures arrive
+    img = buf.document.resource(QTextDocument.ImageResource, QUrl("avatar:ana"))
+    assert img is not None and QImage(img).pixelColor(28, 28).red() > 200       # the photo, not the initial
+    assert asked == ["https://pics.example/{size}/ana.png"]
+    assert win.avatar_urls.get((net.id, "bob")) is None
+    # the server stops sharing pictures (another network): no column
+    from xirc.core import events as ev
+    win.on_event(ev.AvatarSupport(net.id, False))
+    srv.send(":ana!u@h PRIVMSG #pics :sin fotos")
+    wait_until(lambda: "sin fotos" in buf.document.toPlainText())
+    assert buf.document.lastBlock().blockFormat().leftMargin() == 0
+
+
+def test_networks_fold_in_the_list(env, tmp_path):
+    """Each network folds with its arrow (or a double click, or ←/→): its windows hide, one badge counts their
+    unread messages, the window you are in stays the same, and the list remembers it."""
+    from PySide6.QtCore import QPoint
+    from xirc.core.session import SERVER
+    win, manager, srv, net = env
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    for ch in ("#uno", "#dos"):
+        win._submit(f"/join {ch}")
+        wait_until(lambda ch=ch: (net.id, ch) in win.buffers and win.buffers[(net.id, ch)].users)
+    win.select_buffer(net.id, "#uno")
+    top = win.tree.items[(net.id, SERVER)]
+    child = win.tree.items[(net.id, "#dos")]
+    # click on the arrow: folds, and you are still in #uno
+    rect = win.tree.visualItemRect(top)
+    QTest.mouseClick(win.tree.viewport(), Qt.LeftButton, pos=QPoint(rect.left() + 13, rect.center().y()))
+    assert not top.isExpanded() and child.parent() is top
+    assert net.id in win.tree.folded and win.current == (net.id, "#uno")
+    assert manager.prefs.folded_networks == [net.id]                    # remembered
+    # messages in its windows: one badge on the network
+    srv.send(":ana!u@h PRIVMSG #dos :hola")
+    srv.send(":ana!u@h PRIVMSG #dos :otra")
+    wait_until(lambda: win.buffers[(net.id, "#dos")].unread == 2)
+    assert win.tree.folded_unread(win.tree.indexFromItem(top)) == (2, False)
+    # Ctrl+PgDown goes through what you see: not into the folded network's other windows
+    order = win.tree.ordered(visible_only=True)
+    assert (net.id, "#dos") not in order and (net.id, SERVER) in order
+    # going to one of its windows (Alt+A, a mention…) unfolds it
+    win._next_unread()
+    assert top.isExpanded() and win.current == (net.id, "#dos") and net.id not in win.tree.folded
+    # the View menu: fold all / unfold all
+    win._actions["fold_networks"].trigger()
+    assert not top.isExpanded()
+    win._actions["unfold_networks"].trigger()
+    assert top.isExpanded()
+    # a new window that opens by itself (a private message) does not unfold it; its badge counts it
+    win.tree.set_folded(net.id, True)
+    srv.send(":carla!u@h PRIVMSG tester :hola, ¿estás?")
+    wait_until(lambda: (net.id, "carla") in win.buffers)
+    QTest.qWait(200)
+    if win.current != (net.id, "carla"):
+        assert not top.isExpanded()
+        assert win.tree.folded_unread(win.tree.indexFromItem(top))[0] >= 1
+
+
+def test_compact_style_is_the_default(env):
+    """Compact: messages grouped by person, no picture column, groups close together; pictures only in the
+    modern style."""
+    win, manager, srv, net = env
+    assert manager.prefs.message_style == "compact"
+    manager.prefs.show_avatars = True                     # even on: compact draws no pictures
+    win.apply_preferences()
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    win._submit("/join #compacto")
+    wait_until(lambda: (net.id, "#compacto") in win.buffers and win.buffers[(net.id, "#compacto")].users)
+    buf = win.buffers[(net.id, "#compacto")]
+    srv.send(":ana!u@h PRIVMSG #compacto :primera")
+    srv.send(":ana!u@h PRIVMSG #compacto :segunda")
+    srv.send(":bea!u@h PRIVMSG #compacto :otra persona")
+    wait_until(lambda: "otra persona" in buf.document.toPlainText())
+    text = buf.document.toPlainText()
+    assert text.count("ana") == 1                         # one header for ana's two messages
+    blocks = [buf.document.findBlockByNumber(i) for i in range(buf.document.blockCount())]
+    assert all(b.blockFormat().leftMargin() == 0 for b in blocks if b.text().strip())
+    head = next(b for b in blocks if b.text().replace("\xa0", " ").startswith("[ bea ]"))
+    assert head.blockFormat().topMargin() == 5            # groups closer than the modern style's 10
+    assert buf.document.resource(QTextDocument.ImageResource, QUrl("avatar:ana")) is None
+
+
+def test_status_bar_counts_the_users(env):
+    """The user count in the status bar follows the list when the names arrive after the window opens."""
+    win, manager, srv, net = env
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    win._submit("/join #cuenta")
+    wait_until(lambda: (net.id, "#cuenta") in win.buffers and win.buffers[(net.id, "#cuenta")].users)
+    win.select_buffer(net.id, "#cuenta")
+    n = len(win.buffers[(net.id, "#cuenta")].users)
+    wait_until(lambda: f"· {n} usuarios" in win.status_text.text())
+    srv.send(":nuevo!u@h JOIN #cuenta")
+    wait_until(lambda: f"· {n + 1} usuarios" in win.status_text.text())
+
+
+def test_preferences_search(env):
+    """Typing in the search box keeps only the sections with that option, marks it and opens its page."""
+    from PySide6.QtCore import Qt as _Qt
+    from xirc.ui.dialogs.preferences import PreferencesDialog
+    win, manager, srv, net = env
+    d = PreferencesDialog(win)
+    d.show()
+    QTest.qWait(50)
+    shown = lambda: [d.nav.item(r).text().strip() for r in range(d.nav.count())        # noqa: E731
+                     if not d.nav.item(r).isHidden() and d.nav.item(r).data(_Qt.UserRole) is not None]
+    assert len(shown()) == 12
+    d.search.setText("fotos de perfil")
+    assert shown() == ["Apariencia"] and d.tabs.currentIndex() == 0
+    assert d.avatars.property("searchMatch") is True
+    d.search.setText("CTCP VERSION")                     # accents and case do not matter
+    assert shown() == ["Avanzado"] and d.ctcp_version.property("searchMatch") is True
+    assert d.avatars.property("searchMatch") is False
+    d.search.setText("no existe esta opción")
+    assert shown() == [] and d.no_match.isVisible()
+    d.search.clear()
+    assert len(shown()) == 12 and not d.no_match.isVisible()
+    assert d.minimumWidth() <= 800                        # fits small screens
+    d.reject()
+
+
+def test_import_from_hexchat_dialog(env, tmp_path):
+    from PySide6.QtCore import Qt as _Qt
+    from xirc.ui.dialogs.import_other import ImportOtherDialog
+    win, manager, srv, net = env
+    (tmp_path / "servlist.conf").write_text("N=ExampleNet\nI=alice\nF=4\nS=irc.example.org/6697\nJ=#xirc\n\n"
+                                            "N=OtherNet\nI=alice\nS=irc.other.example/6667\n")
+    d = ImportOtherDialog(win)
+    d.source.setCurrentIndex(0)
+    d.folder.setText(str(tmp_path))
+    d._read()
+    assert d.list.count() == 2 and "1 canal" in d.list.item(0).text()
+    d.list.item(1).setCheckState(_Qt.Unchecked)            # only the first one
+    d._apply()
+    assert [n.name for n in d.added] == ["ExampleNet"]
+    assert manager.config.network(d.added[0].id).autojoin == ["#xirc"]
+    d2 = ImportOtherDialog(win)
+    d2.folder.setText(str(tmp_path))
+    d2._read()
+    assert "ya está en xIRC" in d2.list.item(0).text() and not (d2.list.item(0).flags() & _Qt.ItemIsEnabled)
+
+
+def test_mentions_view(env):
+    """Every message that mentions you, from every network, in one window; also from the status bar."""
+    win, manager, srv, net = env
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    win._submit("/join #menciones")
+    wait_until(lambda: (net.id, "#menciones") in win.buffers and win.buffers[(net.id, "#menciones")].users)
+    from xirc.core.session import SERVER
+    win.select_buffer(net.id, SERVER)
+    srv.send(":ana!u@h PRIVMSG #menciones :tester: ¿estás?")
+    srv.send(":ana!u@h PRIVMSG #menciones :esto no te menciona")
+    wait_until(lambda: "menciones</a>" in win.activity_label.text())
+    win.activity_label.linkActivated.emit("mentions")
+    d = win._mentions_dialog
+    wait_until(lambda: d.table.rowCount() >= 1)
+    texts = [d.table.item(r, 4).text() for r in range(d.table.rowCount())]
+    assert any("¿estás?" in t for t in texts) and not any("no te menciona" in t for t in texts)
+    d.close()
+
+
+def test_event_pump_keeps_order_and_yields_to_the_window(qapp):
+    """A burst of events is handled in order, in slices, so the window can paint between them."""
+    from PySide6.QtCore import QCoreApplication
+    from xirc.ui.main_window import Bridge
+    bridge = Bridge()
+    got = []
+    slices = []
+
+    def handler(ev):
+        got.append(ev)
+        time.sleep(0.0002)
+    bridge.event.connect(handler)
+    for i in range(2000):
+        bridge.event.emit(i)
+    end = time.monotonic() + 20
+    while len(got) < 2000 and time.monotonic() < end:
+        before = len(got)
+        QCoreApplication.processEvents()
+        if len(got) > before:
+            slices.append(len(got) - before)
+    assert got == list(range(2000))
+    assert len(slices) > 1                       # not all in one go: the window got its turns
+
+
+def test_xbnc_status_dialog_opens_and_keeps_the_token(env):
+    """My xBNC → Status…: the window opens for an account, and the token goes to the password store."""
+    from xirc.config.settings import NetworkConfig, ServerEntry
+    from xirc.ui.dialogs.xbnc_status import TOKEN_KIND, XbncStatusDialog, token_owner
+    win, mgr, _srv, _net = env
+    bnc = NetworkConfig(name="ExampleNet (xBNC)", kind="xbnc", bnc_user="alice", bnc_network="ExampleNet",
+                        bnc_device="xirc", servers=[ServerEntry("bnc.example.com", 6697, True)],
+                        bnc_panel_url="https://bnc.example.com:8443/")
+    mgr.secrets.set(token_owner("bnc.example.com", "alice"), TOKEN_KIND, "xbnc_" + "A" * 43)
+    dlg = XbncStatusDialog(win, bnc)
+    assert "alice" in dlg.windowTitle() and dlg.url.text() == "https://bnc.example.com:8443/"
+    assert dlg.token.text() == "xbnc_" + "A" * 43
+    dlg.close()

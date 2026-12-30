@@ -13,6 +13,7 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from ..i18n import _
 
 log = logging.getLogger(__name__)
 

@@ -1,4 +1,4 @@
-# Maintainer: xIRC contributors
+# Maintainer: Luis P. (y2k)
 # Usa los paquetes nativos de Arch (pyside6, python-platformdirs, python-keyring).
 # Compilar desde esta carpeta:  makepkg -si   (con el tarball de fuentes en dist/)
 pkgname=xirc
@@ -6,7 +6,7 @@ pkgver=1.0.0
 pkgrel=1
 pkgdesc="Cliente IRC moderno y multiplataforma (IRCv3, TLS, SASL)"
 arch=('any')
-url="https://xbnc.org"
+url="https://irc.xbnc.org"
 license=('GPL-3.0-or-later')
 depends=('python>=3.10' 'pyside6' 'python-platformdirs' 'python-keyring' 'python-cryptography')
 optdepends=('python-pyspellchecker: corrector ortográfico (también disponible con pip)'

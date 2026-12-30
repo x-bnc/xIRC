@@ -27,30 +27,71 @@ async def connected(rec):
 
 
 # ------------------------------------------------------------------ session level
-async def test_xbnc_password_format_with_device_and_network():
-    srv = await FakeServer(caps=XBNC_CAPS).start()
-    s, rec = make_session(srv.port, kind="xbnc", bnc_user="ana", bnc_device="portatil", bnc_network="libera",
-                          has_server_password=True, secrets={"server_password": "s3creto"})
+async def test_xbnc_password_format_matches_the_panel():
+    """xBNC panel: server password ``user/network@device:password`` (like ``/server host +6697 alice/ExampleNet@xirc:pw``)."""
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"alice": ("s3creto", ["ExampleNet", "OtherNet"])}).start()
+    s, rec = make_session(srv.port, kind="xbnc", bnc_user="alice", bnc_device="xirc", bnc_network="ExampleNet",
+                          has_server_password=True, secrets={"server_password": "s3creto"}, autojoin=["#chat"])
     s.start()
     await connected(rec)
-    assert srv.client.password == "ana@portatil/libera:s3creto"
-    assert "PASS" not in str(rec.lines())  # never echoed
+    assert srv.client.password == "alice/ExampleNet@xirc:s3creto"
+    assert srv.client.xbnc_network == "ExampleNet" and srv.client.xbnc_client == "xirc"
+    assert not srv.client.xbnc_control
+    # a per-network connection must not ask for bouncer-networks (it would turn into a control connection)
+    assert not any("soju.im/bouncer-networks" in l for l in srv.received if l.startswith("CAP REQ"))
+    await srv.wait_for("JOIN #chat")
+    assert "s3creto" not in " ".join(l.text for l in rec.lines())  # the password is never shown
+    await s.disconnect()
+    await srv.stop()
+
+
+async def test_xbnc_single_network_account_without_network():
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"ana": ("pw", ["OtherNet"])}).start()
+    s, rec = make_session(srv.port, kind="xbnc", bnc_user="ana", has_server_password=True,
+                          secrets={"server_password": "pw"})
+    s.start()
+    await connected(rec)
+    assert srv.client.password.startswith("ana@xirc-") and srv.client.xbnc_network == "OtherNet"
+    await s.disconnect()
+    await srv.stop()
+
+
+@pytest.mark.parametrize("cfg,pw,expected", [
+    ({"bnc_network": "EFnet"}, "pw", 'There is no network called "EFnet"'),
+    ({}, "pw", "Say which network"),
+    ({"bnc_network": "ExampleNet"}, "mal", "Wrong user or password"),
+])
+async def test_xbnc_login_errors_are_shown_and_not_retried(cfg, pw, expected):
+    """A refused login stops reconnection: xBNC blocks addresses after failed attempts."""
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"alice": ("pw", ["ExampleNet", "OtherNet"])}).start()
+    s, rec = make_session(srv.port, kind="xbnc", bnc_user="alice", has_server_password=True,
+                          secrets={"server_password": pw}, **cfg)
+    s.start()
+    await rec.wait(lambda e: isinstance(e, ev.ConnectionStateChanged) and e.state == ConnState.DISCONNECTED,
+                   timeout=8)
+    text = " ".join(l.text for l in rec.lines())
+    assert expected in text
+    assert "reconexión automática detenida" in text
+    assert srv.connections == 1
     await s.disconnect()
     await srv.stop()
 
 
 async def test_xbnc_control_connection_lists_networks():
-    srv = await FakeServer(caps=XBNC_CAPS, bnc_networks={"1": "name=libera;host=irc.libera.chat;state=connected",
-                                                          "2": r"name=OFTC\sred;host=irc.oftc.net"}).start()
-    s, rec = make_session(srv.port, kind="xbnc", bnc_user="ana", has_server_password=True,
+    """Opt-in "all networks in one connection" mode (soju.im/bouncer-networks)."""
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"ana": ("pw", ["OtherNet", "ThirdNet red"])},
+                           bnc_networks={"1": "name=OtherNet;host=irc.example.org;state=connected",
+                                         "2": r"name=ThirdNet\sred;host=irc.example.net"}).start()
+    s, rec = make_session(srv.port, kind="xbnc", bnc_user="ana", bnc_all_networks=True, has_server_password=True,
                           secrets={"server_password": "pw"})
     s.start()
     await connected(rec)
     assert srv.client.password.startswith("ana@xirc-") and srv.client.password.endswith(":pw")
+    assert srv.client.xbnc_control
     await srv.wait_for("BOUNCER LISTNETWORKS")
     await rec.wait(lambda e: isinstance(e, ev.BouncerNetwork) and e.netid == "2")
     nets = {e.netid: e.attrs for e in rec.of(ev.BouncerNetwork)}
-    assert nets["1"]["name"] == "libera" and nets["2"]["name"] == "OFTC red"
+    assert nets["1"]["name"] == "OtherNet" and nets["2"]["name"] == "ThirdNet red"
     assert srv.count("JOIN") == 0   # the control connection never joins channels
     await s.disconnect()
     await srv.stop()
@@ -212,9 +253,9 @@ def test_fingerprint_normalisation():
 
 # ------------------------------------------------------------- manager level
 async def test_manager_creates_and_binds_xbnc_networks(tmp_path):
-    srv = await FakeServer(caps=XBNC_CAPS, bnc_networks={"10": "name=libera;host=irc.libera.chat"}).start()
+    srv = await FakeServer(caps=XBNC_CAPS, bnc_networks={"10": "name=OtherNet;host=irc.example.org"}).start()
     cfg = Config(networks=[NetworkConfig(name="Mi xBNC", kind="xbnc", servers=[ServerEntry("127.0.0.1", srv.port, False)],
-                                         bnc_user="ana", has_server_password=True, nick="ana", reconnect=False)])
+                                         bnc_user="ana", bnc_all_networks=True, has_server_password=True, nick="ana", reconnect=False)])
     acct = cfg.networks[0]
     q: queue.Queue = queue.Queue()
     secrets = SecretStore(use_keyring=False)
@@ -228,7 +269,7 @@ async def test_manager_creates_and_binds_xbnc_networks(tmp_path):
         while time.monotonic() < deadline and not any(c.bound == "10" for c in srv.clients):
             await asyncio.sleep(0.05)
         child = next(n for n in cfg.networks if n.bnc_parent == acct.id)
-        assert child.bnc_netid == "10" and child.name == "libera"
+        assert child.bnc_netid == "10" and child.name == "OtherNet"
         bound = next(c for c in srv.clients if c.bound == "10")
         assert bound.password.startswith("ana@") and bound.password.endswith(":pw")
         # a network added on the bouncer appears automatically (bouncer-networks-notify)
@@ -279,3 +320,114 @@ async def test_manager_history_store_deduplicates(tmp_path):
     finally:
         mgr.shutdown("bye", timeout=5)
         await srv.stop()
+
+
+def test_finds_the_xbnc_panel_on_any_port():
+    """The panel is found where it answers like xBNC (GET /api/v1/health), with the certificate verified."""
+    import http.server
+    import json as _json
+    import ssl
+    import threading
+    import trustme
+    from xirc.core import xbnc as xb
+
+    ca = trustme.CA()
+    cert = ca.issue_cert("localhost")
+
+    def serve(body: bytes, status: int = 200):
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/api/v1/health":
+                    self.send_response(status)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_error(404)
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        cert.configure_cert(ctx)
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv
+
+    client = ssl.create_default_context()
+    ca.configure_trust(client)
+    panel = serve(_json.dumps({"status": "ok", "version": "1.1.10", "language": "es"}).encode())
+    other = serve(b"<html>not xBNC</html>")
+    try:
+        port = panel.server_address[1]
+        assert xb.panel_candidates("bnc.example.com", 6697) == [
+            "https://bnc.example.com/", "https://bnc.example.com:8443/", "https://bnc.example.com:6697/"]
+        assert xb.find_panel("localhost", port, timeout=2, context=client) == f"https://localhost:{port}/"
+        assert not xb.is_panel(f"https://localhost:{other.server_address[1]}/", 2, client)   # another website
+        assert not xb.is_panel(f"https://localhost:{port}/", 2)          # not trusted by the system: not accepted
+        assert not xb.is_panel(f"http://localhost:{port}/", 2, client)   # never without TLS
+    finally:
+        panel.shutdown()
+        other.shutdown()
+
+
+def test_several_connections_at_once():
+    """One panel line per connection: servers, users, networks and devices can be mixed; every row is checked."""
+    from xirc.core import xbnc as xb
+    rows = xb.parse_connect_lines("""
+        # my xBNC servers
+        /server bnc.example.com +6697 alice/ExampleNet@laptop:pw1
+        /server bnc.example.com +6697 alice/OtherNet@laptop:pw1
+        /server other.example.net 7000 bob/Rizon@laptop:pw:with:colons
+        /server third.example.org bob/EFnet@pc:pw3
+        /server bad.example.org +6697 eve@laptop:pw
+        /server x.example.org +6697 zoe/Net@pc:YOUR_PASSWORD
+        alice/ExampleNet@laptop:pw1
+    """)
+    ok = {no: line for no, line, err in rows if line}
+    bad = {no: err for no, line, err in rows if not line}
+    assert sorted(ok) == [3, 4, 5, 6] and sorted(bad) == [7, 8, 9]
+    assert (ok[3].host, ok[3].port, ok[3].tls, ok[3].user, ok[3].network, ok[3].device, ok[3].password) == \
+        ("bnc.example.com", 6697, True, "alice", "ExampleNet", "laptop", "pw1")
+    assert (ok[5].port, ok[5].tls, ok[5].password) == (7000, False, "pw:with:colons")   # no "+": no TLS, as in mIRC
+    assert (ok[6].port, ok[6].tls) == (6697, True)                                       # port left out
+    assert "red" in bad[7] and "contraseña" in bad[8] and "servidor" in bad[9].lower()
+    assert xb.account_key(" BNC.example.com", "Alice") == ("bnc.example.com", "alice")
+
+
+def test_manager_keeps_every_account_and_its_password(tmp_path):
+    import queue
+    from xirc.config.secrets import SecretStore
+    from xirc.config.settings import Config, ConfigStore
+    from xirc.core import xbnc as xb
+    from xirc.core.manager import Manager
+    cfg = Config(networks=[NetworkConfig(name="ExampleNet (xBNC)", servers=[ServerEntry("irc.example.org", 6667, False)],
+                                         nick="ana")])
+    mgr = Manager(cfg, ConfigStore(tmp_path / "cfg"), SecretStore(use_keyring=False), queue.Queue().put, None, None,
+                  data_dir=tmp_path / "data")
+    lines = [line for _no, line, _e in xb.parse_connect_lines(
+        "/server bnc.example.com +6697 alice/ExampleNet@laptop:pw1\n"
+        "/server bnc.example.com +6697 alice/OtherNet@laptop:pw1\n"
+        "/server other.example.net +7000 bob/ExampleNet@laptop:pw2\n"
+        "/server third.example.org +6697 carol/ThirdNet@laptop:pw3\n")]
+    created, updated = mgr.add_xbnc_connections(lines, "ana")
+    assert len(created) == 4 and not updated
+    names = [n.name for n in created]
+    assert len(set(n.lower() for n in names + ["ExampleNet (xBNC)"])) == 5        # no two entries with the same name
+    assert names[0] == "ExampleNet (bnc.example.com)" and names[2] == "ExampleNet (other.example.net)"
+    accounts = dict(mgr.xbnc_accounts())
+    assert [n.bnc_network for n in accounts[("bnc.example.com", "alice")]] == ["ExampleNet", "OtherNet"]
+    assert set(accounts) == {("bnc.example.com", "alice"), ("other.example.net", "bob"), ("third.example.org", "carol")}
+    assert all(n.kind == "xbnc" and n.nick == "ana" and n.has_server_password for n in created)
+    assert mgr.secrets.get(created[2].id, "server_password") == "pw2"
+    # the same line again updates the entry (new port, device and password) instead of adding another one
+    again = [line for _no, line, _e in xb.parse_connect_lines("/server BNC.example.com +7000 Alice/examplenet@pc:new")]
+    created2, updated2 = mgr.add_xbnc_connections(again)
+    assert not created2 and updated2 == [created[0]]
+    assert (created[0].servers[0].port, created[0].bnc_device) == (7000, "pc")
+    assert mgr.secrets.get(created[0].id, "server_password") == "new"
+    # the password of a user is changed once for all its networks, and only for that account
+    changed = mgr.set_xbnc_account_password("bnc.example.com", "alice", "s3cret")
+    assert {n.bnc_network for n in changed} == {"ExampleNet", "OtherNet"}
+    assert mgr.secrets.get(created[1].id, "server_password") == "s3cret"
+    assert mgr.secrets.get(created[2].id, "server_password") == "pw2"

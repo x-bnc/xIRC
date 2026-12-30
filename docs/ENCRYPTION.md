@@ -1,82 +1,84 @@
-# Cifrado en xIRC
+# Encryption in xIRC
 
-xIRC cifra en tres niveles distintos. Conviene saber qué protege cada uno.
+**English** · [Español](es/ENCRYPTION.md)
 
-| Qué | Protege de | Cómo |
+xIRC encrypts at three different levels. It is worth knowing what each one protects.
+
+| What | Protects from | How |
 |---|---|---|
-| Conexión (TLS) | Quien espíe la red entre tu equipo y el servidor | Siempre verificado; ver [SECURITY.md](../SECURITY.md) |
-| Mensajes (FiSH) | Los servidores IRC, el bouncer y quien lea el tráfico | Clave compartida por canal o privado |
-| Historial en disco | Quien acceda a los archivos de tu equipo | AES-256-GCM con tu contraseña de bloqueo |
+| Connection (TLS) | Anyone spying on the network between your computer and the server | Always verified; see [SECURITY.md](../SECURITY.md) |
+| Messages (FiSH) | The IRC servers, the bouncer and anyone reading the traffic | A key shared per channel or private chat |
+| History on disk | Anyone with access to the files on your computer | AES-256-GCM with your lock password |
 
-## Mensajes cifrados de extremo a extremo (FiSH)
+## End-to-end encrypted messages (FiSH)
 
-FiSH es el sistema de cifrado de mensajes más extendido en IRC. xIRC es compatible con mIRC FiSH, HexChat
-(FiSHLiM), WeeChat (fish.py), irssi FiSH y el módulo `*crypt` de xBNC.
+FiSH is the most widespread message encryption system on IRC. xIRC is compatible with mIRC FiSH, HexChat
+(FiSHLiM), WeeChat (fish.py), irssi FiSH and xBNC's `*crypt` module.
 
-### Con una clave compartida (canales y privados)
+### With a shared key (channels and private chats)
 
-Todos los que vayan a leer deben tener la misma clave:
+Everyone who is going to read must have the same key:
 
 ```
-/setkey #canal cbc:una clave larga y difícil
-/setkey ana cbc:otra clave
+/setkey #channel cbc:a long and hard key
+/setkey ana cbc:another key
 ```
 
-- `cbc:` (recomendado) o `ecb:` (antiguo, solo si alguien usa un cliente viejo). Sin prefijo se usa CBC.
-- La clave debe tener entre 4 y 56 bytes. Se guarda en el almacén de contraseñas del sistema, nunca en la
-  configuración. Si tu sistema no tiene almacén, xIRC te avisa de que la clave solo dura hasta que lo cierres.
-- `/key` muestra si la ventana actual está cifrada y la **huella** de la clave (para comprobar que todos
-  tenéis la misma sin decirla). `/key` en la ventana del servidor lista las conversaciones cifradas.
-- `/delkey #canal` desactiva el cifrado.
+- `cbc:` (recommended) or `ecb:` (old, only if someone uses an old client). Without a prefix CBC is used.
+- The key must be 4 to 56 bytes long. It is kept in the system's password store, never in the settings. If
+  your system has no store, xIRC warns you that the key only lasts until you close it.
+- `/key` shows whether the current window is encrypted and the key's **fingerprint** (to check that everyone
+  has the same one without saying it). `/key` in the server window lists the encrypted conversations.
+- `/delkey #channel` turns encryption off.
 
-### Intercambio de claves en privado (DH1080)
+### Key exchange in private (DH1080)
 
 ```
 /keyx ana
 ```
 
-xIRC y el cliente de ana acuerdan una clave sin enviarla. Cuando termina aparece la huella de la clave:
-**compárala con ana por otro medio** (teléfono, en persona). El intercambio DH1080 no está autenticado: un
-administrador malicioso podría ponerse en medio, y la huella es la forma de detectarlo.
+xIRC and ana's client agree on a key without sending it. When it finishes, the key's fingerprint appears:
+**compare it with ana through another channel** (phone, in person). The DH1080 exchange is not authenticated:
+a malicious administrator could sit in the middle, and the fingerprint is the way to detect it.
 
-Si otra persona inicia el intercambio contigo, xIRC lo acepta (puedes desactivarlo en *Preferencias →
-Avanzado*: `fish_auto_keyx`) y te muestra la huella igualmente.
+If someone else starts the exchange with you, xIRC accepts it (you can turn this off in *Preferences →
+Advanced*: `fish_auto_keyx`) and shows you the fingerprint too.
 
-### Cómo se ve
+### How it looks
 
-- Los mensajes cifrados llevan un candado 🔒 delante y el nombre del canal también (🔒 #canal).
-- Un mensaje que no se pudo descifrar se muestra tal cual, con el aviso «no se pudo descifrar».
-- El tema del canal se descifra si está cifrado (xIRC no cifra los temas que tú pones).
-- **Si una conversación está marcada como cifrada pero su clave ya no está disponible**, xIRC se niega a
-  enviar el mensaje en lugar de mandarlo sin cifrar.
-- Los mensajes largos se dividen antes de cifrarse para que quepan en una línea IRC.
+- Encrypted messages have a padlock 🔒 in front, and so does the channel name (🔒 #channel).
+- A message that could not be decrypted is shown as it is, with the warning "could not decrypt".
+- The channel topic is decrypted if it is encrypted (xIRC does not encrypt the topics you set).
+- **If a conversation is marked as encrypted but its key is no longer available**, xIRC refuses to send the
+  message instead of sending it unencrypted.
+- Long messages are split before being encrypted so that they fit in an IRC line.
 
-### Lo que FiSH no protege
+### What FiSH does not protect
 
-- Quién habla con quién, cuándo, los nicks y los nombres de los canales.
-- No hay secreto hacia adelante: quien consiga la clave puede leer los mensajes antiguos que haya guardado.
-- Blowfish es un cifrado antiguo. Es lo que entienden todos los clientes IRC; no hay hoy un estándar mejor que
-  funcione entre clientes distintos, y xIRC no inventa uno propio.
-- En tu propio equipo, los mensajes descifrados se guardan en el historial. Para protegerlos, cifra el
-  historial (más abajo).
+- Who talks to whom, when, the nicks and the channel names.
+- There is no forward secrecy: whoever gets the key can read the old messages they have stored.
+- Blowfish is an old cipher. It is what every IRC client understands; today there is no better standard that
+  works between different clients, and xIRC does not invent its own.
+- On your own computer, decrypted messages are stored in the history. To protect them, encrypt the history
+  (below).
 
-La compatibilidad con otros clientes se ha comprobado contra la especificación (formato `+OK *` / `+OK`,
-alfabeto de FiSH, DH1080 con el primo estándar de 1080 bits, verificado como primo seguro) y con pruebas
-automáticas de ida y vuelta; no se ha probado aún en una conversación real con mIRC o HexChat.
+Compatibility with other clients was checked against the specification (`+OK *` / `+OK` format, FiSH's
+alphabet, DH1080 with the standard 1080-bit prime, verified as a safe prime) and with automatic round-trip
+tests; it has not yet been tried in a real conversation with mIRC or HexChat.
 
-## Historial cifrado en el disco
+## Encrypted history on disk
 
-*Preferencias → Seguridad → Cifrar el historial guardado en el disco*. Necesita el bloqueo con contraseña.
+*Preferences → Security → Encrypt the history stored on disk*. It needs the lock with a password.
 
-- El texto y el nick de cada mensaje se cifran con AES-256-GCM. La clave se deriva de tu contraseña de bloqueo
-  con scrypt y nunca se guarda. Cada mensaje queda ligado a su conversación.
-- Los nombres de redes y canales y las fechas no se cifran (sirven para ordenar el historial).
-- Al activarlo se cifra todo lo guardado, se elimina el índice de búsqueda (contenía las palabras en claro) y se
-  compacta la base de datos para no dejar restos. xIRC te ofrece borrar los registros de texto antiguos, y deja
-  de escribirlos mientras el cifrado esté activo.
-- La búsqueda sigue funcionando: descifra y compara (sin distinguir mayúsculas ni acentos). Es más lenta que
-  con el índice: unos cientos de miles de mensajes por búsqueda como máximo.
-- Al cambiar la contraseña de bloqueo, el historial se vuelve a cifrar con la nueva.
-- **Si olvidas la contraseña, el historial no se puede recuperar.**
-- Mientras xIRC está abierto, la clave está en memoria. El bloqueo manual (Ctrl+Alt+L) oculta la ventana pero
-  no borra la clave de la memoria.
+- The text and the nick of every message are encrypted with AES-256-GCM. The key is derived from your lock
+  password with scrypt and is never stored. Each message is bound to its conversation.
+- Network and channel names and dates are not encrypted (they are used to sort the history).
+- Turning it on encrypts everything stored, removes the search index (it held the words in clear) and compacts
+  the database so no traces remain. xIRC offers to delete the old text logs, and stops writing them while
+  encryption is on.
+- Search still works: it decrypts and compares (ignoring case and accents). It is slower than with the index:
+  a few hundred thousand messages per search at most.
+- When you change the lock password, the history is encrypted again with the new one.
+- **If you forget the password, the history cannot be recovered.**
+- While xIRC is open, the key is in memory. Locking by hand (Ctrl+Alt+L) hides the window but does not remove
+  the key from memory.

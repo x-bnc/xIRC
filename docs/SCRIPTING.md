@@ -1,127 +1,127 @@
-# Scripting en xIRC (estilo mIRC)
+# Scripting in xIRC (mIRC style)
 
-xIRC incluye un lenguaje de scripts compatible con la forma de trabajar de mIRC: alias, eventos, variables e
-identificadores. Los scripts se editan en **Herramientas → Editor de scripts** (Alt+R) y se aplican al pulsar
-*Guardar y aplicar*, sin reiniciar.
+**English** · [Español](es/SCRIPTING.md)
 
-Los archivos están en la carpeta `scripts` de la configuración (`~/.config/xirc/scripts/` en Linux). Se cargan
-todos los `.xrc` y `.mrc`. El primero, `aliases.xrc`, trae ejemplos.
+xIRC includes a scripting language that works the way mIRC does: aliases, events, variables and identifiers.
+Scripts are edited in **Tools → Script editor** (Alt+R) and applied with *Save and apply*, without restarting.
 
-## Alias
+The files are in the `scripts` folder of the settings (`~/.config/xirc/scripts/` on Linux). Every `.xrc` and
+`.mrc` file is loaded. The first one, `aliases.xrc`, has examples.
+
+## Aliases
 
 ```
-; alias de una línea (como la sección Aliases de mIRC)
+; one-line alias (like mIRC's Aliases section)
 /j join #$$1
 /op mode $chan +o $$1
 
-; alias con bloque
-alias saluda {
-  if ($1 == $null) { echo -a Uso: /saluda nick | return }
-  msg $chan ¡Hola $1 $+ ! Bienvenido a $chan
+; alias with a block
+alias greet {
+  if ($1 == $null) { echo -a Usage: /greet nick | return }
+  msg $chan Hello $1 $+ ! Welcome to $chan
 }
 
-; alias como identificador: $suma(2,3) devuelve 5
-alias suma { return $calc($1 + $2) }
+; alias as an identifier: $sum(2,3) returns 5
+alias sum { return $calc($1 + $2) }
 ```
 
-- Se llaman como cualquier comando: `/saluda ana`.
-- Un alias puede tener el nombre de un comando integrado y lo sustituye. Para llamar al comando original usa
-  `!`: `/!join #canal`. Dentro del propio alias, su nombre siempre llama al comando integrado.
-- `alias -l nombre { … }` marca un alias como local (solo documental en xIRC 1.0.0).
+- They are called like any command: `/greet ana`.
+- An alias can have the name of a built-in command and replaces it. To call the original command use `!`:
+  `/!join #channel`. Inside the alias itself, its own name always calls the built-in command.
+- `alias -l name { … }` marks an alias as local (documentation only in xIRC 1.0.0).
 
-## Eventos
+## Events
 
 ```
-on *:TEXT:!hora*:#:{ msg $chan Son las $time }
-on *:TEXT:*:?:{ echo -a Privado de $nick $+ : $1- }
-on *:ACTION:*baila*:#:{ describe $chan también baila }
-on *:JOIN:#xirc:{ if ($nick != $me) notice $nick Bienvenido a $chan }
-on *:PART:#:{ echo $chan $nick se fue }
+on *:TEXT:!time*:#:{ msg $chan It is $time }
+on *:TEXT:*:?:{ echo -a Private message from $nick $+ : $1- }
+on *:ACTION:*dances*:#:{ describe $chan dances too }
+on *:JOIN:#xirc:{ if ($nick != $me) notice $nick Welcome to $chan }
+on *:PART:#:{ echo $chan $nick left }
 on *:KICK:#:{ if ($knick == $me) join $chan }
-on *:NICK:{ echo -a $nick ahora es $newnick }
-on *:QUIT:{ echo -a $nick salió ($1-) }
-on *:INVITE:#:{ echo -a $nick te invita a $chan }
-on *:TOPIC:#:{ echo $chan nuevo tema: $1- }
+on *:NICK:{ echo -a $nick is now $newnick }
+on *:QUIT:{ echo -a $nick quit ($1-) }
+on *:INVITE:#:{ echo -a $nick invites you to $chan }
+on *:TOPIC:#:{ echo $chan new topic: $1- }
 on *:CONNECT:{ join #xirc }
-on *:DISCONNECT:{ echo -s desconectado }
-on *:START:{ echo -s xIRC ha arrancado }
+on *:DISCONNECT:{ echo -s disconnected }
+on *:START:{ echo -s xIRC has started }
 ```
 
-Formato: `on <nivel>:<EVENTO>:<texto>:<destino>:<comandos>`.
+Format: `on <level>:<EVENT>:<text>:<target>:<commands>`.
 
-| Parte | Valores |
+| Part | Values |
 |---|---|
-| nivel | `*` (los niveles de usuario de mIRC no se usan) |
-| texto | Solo en TEXT/ACTION/NOTICE: patrón con `*` y `?`, sin distinguir mayúsculas; se comparan los mensajes sin colores |
-| destino | `#` cualquier canal, `?` privados, `*` todo, `#canal` o `#a,#b` |
+| level | `*` (mIRC user levels are not used) |
+| text | Only in TEXT/ACTION/NOTICE: a pattern with `*` and `?`, case-insensitive; messages are compared without colors |
+| target | `#` any channel, `?` private chats, `*` everything, `#channel` or `#a,#b` |
 
-Los eventos no saltan con tus propios mensajes. `$1-` contiene el texto del mensaje (o el motivo en
+Events do not fire for your own messages. `$1-` holds the text of the message (or the reason in
 PART/KICK/QUIT).
 
-## Instrucciones
+## Statements
 
-| Instrucción | Ejemplo |
+| Statement | Example |
 |---|---|
 | `if` / `elseif` / `else` | `if ($1 isnum 1-10) { … } elseif ($1 == x) { … } else { … }` |
 | `while` | `while (%i <= 5) { … }` |
 | `var` (local) | `var %n = $1, %total = 0` |
-| `set` / `unset` (globales, se guardan en disco) | `set %visitas 10` · `unset %temp*` |
-| `inc` / `dec` | `inc %visitas` · `dec %vidas 2` |
-| `return [valor]` | Termina el alias (y devuelve el valor si se usa como identificador) |
-| `halt` | Detiene el script |
-| `echo [-a|-s|#canal] texto` | Muestra texto local (`-a` ventana activa, `-s` ventana del servidor) |
-| `timer[nombre] repeticiones segundos comando` | `timeraviso 3 60 msg #c hola` (0 repeticiones = infinito); `timeraviso off`; `timers off` |
-| `noop` | Evalúa sin hacer nada |
-| cualquier comando | `msg`, `notice`, `describe`, `join`, `part`, `mode`, `kick`, `topic`, `raw`… (con o sin `/`) |
+| `set` / `unset` (global, saved to disk) | `set %visits 10` · `unset %temp*` |
+| `inc` / `dec` | `inc %visits` · `dec %lives 2` |
+| `return [value]` | Ends the alias (and returns the value when it is used as an identifier) |
+| `halt` | Stops the script |
+| `echo [-a|-s|#channel] text` | Shows local text (`-a` active window, `-s` server window) |
+| `timer[name] repetitions seconds command` | `timerreminder 3 60 msg #c hello` (0 repetitions = forever); `timerreminder off`; `timers off` |
+| `noop` | Evaluates without doing anything |
+| any command | `msg`, `notice`, `describe`, `join`, `part`, `mode`, `kick`, `topic`, `raw`… (with or without `/`) |
 
-Las instrucciones se separan con saltos de línea o con ` | `. Un punto delante (`.msg`) se acepta por
-compatibilidad.
+Statements are separated by line breaks or by ` | `. A leading dot (`.msg`) is accepted for compatibility.
 
-## Condiciones
+## Conditions
 
-`==` y `!=` (sin distinguir mayúsculas), `===` (distinguiendo), `<` `>` `<=` `>=` (números o texto),
-`isin`, `isincs`, `iswm` (comodines), `isnum [a-b]`, `isletter`, `ison`, `isop`, `isvoice` y sus negaciones
-(`!isin`…), `&&`, `||`, `!` y paréntesis. Un valor solo es falso si está vacío, es `0`, `$false` o `$null`.
+`==` and `!=` (case-insensitive), `===` (case-sensitive), `<` `>` `<=` `>=` (numbers or text), `isin`,
+`isincs`, `iswm` (wildcards), `isnum [a-b]`, `isletter`, `ison`, `isop`, `isvoice` and their negations
+(`!isin`…), `&&`, `||`, `!` and brackets. A value is false only if it is empty, `0`, `$false` or `$null`.
 
-## Identificadores
+## Identifiers
 
-| Identificador | Valor |
+| Identifier | Value |
 |---|---|
-| `$1` … `$N`, `$2-`, `$1-3`, `$0`, `$*` | Parámetros (`$0` = cuántos hay) |
-| `$$1` | Como `$1`, pero detiene el alias si falta |
-| `$nick`, `$address`, `$fulladdress`, `$host` | Quién generó el evento |
-| `$chan`, `$target`, `$active` | Canal / destino / ventana actual |
-| `$knick`, `$newnick` | En KICK y NICK |
-| `$me`, `$network`, `$server`, `$status`, `$lag` | Tu conexión |
-| `$time`, `$date`, `$ctime`, `$ticks`, `$timestamp`, `$duration(s)` | Fecha y hora |
-| `$calc(expr)`, `$int`, `$abs`, `$round(n,d)`, `$sqrt`, `$rand(a,b)` | Números |
-| `$len`, `$upper`, `$lower`, `$left(t,n)`, `$right(t,n)`, `$mid(t,i,n)`, `$pos(t,s)`, `$str(t,n)` | Texto |
-| `$replace(t,a,b,…)`, `$remove(t,a,…)`, `$strip(t)` | Sustituir, quitar, quitar colores |
-| `$gettok(t,n,c)`, `$numtok(t,c)`, `$addtok`, `$deltok`, `$istok`, `$findtok` | Tokens (`c` = código ASCII del separador, p. ej. 32 espacio, 44 coma, 46 punto) |
-| `$iif(cond,sí,no)` | Condicional |
-| `$chr(n)`, `$asc(c)` | Caracteres |
-| `$nick(#canal,N)` / `$nick(#canal,0)` | N-ésimo usuario del canal / cuántos hay |
-| `$chan(N)` / `$chan(0)` / `$chan(N).topic` | Tus canales |
+| `$1` … `$N`, `$2-`, `$1-3`, `$0`, `$*` | Parameters (`$0` = how many there are) |
+| `$$1` | Like `$1`, but stops the alias if it is missing |
+| `$nick`, `$address`, `$fulladdress`, `$host` | Who caused the event |
+| `$chan`, `$target`, `$active` | Channel / target / current window |
+| `$knick`, `$newnick` | In KICK and NICK |
+| `$me`, `$network`, `$server`, `$status`, `$lag` | Your connection |
+| `$time`, `$date`, `$ctime`, `$ticks`, `$timestamp`, `$duration(s)` | Date and time |
+| `$calc(expr)`, `$int`, `$abs`, `$round(n,d)`, `$sqrt`, `$rand(a,b)` | Numbers |
+| `$len`, `$upper`, `$lower`, `$left(t,n)`, `$right(t,n)`, `$mid(t,i,n)`, `$pos(t,s)`, `$str(t,n)` | Text |
+| `$replace(t,a,b,…)`, `$remove(t,a,…)`, `$strip(t)` | Replace, remove, remove colors |
+| `$gettok(t,n,c)`, `$numtok(t,c)`, `$addtok`, `$deltok`, `$istok`, `$findtok` | Tokens (`c` = ASCII code of the separator, e.g. 32 space, 44 comma, 46 dot) |
+| `$iif(cond,yes,no)` | Conditional |
+| `$chr(n)`, `$asc(c)` | Characters |
+| `$nick(#channel,N)` / `$nick(#channel,0)` | N-th user of the channel / how many there are |
+| `$chan(N)` / `$chan(0)` / `$chan(N).topic` | Your channels |
 | `$ison(nick,#c)`, `$isop(nick,#c)`, `$isvoice(nick,#c)` | `$true`/`$false` |
-| `$var(%x)`, `$isnum(x)`, `$version`, `$null`, `$true`, `$false` | Varios |
-| `$mialias(a,b)` | Llama a un alias tuyo y usa lo que devuelva con `return` |
+| `$var(%x)`, `$isnum(x)`, `$version`, `$null`, `$true`, `$false` | Miscellaneous |
+| `$myalias(a,b)` | Calls one of your aliases and uses what it gives with `return` |
 
-`$+` une lo que tiene a ambos lados: `[ $+ $nick $+ ]` → `[ana]`.
+`$+` joins what is on both sides: `[ $+ $nick $+ ]` → `[ana]`.
 
-## Límites y seguridad
+## Limits and safety
 
-- Cada evento o alias puede ejecutar hasta 200 000 operaciones; los bucles infinitos se detienen con un error.
-- La anidación de alias está limitada a 40 niveles.
-- `$calc` solo admite aritmética (no ejecuta código).
-- Los mensajes que envía un script pasan por el mismo control anti-flood que los tuyos.
-- Los errores se muestran en la ventana correspondiente con el archivo y la línea.
+- Each event or alias can run up to 200,000 operations; infinite loops are stopped with an error.
+- Alias nesting is limited to 40 levels.
+- `$calc` only does arithmetic (it never runs code).
+- Messages sent by a script go through the same flood control as yours.
+- Errors are shown in the corresponding window with the file and the line.
 
-## Diferencias con mIRC
+## Differences from mIRC
 
-No existen (en 1.0.0): niveles de usuario, ventanas personalizadas (`@ventana`), diálogos, sockets, `$read`/`write`
-a archivos, hash tables ni `goto`. Para tareas que necesiten eso, usa un [plugin en Python](PLUGINS.md).
+Not available (in 1.0.0): user levels, custom windows (`@window`), dialogs, sockets, `$read`/`write` to files,
+hash tables and `goto`. For tasks that need them, use a [Python plugin](PLUGINS.md).
 
-## Alias de una línea en Preferencias
+## One-line aliases in Preferences
 
-*Preferencias → Alias* sigue admitiendo el formato sencillo `nombre = expansión` (con `$1`, `$1-`, `$*`,
-`$nick`, `$chan`); internamente se ejecutan con el mismo motor.
+*Preferences → Aliases* still accepts the simple `name = expansion` format (with `$1`, `$1-`, `$*`, `$nick`,
+`$chan`); internally they run on the same engine.

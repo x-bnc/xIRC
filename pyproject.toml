@@ -5,11 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "xirc"
 version = "1.0.0"
-description = "xIRC — cliente IRC moderno, multiplataforma y de código abierto"
+description = "xIRC — the IRC client of xBNC: modern, cross-platform and open source"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.10"
-authors = [{ name = "xBNC project" }]
+authors = [{ name = "Luis P. (y2k)" }]
+maintainers = [{ name = "Luis P. (y2k)" }]
 
 keywords = ["irc", "chat", "ircv3", "client", "qt"]
 classifiers = [
@@ -30,8 +31,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://xbnc.org"
-Documentation = "https://xbnc.org/wiki/"
+Homepage = "https://irc.xbnc.org"
+Documentation = "https://irc.xbnc.org/wiki/"
+Source = "https://github.com/x-bnc/xIRC"
+Changelog = "https://irc.xbnc.org/wiki/changelog/"
 "xBNC" = "https://github.com/x-bnc/xbnc"
 
 [project.optional-dependencies]

@@ -13,6 +13,7 @@ import traceback
 import urllib.parse
 
 from . import __version__
+from .i18n import _
 
 log = logging.getLogger("xirc.crash")
 
@@ -23,7 +24,7 @@ def build_report(exc_type, exc, tb) -> str:
         from PySide6.QtCore import qVersion
         qt = f"PySide6 {pyside} / Qt {qVersion()}"
     except Exception:  # pragma: no cover
-        qt = "Qt desconocido"
+        qt = _("Qt desconocido")
     frames = traceback.format_exception(exc_type, exc, tb)
     # keep file names and line numbers, drop local paths outside the xirc package
     cleaned = []
@@ -36,7 +37,7 @@ def build_report(exc_type, exc, tb) -> str:
             line = line[:start] + path[idx:] + line[end:]
         cleaned.append(line)
     return (f"xIRC {__version__}\n{qt}\nPython {platform.python_version()} ({platform.python_implementation()})\n"
-            f"Sistema: {platform.system()} {platform.release()} {platform.machine()}\n\n" + "".join(cleaned))
+            f"System: {platform.system()} {platform.release()} {platform.machine()}\n\n" + "".join(cleaned))
 
 
 def install_handler(repo_getter, enabled_getter) -> None:
@@ -54,18 +55,18 @@ def install_handler(repo_getter, enabled_getter) -> None:
             from PySide6.QtWidgets import QApplication, QMessageBox
             if QApplication.instance() is None:
                 return
-            box = QMessageBox(QMessageBox.Critical, "xIRC — error inesperado",
-                              "xIRC ha encontrado un error y ha seguido funcionando. Puedes revisar el informe "
-                              "(no incluye mensajes, nicks ni contraseñas) y enviarlo para que se corrija.")
+            box = QMessageBox(QMessageBox.Critical, _("xIRC — error inesperado"),
+                              _("xIRC ha encontrado un error y ha seguido funcionando. Puedes revisar el informe "
+                              "(no incluye mensajes, nicks ni contraseñas) y enviarlo para que se corrija."))
             box.setDetailedText(report)
-            copy = box.addButton("Copiar informe", QMessageBox.ActionRole)
-            issue = box.addButton("Abrir incidencia en GitHub", QMessageBox.ActionRole)
-            box.addButton("Cerrar", QMessageBox.RejectRole)
+            copy = box.addButton(_("Copiar informe"), QMessageBox.ActionRole)
+            issue = box.addButton(_("Abrir incidencia en GitHub"), QMessageBox.ActionRole)
+            box.addButton(_("Cerrar"), QMessageBox.RejectRole)
             box.exec()
             if box.clickedButton() is copy:
                 QGuiApplication.clipboard().setText(report)
             elif box.clickedButton() is issue:
-                title = urllib.parse.quote(f"Error: {exc_type.__name__}: {str(exc)[:80]}")
+                title = urllib.parse.quote(_('Error: {name}: {x}').format(name=exc_type.__name__, x=str(exc)[:80]))
                 body = urllib.parse.quote("```\n" + report[-5000:] + "\n```")
                 QDesktopServices.openUrl(QUrl(f"https://github.com/{repo_getter()}/issues/new?title={title}&body={body}"))
         except Exception:  # never crash inside the crash handler

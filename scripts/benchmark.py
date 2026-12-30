@@ -56,9 +56,13 @@ def main():
     colors = colors_for("dark")
     avatar = QImage(80, 56, QImage.Format_ARGB32_Premultiplied)
     avatar.fill(0)
-    for style, L in (("clásico", 20_000), ("moderno", 8_000)):
+    for style, key, pics, L in (("compacto (por defecto)", "compact", False, 20_000),
+                                ("clásico", "classic", False, 20_000),
+                                ("moderno", "modern", False, 20_000),
+                                ("moderno con fotos de perfil", "modern", True, 8_000)):
         prefs = Preferences()
-        prefs.message_style = "classic" if style == "clásico" else "modern"
+        prefs.message_style = key
+        prefs.show_avatars = pics
         buf = Buffer("n", "#c", "#c", ev.BufferKind.CHANNEL, new_document(None, QFont("monospace"), 5000))
         for i in range(30):
             buf.document.addResource(QTextDocument.ImageResource, QUrl("avatar:" + quote(f"u{i}")), avatar)

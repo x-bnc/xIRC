@@ -1,4 +1,4 @@
-"""mIRC-style text formatting codes (bold, colours, italics, ...).
+"""mIRC-style text formatting codes (bold, colors, italics, ...).
 
 Parses formatted text into styled spans which the UI turns into HTML, and
 provides a stripping function for logs and notifications.
@@ -20,7 +20,7 @@ UNDERLINE = "\x1f"
 
 CONTROL_CHARS = BOLD + COLOR + HEX_COLOR + RESET + MONOSPACE + REVERSE + ITALIC + STRIKE + UNDERLINE
 
-# Standard 16 colours + the extended 16-98 palette (https://modern.ircdocs.horse/formatting)
+# Standard 16 colors + the extended 16-98 palette (https://modern.ircdocs.horse/formatting)
 PALETTE = [
     "#ffffff", "#000000", "#00007f", "#009300", "#ff0000", "#7f0000", "#9c009c", "#fc7f00",
     "#ffff00", "#00fc00", "#009393", "#00ffff", "#0000fc", "#ff00ff", "#7f7f7f", "#d2d2d2",
@@ -46,7 +46,7 @@ class Style:
     strike: bool = False
     monospace: bool = False
     reverse: bool = False
-    fg: str | None = None  # CSS colour
+    fg: str | None = None  # CSS color
     bg: str | None = None
 
     @property

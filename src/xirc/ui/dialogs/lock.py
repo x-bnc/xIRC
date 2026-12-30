@@ -66,7 +66,7 @@ class LockDialog(QDialog):
         self.failures += 1
         self.pw.clear()
         delay = min(30, 2 ** self.failures // 2)
-        self.msg.setText(f"Contraseña incorrecta. Espera {delay} s." if delay else "Contraseña incorrecta.")
+        self.msg.setText(_('Contraseña incorrecta. Espera {delay} s.').format(delay=delay) if delay else _("Contraseña incorrecta."))
         if delay:
             self.setEnabled(False)
             from PySide6.QtCore import QTimer

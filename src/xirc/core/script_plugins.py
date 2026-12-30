@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Callable
+from ..i18n import _
 
 CALL_LIMIT = 3.0              # CPU seconds a Lua call may run before it is stopped
 LUA_MEMORY = 64 * 1024 * 1024
@@ -57,7 +58,7 @@ def js_available() -> bool:
 # ----------------------------------------------------------------------------- Lua
 def _attr_filter(obj, name, is_setting):
     if not isinstance(name, str) or name.startswith("_") or is_setting:
-        raise AttributeError("acceso no permitido desde un plugin Lua")
+        raise AttributeError(_("acceso no permitido desde un plugin Lua"))
     return name
 
 
@@ -68,7 +69,7 @@ class LuaPluginModule:
         try:
             from lupa import LuaError, LuaRuntime
         except ImportError as exc:
-            raise ScriptPluginError("Los plugins Lua necesitan el paquete «lupa» (pip install lupa)") from exc
+            raise ScriptPluginError(_("Los plugins Lua necesitan el paquete «lupa» (pip install lupa)")) from exc
         self.LuaError = LuaError
         try:
             self.lua = LuaRuntime(register_eval=False, register_builtins=False, unpack_returned_tuples=True,
@@ -98,7 +99,7 @@ class LuaPluginModule:
             chunk = self.lua.compile(path.read_text(encoding="utf-8"))
             self.call(chunk)
         except (self.LuaError, UnicodeDecodeError) as exc:
-            raise ScriptPluginError(f"Error en {path.name}: {exc}") from exc
+            raise ScriptPluginError(_('Error en {name}: {exc}').format(name=path.name, exc=exc)) from exc
         meta = g["plugin"]
         self.__plugin_name__ = str(self._get(meta, "name") or path.stem)
         self.__plugin_version__ = str(self._get(meta, "version") or "")
@@ -110,7 +111,7 @@ class LuaPluginModule:
         if api is not None:
             self.__plugin_api__ = int(api)
         if g["setup"] is None:
-            raise ScriptPluginError(f"{path.name} no define la función setup(xirc)")
+            raise ScriptPluginError(_('{name} no define la función setup(xirc)').format(name=path.name))
 
     def call(self, fn, *args):
         """Call a Lua function with the CPU time limit."""
@@ -118,7 +119,7 @@ class LuaPluginModule:
             return self._guard(CALL_LIMIT, fn, *args)
         except self.LuaError as exc:
             if "__xirc_timeout__" in str(exc):
-                raise ScriptPluginError(f"{self.name}: tardó más de {CALL_LIMIT:g} s y se detuvo") from exc
+                raise ScriptPluginError(_('{name}: tardó más de {CALL_LIMIT:g} s y se detuvo').format(name=self.name, CALL_LIMIT=CALL_LIMIT)) from exc
             raise
 
     @staticmethod
@@ -316,7 +317,7 @@ class JsPluginModule:
 
     def __init__(self, path: Path):
         if not js_available():
-            raise ScriptPluginError("Los plugins JavaScript necesitan la aplicación gráfica de xIRC")
+            raise ScriptPluginError(_("Los plugins JavaScript necesitan la aplicación gráfica de xIRC"))
         from PySide6.QtQml import QJSEngine
         self.engine = QJSEngine()
         self.timers: list[Callable[[], None]] = []
@@ -324,7 +325,7 @@ class JsPluginModule:
         try:
             source = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
-            raise ScriptPluginError(f"No se puede leer {path.name}: {exc}") from exc
+            raise ScriptPluginError(_('No se puede leer {name}: {exc}').format(name=path.name, exc=exc)) from exc
         self._check(self._guarded(lambda: self.engine.evaluate(source, str(path))), path.name)
         g = self.engine.globalObject()
         meta = g.property("plugin")
@@ -338,7 +339,7 @@ class JsPluginModule:
         if info.get("api") is not None:
             self.__plugin_api__ = int(info["api"])
         if not g.property("setup").isCallable():
-            raise ScriptPluginError(f"{path.name} no define la función setup(xirc)")
+            raise ScriptPluginError(_('{name} no define la función setup(xirc)').format(name=path.name))
         self.name = path.name
 
     @staticmethod
@@ -349,7 +350,7 @@ class JsPluginModule:
     def _check(result, where: str):
         if result is not None and result.isError():
             msg = result.toString()
-            raise ScriptPluginError(f"Error en {where}: {msg}")
+            raise ScriptPluginError(_('Error en {where}: {msg}').format(where=where, msg=msg))
         return result
 
     def obj(self, data: dict):
@@ -413,4 +414,4 @@ def load_module(path: Path):
         return LuaPluginModule(path)
     if path.suffix == ".js":
         return JsPluginModule(path)
-    raise ScriptPluginError(f"Tipo de plugin no admitido: {path.suffix}")
+    raise ScriptPluginError(_('Tipo de plugin no admitido: {suffix}').format(suffix=path.suffix))

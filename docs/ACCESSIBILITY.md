@@ -1,43 +1,46 @@
-# Accesibilidad
+# Accessibility
 
-## Teclado
+**English** · [Español](es/ACCESSIBILITY.md)
 
-Todo se puede hacer sin ratón:
+## Keyboard
 
-| Acción | Tecla |
+Everything can be done without a mouse:
+
+| Action | Key |
 |---|---|
-| Recorrer los paneles (redes → chat → escritura → usuarios) | F6 |
-| Ir a la ventana 1–9 | Alt+1 … Alt+9 |
-| Ventana anterior / siguiente / siguiente sin leer | Ctrl+Re Pág / Ctrl+Av Pág / Alt+A |
-| Paleta de comandos (ir a cualquier canal, acción o ajuste escribiendo) | Ctrl+P |
-| Mostrar u ocultar el panel de redes / la lista de usuarios | F9 / F7 |
-| Mostrar la barra de menús si está oculta | Ctrl+Shift+M |
-| Ir al campo de escritura | Ctrl+Shift+I |
+| Move between panels (networks → chat → input → users) | F6 |
+| Go to window 1–9 | Alt+1 … Alt+9 |
+| Previous / next window / next unread | Ctrl+PgUp / Ctrl+PgDown / Alt+A |
+| Command palette (go to any channel, action or setting by typing) | Ctrl+P |
+| Show or hide the network panel / the user list | F9 / F7 |
+| Fold / unfold the selected network in the network panel (or click its arrow, or double-click it) | ← / → |
+| Show the menu bar if it is hidden | Ctrl+Shift+M |
+| Go to the input box | Ctrl+Shift+I |
 
-Todos los atajos se pueden cambiar en *Preferencias → Atajos*.
+Every shortcut can be changed in *Preferences → Shortcuts*.
 
-## Lectores de pantalla
+## Screen readers
 
-- Todos los controles tienen nombre accesible. Los botones de la cabecera y del campo de escritura son iconos,
-  pero tienen nombre y descripción emergente («Mostrar/ocultar la lista de usuarios», «Insertar emoji»…).
-- En la lista de ventanas, el contador de no leídos se dibuja como una burbuja, pero el lector oye «#canal,
-  3 sin leer, con mención». En la lista de usuarios oye el rango y si está ausente («ana, operador»).
-- Con *Anunciar menciones y privados al lector de pantalla* (activado por defecto), xIRC envía un aviso al lector
-  cuando llega una mención o un mensaje privado.
-- La conversación es texto seleccionable que el lector puede recorrer.
+- Every control has an accessible name. The buttons of the header and of the input box are icons, but they have
+  a name and a tooltip ("Show/hide the user list", "Insert emoji"…).
+- In the window list, the unread counter is drawn as a badge, but the reader hears "#channel, 3 unread, with a
+  mention". In the user list it hears the rank and whether the user is away ("ana, operator").
+- With *Announce mentions and private messages to the screen reader* (on by default), xIRC sends a notice to the
+  reader when a mention or a private message arrives.
+- The conversation is selectable text that the reader can move through.
+- The interface is available in English and Spanish, and the first start follows the system language.
 
-xIRC usa la accesibilidad de Qt 6 (AT-SPI en Linux, UI Automation en Windows, NSAccessibility en macOS). No se ha
-probado todavía con NVDA, VoiceOver ni Orca; si los usas, los informes de problemas son muy bienvenidos.
+xIRC uses Qt 6 accessibility (AT-SPI on Linux, UI Automation on Windows, NSAccessibility on macOS). It has not
+yet been tried with NVDA, VoiceOver or Orca; if you use them, problem reports are very welcome.
 
-## Visión
+## Vision
 
-- Todos los temas incluidos cumplen el contraste **WCAG 2.1 AA** (4,5:1) para todo el texto, incluidas las horas,
-  los textos secundarios y los colores de nicks. Los temas personalizados y los colores de acento elegidos se
-  corrigen automáticamente hasta llegar a ese mínimo. Una prueba automática lo comprueba en cada cambio.
-- El foco del teclado se ve siempre (borde del color de acento en botones, casillas, listas y pestañas).
-
-- Tema **Alto contraste** (*Herramientas → Temas*).
-- *Escala de la interfaz* de 75 % a 300 % y tamaño de letra del chat y de la interfaz por separado.
-- Fuente del chat configurable, incluida una monoespaciada.
-- Los colores de nicks y de rangos se pueden desactivar o cambiar.
-- El estado de los canales no depende solo del color: los mensajes nuevos se marcan en negrita y con un contador.
+- Every included theme meets **WCAG 2.1 AA** contrast (4.5:1) for all text, including times, secondary texts
+  and nick colors. Custom themes and chosen accent colors are corrected automatically up to that minimum. An
+  automatic test checks it on every change.
+- Keyboard focus is always visible (a border in the accent color on buttons, checkboxes, lists and tabs).
+- **High contrast** theme (*View → Theme*, or *Tools → Themes*).
+- *Interface scale* from 75 % to 300 %, and separate font sizes for the chat and the interface.
+- Configurable chat font, including a monospace one.
+- Nick and rank colors can be turned off or changed.
+- The state of channels does not depend on color alone: new messages are shown in bold and with a counter.

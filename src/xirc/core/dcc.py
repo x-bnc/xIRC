@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 
 from ..protocol import ctcp
 from . import events as ev
+from ..i18n import _
 
 if TYPE_CHECKING:  # pragma: no cover
     from .manager import Manager
@@ -119,7 +120,7 @@ def unique_path(directory: Path, name: str) -> Path:
         cand = directory / (f"{stem} ({i}).{ext}" if ext else f"{stem} ({i})")
         if not cand.exists():
             return cand
-    raise DccError("No se encontró un nombre de archivo libre")
+    raise DccError(_("No se encontró un nombre de archivo libre"))
 
 
 def split_dcc_args(arg: str) -> list[str]:
@@ -149,14 +150,14 @@ def decode_ip(value: str) -> str:
     if value.isdigit():
         n = int(value)
         if n <= 0 or n > 0xFFFFFFFF:
-            raise DccError("Dirección IP no válida")
+            raise DccError(_("Dirección IP no válida"))
         return str(ipaddress.IPv4Address(n))
     try:
         ip = ipaddress.ip_address(value)
     except ValueError as exc:
-        raise DccError("Dirección IP no válida") from exc
+        raise DccError(_("Dirección IP no válida")) from exc
     if ip.is_unspecified or ip.is_multicast:
-        raise DccError("Dirección IP no válida")
+        raise DccError(_("Dirección IP no válida"))
     return str(ip)
 
 
@@ -207,7 +208,7 @@ class DccManager:
     def _session(self, network_id: str) -> "Session":
         s = self.manager.sessions.get(network_id)
         if s is None or not s.connected:
-            raise DccError("La red no está conectada")
+            raise DccError(_("La red no está conectada"))
         return s
 
     def _local_ip(self, session: "Session") -> str:
@@ -216,7 +217,7 @@ class DccManager:
         w = session.conn.writer if session.conn else None
         sock = w.get_extra_info("sockname") if w else None
         if not sock:
-            raise DccError("No se pudo determinar tu dirección IP; indícala en Preferencias → DCC")
+            raise DccError(_("No se pudo determinar tu dirección IP; indícala en Preferencias → DCC"))
         return sock[0]
 
     async def _listen(self, t: Transfer, handler) -> int:
@@ -230,7 +231,7 @@ class DccManager:
                 return t.listen_port
             except OSError as exc:
                 last = exc
-        raise DccError(f"No hay ningún puerto DCC libre ({last})")
+        raise DccError(_('No hay ningún puerto DCC libre ({last})').format(last=last))
 
     def _finish(self, t: Transfer, state: str, error: str = "") -> None:
         if t.state in FINAL_STATES:
@@ -245,13 +246,13 @@ class DccManager:
             t.writer = None
         self._emit(t)
         if t.kind == "chat":
-            self._say(t, f"Chat DCC con {t.nick} cerrado" + (f": {error}" if error else ""), key=f"={t.nick.lower()}")
+            self._say(t, _('Chat DCC con {nick} cerrado').format(nick=t.nick) + (f": {error}" if error else ""), key=f"={t.nick.lower()}")
         elif state == "done":
-            verb = "recibido" if t.kind == "recv" else "enviado"
-            self._say(t, f"DCC: archivo {t.filename} {verb} ({t.offset + t.transferred} bytes)"
+            verb = _("recibido") if t.kind == "recv" else _("enviado")
+            self._say(t, _('DCC: archivo {filename} {verb} ({x} bytes)').format(filename=t.filename, verb=verb, x=t.offset + t.transferred)
                       + (f" → {t.path}" if t.kind == "recv" else ""))
         elif state == "failed":
-            self._say(t, f"DCC: transferencia de {t.filename} con {t.nick} fallida: {error}", kind="error")
+            self._say(t, _('DCC: transferencia de {filename} con {nick} fallida: {error}').format(filename=t.filename, nick=t.nick, error=error), kind="error")
 
     # ------------------------------------------------------- incoming CTCP
     def handle_ctcp(self, session: "Session", nick: str, hostmask: str, arg: str) -> None:
@@ -269,20 +270,20 @@ class DccManager:
             elif sub == "ACCEPT":
                 self._on_accept(session, nick, parts[1:])
             else:
-                session._info("\x00active", f"Petición DCC {sub} de {nick} no soportada", kind="ctcp")
+                session._info("\x00active", _('Petición DCC {sub} de {nick} no soportada').format(sub=sub, nick=nick), kind="ctcp")
         except (DccError, ValueError, IndexError) as exc:
-            session._info("\x00active", f"Petición DCC no válida de {nick}: {exc}", kind="error")
+            session._info("\x00active", _('Petición DCC no válida de {nick}: {exc}').format(nick=nick, exc=exc), kind="error")
 
     def _pending(self) -> int:
         return sum(1 for t in self.transfers.values() if t.state == "offered")
 
     def _on_send(self, session: "Session", nick: str, p: list[str]) -> None:
         if len(p) < 4:
-            raise DccError("faltan parámetros")
+            raise DccError(_("faltan parámetros"))
         name, ip, port, size = p[0], p[1], int(p[2]), int(p[3])
         token = p[4] if len(p) > 4 else ""
         if not 0 <= port <= 65535 or size < 0:
-            raise DccError("puerto o tamaño no válido")
+            raise DccError(_("puerto o tamaño no válido"))
         # reply to our own passive offer: peer tells us where to connect
         if port and token:
             for t in self.transfers.values():
@@ -291,23 +292,22 @@ class DccManager:
                     t.accept_event.set()
                     return
         if self._pending() >= MAX_PENDING_OFFERS:
-            raise DccError("demasiadas ofertas pendientes")
+            raise DccError(_("demasiadas ofertas pendientes"))
         passive = port == 0
         if passive and not token:
-            raise DccError("oferta pasiva sin token")
+            raise DccError(_("oferta pasiva sin token"))
         t = self._new(network_id=session.id, nick=nick, kind="recv", filename=sanitize_filename(name), size=size,
                       peer_host="" if passive else decode_ip(ip), peer_port=port, token=token, passive=passive)
         t._remote_name = name  # type: ignore[attr-defined]
         self._emit(t)
         human = _human(size)
-        self._say(t, f"{nick} quiere enviarte «{t.filename}» ({human}). Acepta en Ventana → Transferencias DCC "
-                     f"o con /dcc get {nick}", kind="invite")
+        self._say(t, _('{nick} quiere enviarte «{filename}» ({human}). Acepta en Ventana → Transferencias DCC o con /dcc get {nick}').format(nick=nick, filename=t.filename, human=human), kind="invite")
         if self.prefs.dcc_auto_accept:
             self.accept(t.id)
 
     def _on_chat(self, session: "Session", nick: str, p: list[str]) -> None:
         if len(p) < 3 or p[0].lower() != "chat":
-            raise DccError("faltan parámetros")
+            raise DccError(_("faltan parámetros"))
         ip, port = p[1], int(p[2])
         token = p[3] if len(p) > 3 else ""
         if port and token:
@@ -317,12 +317,12 @@ class DccManager:
                     t.accept_event.set()
                     return
         if self._pending() >= MAX_PENDING_OFFERS:
-            raise DccError("demasiadas ofertas pendientes")
+            raise DccError(_("demasiadas ofertas pendientes"))
         passive = port == 0
         t = self._new(network_id=session.id, nick=nick, kind="chat", filename="chat",
                       peer_host="" if passive else decode_ip(ip), peer_port=port, token=token, passive=passive)
         self._emit(t)
-        self._say(t, f"{nick} te ofrece un chat DCC. Acepta en Ventana → Transferencias DCC o con /dcc chat {nick}",
+        self._say(t, _('{nick} te ofrece un chat DCC. Acepta en Ventana → Transferencias DCC o con /dcc chat {nick}').format(nick=nick),
                   kind="invite")
 
     def _on_resume(self, session: "Session", nick: str, p: list[str]) -> None:
@@ -333,11 +333,11 @@ class DccManager:
             if t.kind == "send" and t.state == "waiting" and t.nick.lower() == nick.lower() and \
                     ((token and t.token == token) or (port and t.listen_port == port)):
                 if not 0 <= pos < t.size:
-                    raise DccError("posición de reanudación no válida")
+                    raise DccError(_("posición de reanudación no válida"))
                 t.offset = pos
                 session.send_ctcp(nick, "DCC", f"ACCEPT {quote_name(t.filename)} {port} {pos}" + (f" {token}" if token else ""))
                 return
-        raise DccError("RESUME para una transferencia desconocida")
+        raise DccError(_("RESUME para una transferencia desconocida"))
 
     def _on_accept(self, session: "Session", nick: str, p: list[str]) -> None:
         name, port, pos = p[0], int(p[1]), int(p[2])
@@ -348,13 +348,13 @@ class DccManager:
                 t.offset = pos
                 t.accept_event.set()
                 return
-        raise DccError("ACCEPT para una transferencia desconocida")
+        raise DccError(_("ACCEPT para una transferencia desconocida"))
 
     # --------------------------------------------------------- user actions
     def accept(self, transfer_id: int, resume: bool = True) -> None:
         t = self.transfers.get(transfer_id)
         if t is None or t.state != "offered":
-            raise DccError("No hay ninguna oferta pendiente con ese número")
+            raise DccError(_("No hay ninguna oferta pendiente con ese número"))
         if t.kind == "chat":
             t.task = asyncio.get_running_loop().create_task(self._run_chat_incoming(t))
             return
@@ -396,7 +396,7 @@ class DccManager:
         session = self._session(network_id)
         p = Path(path).expanduser()
         if not p.is_file():
-            raise DccError(f"No existe el archivo {p}")
+            raise DccError(_('No existe el archivo {p}').format(p=p))
         size = p.stat().st_size
         passive = self.prefs.dcc_passive
         t = self._new(network_id=network_id, nick=nick, kind="send", filename=sanitize_filename(p.name), size=size,
@@ -417,10 +417,10 @@ class DccManager:
     def chat_send(self, network_id: str, nick: str, text: str) -> None:
         t = self.chat_for(network_id, nick)
         if t is None or t.writer is None:
-            raise DccError(f"No hay un chat DCC activo con {nick}")
+            raise DccError(_('No hay un chat DCC activo con {nick}').format(nick=nick))
         for line in text.split("\n"):
             if any(c in line for c in "\r\0"):
-                raise DccError("Caracteres de control no permitidos")
+                raise DccError(_("Caracteres de control no permitidos"))
             t.writer.write(line.encode("utf-8") + b"\n")
             me = self.manager.sessions[network_id].state.nick if network_id in self.manager.sessions else "yo"
             self.manager._emit(ev.ChatLine(network_id, f"={nick.lower()}", "privmsg", line, datetime.now(timezone.utc),
@@ -439,7 +439,7 @@ class DccManager:
         try:
             return await asyncio.wait_for(asyncio.open_connection(t.peer_host, t.peer_port), CONNECT_TIMEOUT)
         except (OSError, asyncio.TimeoutError) as exc:
-            raise DccError(f"no se pudo conectar con {t.peer_host}:{t.peer_port} ({exc or 'tiempo agotado'})") from exc
+            raise DccError(_('no se pudo conectar con {peer_host}:{peer_port} ({x})').format(peer_host=t.peer_host, peer_port=t.peer_port, x=exc or _('tiempo agotado'))) from exc
 
     async def _wait_incoming(self, t: Transfer) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
         fut: asyncio.Future = asyncio.get_running_loop().create_future()
@@ -467,7 +467,7 @@ class DccManager:
                 try:
                     await asyncio.wait_for(t.accept_event.wait(), WAIT_TIMEOUT)
                 except asyncio.TimeoutError:
-                    raise DccError("el emisor no aceptó la reanudación")
+                    raise DccError(_("el emisor no aceptó la reanudación"))
             if t.passive:
                 fut = await self._wait_incoming(t)
                 ip = self._local_ip(session)
@@ -498,13 +498,13 @@ class DccManager:
                         break
             await writer.drain()
             if t.size and t.offset + t.transferred < t.size:
-                raise DccError("la conexión se cerró antes de terminar")
+                raise DccError(_("la conexión se cerró antes de terminar"))
             self._finish(t, "done")
         except asyncio.CancelledError:
             self._finish(t, "cancelled")
             raise
         except (DccError, OSError, asyncio.TimeoutError) as exc:
-            self._finish(t, "failed", str(exc) or "tiempo agotado")
+            self._finish(t, "failed", str(exc) or _("tiempo agotado"))
 
     async def _run_send(self, t: Transfer, session: "Session") -> None:
         try:
@@ -512,13 +512,13 @@ class DccManager:
             name = quote_name(t.filename)
             if t.passive:
                 session.send_ctcp(t.nick, "DCC", f"SEND {name} {encode_ip(ip)} 0 {t.size} {t.token}")
-                self._say(t, f"DCC: ofreciendo «{t.filename}» a {t.nick} (modo pasivo)…")
+                self._say(t, _('DCC: ofreciendo «{filename}» a {nick} (modo pasivo)…').format(filename=t.filename, nick=t.nick))
                 await asyncio.wait_for(t.accept_event.wait(), WAIT_TIMEOUT)
                 reader, writer = await self._connect(t)
             else:
                 fut = await self._wait_incoming(t)
                 session.send_ctcp(t.nick, "DCC", f"SEND {name} {encode_ip(ip)} {t.listen_port} {t.size}")
-                self._say(t, f"DCC: ofreciendo «{t.filename}» a {t.nick} en el puerto {t.listen_port}…")
+                self._say(t, _('DCC: ofreciendo «{filename}» a {nick} en el puerto {listen_port}…').format(filename=t.filename, nick=t.nick, listen_port=t.listen_port))
                 reader, writer = await asyncio.wait_for(fut, WAIT_TIMEOUT)
             t.writer = writer
             t.state = "active"
@@ -560,7 +560,7 @@ class DccManager:
             self._finish(t, "cancelled")
             raise
         except asyncio.TimeoutError:
-            self._finish(t, "failed", "nadie aceptó la oferta a tiempo")
+            self._finish(t, "failed", _("nadie aceptó la oferta a tiempo"))
         except (DccError, OSError) as exc:
             self._finish(t, "failed", str(exc))
 
@@ -571,7 +571,7 @@ class DccManager:
         key = f"={t.nick.lower()}"
         self.manager._emit(ev.BufferOpened(t.network_id, f"={t.nick}", key, ev.BufferKind.DCC_CHAT, True))
         self._emit(t)
-        self._say(t, f"Chat DCC con {t.nick} establecido", key=key)
+        self._say(t, _('Chat DCC con {nick} establecido').format(nick=t.nick), key=key)
         while True:
             line = await reader.readline()
             if not line:
@@ -598,7 +598,7 @@ class DccManager:
             self._finish(t, "cancelled")
             raise
         except (DccError, OSError, asyncio.TimeoutError) as exc:
-            self._finish(t, "failed", str(exc) or "tiempo agotado")
+            self._finish(t, "failed", str(exc) or _("tiempo agotado"))
 
     async def _run_chat_outgoing(self, t: Transfer, session: "Session") -> None:
         try:
@@ -616,7 +616,7 @@ class DccManager:
             self._finish(t, "cancelled")
             raise
         except asyncio.TimeoutError:
-            self._finish(t, "failed", "nadie aceptó el chat a tiempo")
+            self._finish(t, "failed", _("nadie aceptó el chat a tiempo"))
         except (DccError, OSError) as exc:
             self._finish(t, "failed", str(exc))
 

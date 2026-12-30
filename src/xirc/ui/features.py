@@ -4,6 +4,7 @@ palette, detachable windows, operator tools, scripts, themes, app lock and updat
 from __future__ import annotations
 
 import html
+import logging
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, unquote
@@ -21,14 +22,25 @@ from ..core.session import ACTIVE, SERVER
 from ..protocol import formatting
 from .buffers import ACTIVITY_HIGHLIGHT, ACTIVITY_MESSAGE, ACTIVITY_NONE, Buffer
 from .emoji import QUICK_REACTIONS, ColorPicker, EmojiPicker, replace_shortcodes, search as emoji_search
-from .render import AVATAR_D, AVATAR_W, URL_RE, _trim_url, render_joinpart_summary, render_line
+from ..config.settings import GROUPED_STYLES
+from .render import (AVATAR_D, AVATAR_W, URL_RE, _trim_url, avatar_indent, motd_block_id, render_joinpart_summary,
+                     render_line, render_motd_summary)
 from .theme import logo_path, mix, nick_color
 from ..i18n import _
+
+log = logging.getLogger(__name__)
 
 JOINPART_KINDS = {"join", "part", "quit"}
 MESSAGE_KINDS = {"privmsg", "action", "notice"}
 GROUP_WINDOW = timedelta(minutes=5)
 
+
+
+def changelog_section(text: str, version: str) -> str:
+    """The part of a changelog about *version*: from its "## [version]" heading to the next "## [" heading."""
+    import re
+    m = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+    return m.group(0).strip() if m else ""
 
 class FeaturesMixin:
     # ------------------------------------------------------------------ init
@@ -40,6 +52,16 @@ class FeaturesMixin:
         self.reply_to: tuple[str, str, str] | None = None   # (msgid, nick, text)
         self.detached: list[QMainWindow] = []
         self._avatar_cache: dict[tuple[str, str], QImage] = {}
+        from .avatars import AvatarFetcher
+        self.avatar_fetcher = AvatarFetcher(self)
+        self.avatar_fetcher.ready.connect(self._avatar_ready, Qt.QueuedConnection)
+        self.avatar_networks: set[str] = set()                 # networks that share profile pictures
+        self.avatar_urls: dict[tuple[str, str], str] = {}      # (network, nick lower) -> picture URL
+        self._avatar_redraw = QTimer(self)                     # pictures arrive one by one: redraw once
+        self._avatar_redraw.setSingleShot(True)
+        self._avatar_redraw.setInterval(400)
+        self._avatar_redraw.timeout.connect(self._redraw_avatars)
+        self._avatar_dirty: set[str] = set()
         self._typing_timer = QTimer(self)
         self._typing_timer.setInterval(1000)
         self._typing_timer.timeout.connect(self._refresh_typing)
@@ -52,7 +74,7 @@ class FeaturesMixin:
         sc.activated.connect(self._cycle_focus)
 
     def _build_input_extras(self, input_row: QHBoxLayout) -> None:
-        """Emoji, colours, file upload buttons and the reply banner."""
+        """Emoji, colors, file upload buttons and the reply banner."""
         self.reply_banner = QWidget()
         rb = QHBoxLayout(self.reply_banner)
         rb.setContentsMargins(4, 0, 4, 0)
@@ -89,6 +111,90 @@ class FeaturesMixin:
         input_row.addWidget(self.upload_button)
 
     # --------------------------------------------------------------- render
+    def avatars_shown(self, network_id: str) -> bool:
+        """Profile pictures go next to messages only where the network shares them (IRCv3 metadata):
+        elsewhere nobody has one, and the column would only take room."""
+        return self.pictures_wanted() and network_id in self.avatar_networks
+
+    def pictures_wanted(self) -> bool:
+        """Pictures are shown (and so downloaded) only in the modern style with the option on."""
+        return self.prefs.show_avatars and self.prefs.message_style == "modern"
+
+    def _rprefs(self, buf: Buffer):
+        """The preferences as this buffer is drawn (pictures on only where the network has them)."""
+        shown = self.avatars_shown(buf.network_id)
+        if shown == self.prefs.show_avatars:
+            return self.prefs
+        cached = getattr(self, "_rprefs_cache", None)
+        if cached is None or cached[0] is not self.prefs or cached[1] != shown:
+            from dataclasses import replace
+            cached = self._rprefs_cache = (self.prefs, shown, replace(self.prefs, show_avatars=shown))
+        return cached[2]
+
+    def _avatar_for(self, network_id: str, nick: str) -> QImage:
+        """The person's picture when they have one and it downloaded; otherwise their initial."""
+        url = self.avatar_urls.get((network_id, nick.lower()))
+        if url:
+            img = self.avatar_fetcher.done.get(url)
+            if img is not None:
+                key = (url, "photo")
+                drawn = self._avatar_cache.get(key)
+                if drawn is None:
+                    from .avatars import circle
+                    drawn = self._avatar_cache[key] = circle(img, AVATAR_D, AVATAR_W)
+                return drawn
+            if url not in self.avatar_fetcher.done:
+                self.avatar_fetcher.request(url)
+        return self._avatar(nick)
+
+    def _avatar_ready(self, url: str, img) -> None:
+        self.avatar_fetcher.finished(url, img)
+        if img is None:
+            return
+        for (nid, _nick), u in self.avatar_urls.items():
+            if u == url:
+                self._avatar_dirty.add(nid)
+        self._avatar_redraw.start()
+
+    def _redraw_avatars(self) -> None:
+        nets, self._avatar_dirty = self._avatar_dirty, set()
+        for (nid, _key), buf in list(self.buffers.items()):
+            if nid in nets and buf.kind != BufferKind.SERVER:
+                self._redraw_buffer(buf)
+
+    def _redraw_buffer(self, buf: Buffer) -> None:
+        if self.current == (buf.network_id, buf.key):
+            sb = self.chat.verticalScrollBar()
+            at_bottom = sb.value() >= sb.maximum() - 4
+            pos = sb.value()
+            self._rerender_all(buf)
+            sb.setValue(sb.maximum() if at_bottom else pos)
+        else:
+            buf.stale = True
+
+    def _ev_AvatarSupport(self, e) -> None:
+        had = e.network_id in self.avatar_networks
+        if e.supported:
+            self.avatar_networks.add(e.network_id)
+        else:
+            self.avatar_networks.discard(e.network_id)
+            for k in [k for k in self.avatar_urls if k[0] == e.network_id]:
+                del self.avatar_urls[k]
+        if had != e.supported and self.pictures_wanted():
+            for (nid, _key), buf in list(self.buffers.items()):
+                if nid == e.network_id:
+                    self._redraw_buffer(buf)
+
+    def _ev_AvatarChanged(self, e) -> None:
+        key = (e.network_id, e.nick.lower())
+        if e.url:
+            self.avatar_urls[key] = e.url
+            if self.pictures_wanted():
+                self.avatar_fetcher.request(e.url)
+        elif self.avatar_urls.pop(key, None) is not None and self.avatars_shown(e.network_id):
+            self._avatar_dirty.add(e.network_id)
+            self._avatar_redraw.start()
+
     def _avatar(self, nick: str) -> QImage:
         color = nick_color(nick, self.colors)
         key = (nick.lower(), color)
@@ -121,17 +227,18 @@ class FeaturesMixin:
         if e.reply_to:
             reply = buf.messages.get(e.reply_to)
             if reply is None:
-                reply = ("?", "mensaje anterior")
+                reply = ("?", _("mensaje anterior"))
         preview_link = ""
         if self.prefs.link_previews == "click" and e.kind in MESSAGE_KINDS and not e.history:
             m = URL_RE.search(formatting.strip(e.text))
             if m:
                 preview_link = _trim_url(m.group(1))[0]
-        if self.prefs.message_style == "modern" and self.prefs.show_avatars and e.nick and e.kind in ("privmsg", "action"):
+        prefs = self._rprefs(buf)
+        if avatar_indent(prefs) and e.nick and e.kind in ("privmsg", "action"):
             url = QUrl("avatar:" + quote(e.nick.lower(), safe=""))
-            buf.document.addResource(QTextDocument.ImageResource, url, self._avatar(e.nick))
+            buf.document.addResource(QTextDocument.ImageResource, url, self._avatar_for(buf.network_id, e.nick))
         return render_line(kind=e.kind, text=e.text, nick=e.nick, prefix=e.prefix, time=e.time, self_msg=e.self_msg,
-                           highlight=e.highlight, history=e.history, prefs=self.prefs, colors=self.colors,
+                           highlight=e.highlight, history=e.history, prefs=prefs, colors=self.colors,
                            msgid=e.msgid, reply=reply, grouped=grouped, preview_link=preview_link,
                            encrypted=e.encrypted)
 
@@ -144,21 +251,30 @@ class FeaturesMixin:
             buf.remove_markers()
             c = self.colors
             band = mix(c.base, c.accent, 0.12)
-            buf.append_marker(f'<p align="center" style="background-color:{band};color:{c.accent};font-size:small;'
+            buf.append_marker(f'<p align="center" style="background-color:{band};color:{c.accent};'
                               f'font-weight:600;margin-top:6px;margin-bottom:6px">{_("Mensajes nuevos")}</p>')
             buf.jp_events = []
             buf.last_group = None
         if e.kind in JOINPART_KINDS and self.prefs.collapse_joinpart:
+            buf.motd_block = None
             buf.jp_events.append(e)
             buf.last_group = None
             if len(buf.jp_events) == 1:
                 buf.append_html(self._render_event(buf, e))
             else:
-                buf.replace_last(render_joinpart_summary(buf.jp_events, self.colors, self.prefs))
+                buf.replace_last(render_joinpart_summary(buf.jp_events, self.colors, self._rprefs(buf)))
             return
         buf.jp_events = []
+        if e.kind == "motd_end":
+            return                                   # the session closes the block; nothing to draw
+        if e.kind == "motd" and self.prefs.motd_display != "full":
+            if self.prefs.motd_display == "hidden":
+                return
+            self._append_motd(buf, e)
+            return
+        buf.motd_block = None
         grouped = False
-        if self.prefs.message_style == "modern" and e.kind in ("privmsg", "action") and e.nick:
+        if self.prefs.message_style in GROUPED_STYLES and e.kind in ("privmsg", "action") and e.nick:
             lg = buf.last_group
             grouped = bool(lg and lg[0] == e.nick.lower() and abs(e.time - lg[1]) <= GROUP_WINDOW and not e.reply_to)
             buf.last_group = (e.nick.lower(), e.time)
@@ -198,7 +314,7 @@ class FeaturesMixin:
                 if not self._visible_line(buf, e):
                     continue
                 grouped = False
-                if self.prefs.message_style == "modern" and e.kind in ("privmsg", "action") and e.nick:
+                if self.prefs.message_style in GROUPED_STYLES and e.kind in ("privmsg", "action") and e.nick:
                     grouped = bool(last and last[0] == e.nick.lower() and abs(e.time - last[1]) <= GROUP_WINDOW)
                     last = (e.nick.lower(), e.time)
                 else:
@@ -235,9 +351,55 @@ class FeaturesMixin:
     def _rerender_all(self, buf: Buffer) -> None:
         buf.stale = False
         buf.clear()
+        # the lines of each server introduction, so it is drawn whole where it started even when other
+        # lines (a notice, a status line) came in between
+        buf.motd_prescan = {}
         for e in buf.records:
-            if self._visible_line(buf, e):
-                self._append_line(buf, e, live=False)
+            if e.kind == "motd":
+                buf.motd_prescan.setdefault(motd_block_id(e), []).append(e)
+        try:
+            for e in buf.records:
+                if self._visible_line(buf, e):
+                    self._append_line(buf, e, live=False)
+        finally:
+            buf.motd_prescan = None
+
+    def _append_motd(self, buf: Buffer, e) -> None:
+        """A line of the server introduction: one line stands for the whole block until it is opened."""
+        block_id = motd_block_id(e)
+        is_open = block_id in buf.motd_open
+        if buf.motd_prescan is not None:                     # redrawing: the whole block at once
+            if block_id in buf.motd_groups:
+                return
+            members = buf.motd_groups[block_id] = list(buf.motd_prescan.get(block_id, [e]))
+            buf.append_html(render_motd_summary(members, self.colors, self._rprefs(buf), is_open))
+            if is_open:
+                for m in members:
+                    buf.append_html(self._render_event(buf, m))
+            buf.motd_block = block_id
+            return
+        members = buf.motd_groups.get(block_id)
+        if members is None:
+            members = buf.motd_groups[block_id] = [e]
+            buf.last_group = None
+            buf.append_html(render_motd_summary(members, self.colors, self._rprefs(buf), is_open))
+            if is_open:
+                buf.append_html(self._render_event(buf, e))
+            buf.motd_block = block_id
+            return
+        members.append(e)
+        if buf.motd_block != block_id:
+            # other lines came after the block: draw it again so it stays whole, with the right count
+            sb = self.chat.verticalScrollBar() if self.current == (buf.network_id, buf.key) else None
+            at_bottom = sb is not None and sb.value() >= sb.maximum() - 4
+            self._rerender_all(buf)
+            if at_bottom:
+                sb.setValue(sb.maximum())
+            return
+        if is_open:
+            buf.append_html(self._render_event(buf, e))
+        else:
+            buf.replace_last(render_motd_summary(members, self.colors, self._rprefs(buf), False))
 
     # ------------------------------------------------------------- previews
     def _preview_trusted(self, buf: Buffer, e) -> bool:
@@ -275,7 +437,7 @@ class FeaturesMixin:
                         if p.video else f'<br/><img src="{name.toString()}"/>')
         title = html.escape(p.title or p.url)
         desc = html.escape(p.description[:200]) if p.description else ""
-        indent = AVATAR_W if self.prefs.message_style == "modern" else 0
+        indent = avatar_indent(self._rprefs(buf))
         block = (f'<p style="margin-left:{indent + 4}px;margin-top:4px;margin-bottom:6px;'
                  f'background-color:{c.alt_base};color:{c.muted}">'
                  f'<span style="color:{c.timestamp};font-size:small">{html.escape(p.site)}</span><br/>'
@@ -354,11 +516,11 @@ class FeaturesMixin:
                 buf.typing.pop(nick, None)
             active = [n for n, (st, _t) in buf.typing.items() if st == "active"]
             if len(active) == 1:
-                text = f"{active[0]} está escribiendo…"
+                text = _('{x} está escribiendo…').format(x=active[0])
             elif 1 < len(active) <= 3:
-                text = f"{', '.join(active)} están escribiendo…"
+                text = _('{x} están escribiendo…').format(x=', '.join(active))
             elif len(active) > 3:
-                text = "Varias personas están escribiendo…"
+                text = _("Varias personas están escribiendo…")
         self.typing_label.setText(text)
 
     # ------------------------------------------------- replies and reactions
@@ -376,13 +538,13 @@ class FeaturesMixin:
                                                                              buf.name, msgid, e))
         menu.addAction(_("Copiar texto"), lambda: QGuiApplication.clipboard().setText(formatting.strip(text)))
         if nick:
-            menu.addAction(f"Copiar nick ({nick})", lambda: QGuiApplication.clipboard().setText(nick))
+            menu.addAction(_('Copiar nick ({nick})').format(nick=nick), lambda: QGuiApplication.clipboard().setText(nick))
         menu.exec(pos)
 
     def _start_reply(self, msgid: str, nick: str, text: str) -> None:
         self.reply_to = (msgid, nick, text)
         short = formatting.strip(text)
-        self.reply_label.setText(f"↪ Respondiendo a {nick}: «{short[:60] + ('…' if len(short) > 60 else '')}»")
+        self.reply_label.setText(_('↪ Respondiendo a {nick}: «{x}»').format(nick=nick, x=short[:60] + ('…' if len(short) > 60 else '')))
         self.reply_banner.show()
         self.input.setFocus()
 
@@ -398,7 +560,7 @@ class FeaturesMixin:
         short = formatting.strip(text)
         short = short if len(short) <= 50 else short[:47] + "…"
         line = ev.ChatLine(e.network_id, e.key, "reaction",
-                           f"{e.nick} ha reaccionado {e.reaction}" + (f" a «{short}» de {nick}" if text else ""),
+                           _('{nick} ha reaccionado {reaction}').format(nick=e.nick, reaction=e.reaction) + (_(' a «{short}» de {nick}').format(short=short, nick=nick) if text else ""),
                            datetime.now(timezone.utc))
         buf.records.append(line)
         self._append_line(buf, line)
@@ -425,7 +587,7 @@ class FeaturesMixin:
         menu.addAction(_("Limpiar"), self._clear_current)
         menu.exec(gpos)
 
-    # ---------------------------------------------------------- emoji & colours
+    # ---------------------------------------------------------- emoji & colors
     def _show_emoji(self) -> None:
         p = EmojiPicker(self)
         p.picked.connect(lambda ch: (self.input.insert(ch), self.input.setFocus()))
@@ -538,15 +700,13 @@ class FeaturesMixin:
     # ---------------------------------------------------------- xBNC UI
     def _ev_CertificateUntrusted(self, e: ev.CertificateUntrusted) -> None:
         d = e.details or {}
-        text = (f"El certificado de <b>{html.escape(e.host)}:{e.port}</b> no se ha podido verificar "
-                f"({html.escape(e.reason)}).<br/><br/>"
-                f"<b>Huella SHA-256</b>:<br/><code>{e.fingerprint}</code><br/><br/>"
-                + (f"Emitido para: {html.escape(d.get('subject', ''))}<br/>" if d.get("subject") else "")
-                + (f"Emitido por: {html.escape(d.get('issuer', ''))}<br/>" if d.get("issuer") else "")
-                + (f"Válido hasta: {html.escape(d.get('not_after', ''))}<br/>" if d.get("not_after") else "")
-                + "<br/>Es normal si tu xBNC se instaló con una IP (certificado autofirmado). Compara la huella con la "
+        text = (_('El certificado de <b>{x}:{port}</b> no se ha podido verificar ({x2}).<br/><br/><b>Huella SHA-256</b>:<br/><code>{fingerprint}</code><br/><br/>').format(x=html.escape(e.host), port=e.port, x2=html.escape(e.reason), fingerprint=e.fingerprint)
+                + (_('Emitido para: {x}<br/>').format(x=html.escape(d.get('subject', ''))) if d.get("subject") else "")
+                + (_('Emitido por: {x}<br/>').format(x=html.escape(d.get('issuer', ''))) if d.get("issuer") else "")
+                + (_('Válido hasta: {x}<br/>').format(x=html.escape(d.get('not_after', ''))) if d.get("not_after") else "")
+                + _("<br/>Es normal si tu xBNC se instaló con una IP (certificado autofirmado). Compara la huella con la "
                   "que muestra <code>sudo xbncd info</code> o el panel web. Si coincide, puedes confiar en él: xIRC "
-                  "solo aceptará exactamente este certificado y te avisará si cambia.")
+                  "solo aceptará exactamente este certificado y te avisará si cambia."))
         box = QMessageBox(QMessageBox.Warning, APP_NAME, text, parent=self)
         trust = box.addButton(_("Confiar en este certificado"), QMessageBox.AcceptRole)
         box.addButton(_("No conectar"), QMessageBox.RejectRole)
@@ -573,10 +733,10 @@ class FeaturesMixin:
         nid = self._xbnc_target()
         if not nid:
             return
-        name, ok = QInputDialog.getText(self, _("xBNC"), _("Nombre corto de la red (p. ej. libera):"))
+        name, ok = QInputDialog.getText(self, _("xBNC"), _("Nombre corto de la red (p. ej. examplenet):"))
         if not ok or not name.strip():
             return
-        host, ok = QInputDialog.getText(self, _("xBNC"), _("Servidor IRC (p. ej. irc.libera.chat):"))
+        host, ok = QInputDialog.getText(self, _("xBNC"), _("Servidor IRC (p. ej. irc.example.org):"))
         if not ok or not host.strip():
             return
         port, ok = QInputDialog.getInt(self, _("xBNC"), _("Puerto TLS:"), 6697, 1, 65535)
@@ -594,14 +754,85 @@ class FeaturesMixin:
         else:
             self.manager.execute(nid, SERVER, f"/msg *status addnetwork {name} {host} +{port}")
             self.manager.open_query(nid, "*status")
+            if root.kind == "xbnc" and not root.bnc_all_networks and \
+                    not any(n.kind == "xbnc" and n.bnc_network.lower() == name.lower() and n.bnc_user == root.bnc_user
+                            for n in self.manager.config.networks):
+                # one connection is one network: add the entry for the new network, with the same account
+                import copy
+                import uuid
+                entry = copy.deepcopy(root)
+                entry.id = uuid.uuid4().hex[:12]
+                entry.name, entry.bnc_network = f"{name} (xBNC)", name
+                entry.autojoin, entry.perform, entry.channel_prefs = [], [], {}
+                pw = self.manager.secrets.get(root.id, "server_password")
+                if pw:
+                    self.manager.secrets.set(entry.id, "server_password", pw)
+                entry.has_server_password = bool(pw)
+                self.manager.config.networks.append(entry)
+                self.manager.save_config()
+                self.status_text.setText(_("Red añadida en xBNC; xIRC se conectará a «{name}» en unos segundos").format(
+                    name=entry.name))
+                QTimer.singleShot(4000, lambda i=entry.id: self.connect_network(i))
 
     def _xbnc_panel(self) -> None:
         nid = self._xbnc_target()
-        if not nid:
-            return
+        if nid:
+            self.open_xbnc_panel(nid)
+
+    def open_xbnc_panel(self, nid: str) -> None:
+        """Open the xBNC panel: the saved address, else the one found on the server (443, 8443, the IRC port)."""
         net = self.manager.config.network(nid)
-        root = self.manager.config.network(net.bnc_parent) if net.bnc_parent else net
-        url = (root.bnc_panel_url if root else "") or f"https://{net.servers[0].host}:8443"
+        root = (self.manager.config.network(net.bnc_parent) if net.bnc_parent else None) or net
+        if root.bnc_panel_url:
+            QDesktopServices.openUrl(QUrl(root.bnc_panel_url))
+            return
+        if not root.servers:
+            self._ask_panel_url(root, "")
+            return
+        host, port = root.servers[0].host, root.servers[0].port
+        from concurrent.futures import ThreadPoolExecutor
+        from ..core import xbnc
+        self.status_text.setText(_("Buscando el panel de xBNC en {host}…").format(host=host))
+        pool = ThreadPoolExecutor(max_workers=1)
+        future = pool.submit(xbnc.find_panel, host, port)
+        pool.shutdown(wait=False)
+        timer = QTimer(self)
+
+        def check() -> None:
+            if not future.done():
+                return
+            timer.stop()
+            timer.deleteLater()
+            try:
+                url = future.result()
+            except Exception:  # find_panel only returns "" on network errors; anything else is a bug
+                log.exception("Error buscando el panel de xBNC")
+                url = ""
+            if url:
+                root.bnc_panel_url = url
+                self.manager.save_config()
+                self.status_text.setText(_("Panel de xBNC encontrado: {url}").format(url=url))
+                QDesktopServices.openUrl(QUrl(url))
+            else:
+                self.status_text.setText("")
+                self._ask_panel_url(root, host)
+
+        timer.timeout.connect(check)
+        timer.start(100)
+
+    def _ask_panel_url(self, root, host: str) -> None:
+        text, ok = QInputDialog.getText(
+            self, _("Panel de xBNC"),
+            _("No se ha encontrado el panel de xBNC en {host} (puertos 443 y 8443).\n"
+              "Escribe su dirección; xIRC la recordará:").format(host=host or "?"),
+            text=f"https://{host}/" if host else "https://")
+        url = text.strip()
+        if not ok or not url:
+            return
+        if not url.startswith(("https://", "http://")):
+            url = "https://" + url
+        root.bnc_panel_url = url
+        self.manager.save_config()
         QDesktopServices.openUrl(QUrl(url))
 
     def _xbnc_playbuffer(self) -> None:
@@ -609,7 +840,7 @@ class FeaturesMixin:
         nid = self._xbnc_target()
         if not nid or buf is None or buf.kind == BufferKind.SERVER:
             return
-        n, ok = QInputDialog.getInt(self, _("xBNC"), f"Mensajes del historial de {buf.name}:", 100, 1, 1000)
+        n, ok = QInputDialog.getInt(self, _("xBNC"), _('Mensajes del historial de {name}:').format(name=buf.name), 100, 1, 1000)
         if ok:
             s = self.manager.sessions.get(nid)
             if s is not None and s.has_chathistory:
@@ -760,11 +991,11 @@ class FeaturesMixin:
     def _updates_done(self, info, err: str, silent: bool) -> None:
         if err:
             if not silent:
-                QMessageBox.warning(self, APP_NAME, f"No se pudo comprobar si hay actualizaciones:\n{err}")
+                QMessageBox.warning(self, APP_NAME, _('No se pudo comprobar si hay actualizaciones:\n{err}').format(err=err))
             return
         if info is None:
             if not silent:
-                QMessageBox.information(self, APP_NAME, f"Tienes la última versión ({__version__}).")
+                QMessageBox.information(self, APP_NAME, _('Tienes la última versión ({version}).').format(version=__version__))
             return
         from ..core.updates import can_self_update, public_keys, UpdateError as _UE
         wheel = next((n for n in info.assets if n.endswith(".whl")), None)
@@ -786,9 +1017,13 @@ class FeaturesMixin:
             QDesktopServices.openUrl(QUrl(info.url))
 
     def show_whats_new(self) -> None:
+        """What changed in this version: its section of the changelog, in your language when there is one."""
         from .theme import RESOURCES
         try:
-            text = (RESOURCES / "CHANGELOG.md").read_text(encoding="utf-8")
+            from ..i18n import language
+            localized = RESOURCES / f"CHANGELOG.{language()}.md"
+            text = (localized if localized.exists() else RESOURCES / "CHANGELOG.md").read_text(encoding="utf-8")
+            text = changelog_section(text, __version__) or text
         except OSError:
             text = _("No se encontró el registro de cambios.")
         d = NotesDialog(self, _("Novedades de xIRC {v}").format(v=__version__), text, "")

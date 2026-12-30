@@ -1,0 +1,102 @@
+# The xIRC website (https://irc.xbnc.org): built from the repository and uploaded to the server.
+# Setup and secrets: docs/WEBSITE.md.
+name: Website
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      allow_private:
+        description: "Publish while the repository is private (preview: the download buttons will not work for visitors)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements-site.txt
+      - name: Build and check the website
+        run: python scripts/build_site.py --out site --check
+      - id: version
+        run: echo "version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/xirc/__init__.py)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: website
+          path: site
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: website
+      url: ${{ vars.XIRC_SITE_URL || 'https://irc.xbnc.org' }}
+    steps:
+      - name: The repository must be public
+        if: github.event.repository.private && !inputs.allow_private
+        run: |
+          echo "::error::The repository is private: the download buttons would lead to files nobody can download. Make it public, or run this workflow by hand with 'Publish while the repository is private'."
+          exit 1
+      - name: Server settings
+        env:
+          HOST: ${{ vars.XIRC_SITE_HOST }}
+          SITE_USER: ${{ vars.XIRC_SITE_USER }}
+          KEY: ${{ secrets.XIRC_SITE_SSH_KEY }}
+          KNOWN: ${{ secrets.XIRC_SITE_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -n "$HOST" ] || missing="$missing variable XIRC_SITE_HOST,"
+          [ -n "$SITE_USER" ] || missing="$missing variable XIRC_SITE_USER,"
+          [ -n "$KEY" ] || missing="$missing secret XIRC_SITE_SSH_KEY,"
+          [ -n "$KNOWN" ] || missing="$missing secret XIRC_SITE_KNOWN_HOSTS,"
+          if [ -n "$missing" ]; then
+            echo "::error::The 'website' environment is missing:${missing%,}. See docs/WEBSITE.md."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: website
+          path: site
+      - name: Upload to the server (rsync over SSH, the server key is pinned)
+        env:
+          HOST: ${{ vars.XIRC_SITE_HOST }}
+          SITE_USER: ${{ vars.XIRC_SITE_USER }}
+          PORT: ${{ vars.XIRC_SITE_PORT || '22' }}
+          KEY: ${{ secrets.XIRC_SITE_SSH_KEY }}
+          KNOWN: ${{ secrets.XIRC_SITE_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/xirc_site
+          chmod 600 ~/.ssh/xirc_site
+          printf '%s\n' "$KNOWN" > ~/.ssh/xirc_site_known_hosts
+          ssh_cmd="ssh -i $HOME/.ssh/xirc_site -p $PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/xirc_site_known_hosts -o BatchMode=yes"
+          rsync -rltz --delete --checksum --chmod=D755,F644 --exclude=.well-known/ -e "$ssh_cmd" site/ "$SITE_USER@$HOST:./"
+          rm -f ~/.ssh/xirc_site
+      - name: The website shows this version
+        env:
+          URL: ${{ vars.XIRC_SITE_URL || 'https://irc.xbnc.org' }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          page="$(curl -fsS --retry 3 --retry-delay 5 "$URL/")"
+          case "$page" in
+            *"<p>xIRC $VERSION</p>"*) echo "$URL shows xIRC $VERSION" ;;
+            *) echo "::error::$URL does not show xIRC $VERSION after publishing"; exit 1 ;;
+          esac
+          for p in /es/ /fr/ /de/ /pt/ /it/ /wiki/ /es/wiki/ /sitemap.xml /robots.txt; do
+            curl -fsS -o /dev/null "$URL$p" || { echo "::error::$URL$p does not load"; exit 1; }
+          done

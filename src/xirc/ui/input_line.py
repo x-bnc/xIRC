@@ -186,7 +186,7 @@ class InputLine(QPlainTextEdit):
                 none = menu.addAction(_("(sin sugerencias)"))
                 none.setEnabled(False)
                 menu.insertAction(first, none)
-            add = menu.addAction(f"Añadir «{word}» al diccionario")
+            add = menu.addAction(_('Añadir «{word}» al diccionario').format(word=word))
             add.triggered.connect(lambda: (sc.add_to_personal(word), self.rehighlight()))
             ign = menu.addAction(_("Ignorar en esta sesión"))
             ign.triggered.connect(lambda: (sc.ignore(word), self.rehighlight()))

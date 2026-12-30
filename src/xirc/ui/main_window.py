@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import logging
+import sys
+import threading
+import time
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QInputDia
                                QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QSystemTrayIcon,
                                QToolBar, QToolButton, QVBoxLayout, QWidget, QCheckBox, QSizePolicy)
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME, AUTHOR_NICK, COPYRIGHT, __version__
 from ..config.paths import Paths
 from ..config.settings import ChannelPrefs, ConfigStore
 from ..core import events as ev
@@ -33,25 +36,112 @@ from .dialogs.preferences import PreferencesDialog
 from .input_line import InputLine
 from .panels import STATE_COLORS, ChatView, NetworkTree, UserList
 from .emoji import replace_shortcodes
+from . import render
 from .render import render_line
 from .features import FeaturesMixin
 from .theme import apply_theme, logo_path
 from . import icons
 from .icons import ICON_SIZE
-from ..i18n import _
+from ..i18n import N_, _, language
 
 log = logging.getLogger(__name__)
 
-STATE_TEXT = {ConnState.CONNECTED: "Conectado", ConnState.CONNECTING: "Conectando",
-              ConnState.REGISTERING: "Registrando", ConnState.RECONNECTING: "Reconectando",
-              ConnState.DISCONNECTED: "Desconectado"}
+STATE_TEXT = {ConnState.CONNECTED: N_("Conectado"), ConnState.CONNECTING: N_("Conectando"),
+              ConnState.REGISTERING: N_("Registrando"), ConnState.RECONNECTING: N_("Reconectando"),
+              ConnState.DISCONNECTED: N_("Desconectado")}
 JOINPART = {"join", "part", "quit"}
 MESSAGE_KINDS = {"privmsg", "action", "notice"}
 
+from .. import WEBSITE as _SITE, XBNC_WEBSITE
 
-class Bridge(QObject):
-    """Moves core events from the network thread to the GUI thread."""
-    event = Signal(object)
+WEBSITE = _SITE + "/"
+
+
+def website_url(page: str = "") -> str:
+    """The xIRC website (irc.xbnc.org) in the interface language: Spanish pages under /es/, English otherwise."""
+    return WEBSITE + ("es/" if language() == "es" else "") + page
+
+
+def tray_icon(style: str = "color") -> QIcon:
+    """The icon next to the clock: the mark alone, filling the space (the app's tile would halve it), in every
+    size a desktop may ask for (16 px on Windows, 22–24 on Linux, twice that on high-density screens). *style*:
+    color, light (white, for dark bars) or dark (black, for light bars)."""
+    prefix = {"light": "tray-light-", "dark": "tray-dark-"}.get(style, "tray-")
+    icon = QIcon()
+    for size in (16, 20, 22, 24, 32, 44, 48, 64, 128):
+        path = resource_path(f"{prefix}{size}.png")
+        if path.exists():
+            icon.addFile(str(path), QSize(size, size))
+    if style == "dark" and sys.platform == "darwin":
+        icon.setIsMask(True)               # macOS: a template image, drawn in the menu bar's own color
+    return icon if not icon.isNull() else QIcon(str(resource_path("icon.png")))
+
+
+def about_html() -> str:
+    """The About window: what xIRC is, its author, and the copyright and license."""
+    gpl = "<a href='https://www.gnu.org/licenses/gpl-3.0.html'>GPL&#8209;3.0&#8209;or&#8209;later</a>"
+    return (
+        f"<h3>{APP_NAME} {__version__}</h3>"
+        + "<p>" + _("Cliente IRC moderno, multiplataforma y de código abierto, hecho para {xbnc}.").format(
+            xbnc=f"<a href='{XBNC_WEBSITE}'>xBNC</a>") + "</p>"
+        + "<p><b>" + _("Autor:") + f"</b> {AUTHOR_NICK}<br>"
+        + f"{COPYRIGHT} · " + _("Software libre con licencia {license}").format(license=gpl) + "</p>"
+        + f"<p><a href='{_SITE}'>{_SITE.removeprefix('https://')}</a> · "
+        + "<a href='https://github.com/x-bnc/xIRC'>github.com/x-bnc/xIRC</a></p>")
+
+
+class _EventPump(QObject):
+    """Queue between the network thread and the GUI thread. The interface handles the queued events in
+    slices of at most SLICE_S seconds and lets Qt paint and read the keyboard between slices, so a burst
+    (a bouncer replaying hours of history on 6 networks) never freezes the window. Order is kept."""
+    SLICE_S = 0.03
+    _wake = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._queue: deque = deque()
+        self._lock = threading.Lock()
+        self._scheduled = False
+        self._handlers: list = []
+        self._wake.connect(self._drain, Qt.QueuedConnection)
+
+    def connect(self, handler, _connection_type=None) -> None:
+        self._handlers.append(handler)
+
+    def emit(self, ev) -> None:                     # any thread
+        with self._lock:
+            self._queue.append(ev)
+            if self._scheduled:
+                return
+            self._scheduled = True
+        self._wake.emit()
+
+    def pending(self) -> int:
+        return len(self._queue)
+
+    def _drain(self) -> None:                       # GUI thread
+        end = time.perf_counter() + self.SLICE_S
+        while True:
+            with self._lock:
+                if not self._queue:
+                    self._scheduled = False
+                    return
+                ev = self._queue.popleft()
+            for handler in self._handlers:
+                try:
+                    handler(ev)
+                except Exception:                    # one bad event must not stop the others: it goes to
+                    sys.excepthook(*sys.exc_info())  # the same place as any error (log + crash report)
+            if time.perf_counter() >= end:
+                QTimer.singleShot(0, self._drain)    # paint and input first, then the rest
+                return
+
+
+class Bridge:
+    """Moves core events from the network thread to the GUI thread (bridge.event.emit / .connect)."""
+
+    def __init__(self):
+        self.event = _EventPump()
 
 
 def resource_path(name: str) -> Path:
@@ -69,6 +159,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.prefs = manager.config.preferences
         self.buffers: dict[tuple[str, str], Buffer] = {}
         self.net_state: dict[str, dict] = {}
+        self._closed_networks: set[str] = set()   # closed by the user: their late events are ignored
         self.current: tuple[str, str] | None = None
         self.channel_list_dialogs: dict[str, ChannelListDialog] = {}
         self._actions: dict[str, QAction] = {}
@@ -109,7 +200,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.logo_label.setToolTip(f"xIRC {__version__}")
         self.net_label = QLabel(_("Sin conexión"))
         self.net_label.setObjectName("netLabel")
-        self.state_pill = QLabel(STATE_TEXT[ConnState.DISCONNECTED])
+        self.state_pill = QLabel(_(STATE_TEXT[ConnState.DISCONNECTED]))
         self.state_pill.setObjectName("statePill")
         self.tls_label = QLabel("")
         self.tls_label.setObjectName("muted")
@@ -146,6 +237,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
         # panels
         self.tree = NetworkTree()
+        self.tree.is_xbnc = lambda nid: getattr(self.manager.config.network(nid), "kind", "") == "xbnc"
+        self.tree.folded = set(self.manager.prefs.folded_networks)
+        self.tree.folding_changed.connect(self._remember_folding)
         self.tree.colors = self.colors
         self.tree.buffer_selected.connect(self.select_buffer)
         self.tree.context_requested.connect(self._tree_menu)
@@ -268,6 +362,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.typing_label.setObjectName("typing")
         self.lag_label = QLabel("")
         self.activity_label = QLabel("")
+        self.activity_label.setTextFormat(Qt.RichText)
+        self.activity_label.linkActivated.connect(lambda _link: self.show_mentions())   # "· 3 menciones"
         self.statusBar().addWidget(self.status_text, 1)
         self.statusBar().addWidget(self.typing_label)
         self.statusBar().addPermanentWidget(self.activity_label)
@@ -282,7 +378,11 @@ class MainWindow(FeaturesMixin, QMainWindow):
         mb = self.menuBar()
         m_file = mb.addMenu(_("&xIRC"))
         self._add_action(m_file, "network_list", self.show_network_list)
+        a = m_file.addAction(_("Asistente de conexión…"))
+        a.triggered.connect(self.show_wizard)
         m_file.addSeparator()
+        other = m_file.addAction(_("Importar de HexChat o mIRC…"))
+        other.triggered.connect(self.show_import_other)
         imp = m_file.addAction(_("Importar configuración…"))
         imp.triggered.connect(self._import_config)
         exp = m_file.addAction(_("Exportar configuración…"))
@@ -309,14 +409,12 @@ class MainWindow(FeaturesMixin, QMainWindow):
             act = self._add_action(m_view, aid, lambda checked=False, a=aid: self._toggle_panel(a))
             act.setCheckable(True)
         m_view.addSeparator()
-        theme_menu = m_view.addMenu(_("Tema"))
-        grp = QActionGroup(self)
-        for key, label in (("dark", "Oscuro"), ("light", "Claro")):
-            act = theme_menu.addAction(label)
-            act.setCheckable(True)
-            act.setChecked(self.prefs.theme == key)
-            act.triggered.connect(lambda _u=False, k=key: self._set_theme(k))
-            grp.addAction(act)
+        self._add_action(m_view, "fold_networks", lambda: self.tree.set_all_folded(True))
+        self._add_action(m_view, "unfold_networks", lambda: self.tree.set_all_folded(False))
+        m_view.addSeparator()
+        self.theme_menu = theme_menu = m_view.addMenu(_("Tema de colores"))
+        theme_menu.aboutToShow.connect(self._fill_theme_menu)
+        self._fill_theme_menu()
         m_view.addSeparator()
         self._add_action(m_view, "search", self.show_search)
         self._add_action(m_view, "clear", self._clear_current)
@@ -337,6 +435,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         m_tools = mb.addMenu(_("&Herramientas"))
         self._add_action(m_tools, "palette", self.show_palette)
         self._add_action(m_tools, "history_search", lambda: self.show_history_search())
+        self._add_action(m_tools, "mentions", self.show_mentions)
         self._add_action(m_tools, "script_editor", self.show_script_editor)
         self._add_action(m_tools, "channel_ops", self.show_channel_ops)
         self._add_action(m_tools, "detach", self.detach_current)
@@ -347,8 +446,10 @@ class MainWindow(FeaturesMixin, QMainWindow):
         a.triggered.connect(lambda: self.check_updates(False))
 
         m_bnc = mb.addMenu(_("x&BNC"))
-        for label, cmd in (("Estado de la conexión", "status"), ("Mis redes", "networks"),
-                           ("Clientes conectados", "clients"), ("Ayuda de *status", "help")):
+        self._add_action(m_bnc, "xbnc_accounts", self.show_xbnc_accounts)
+        m_bnc.addSeparator()
+        for label, cmd in ((_("Estado de la conexión"), "status"), (_("Mis redes"), "networks"),
+                           (_("Clientes conectados"), "clients"), (_("Ayuda de *status"), "help")):
             a = m_bnc.addAction(label)
             a.triggered.connect(lambda _u=False, c=cmd: self._xbnc_status(c))
         a = m_bnc.addAction(_("Añadir una red…"))
@@ -359,9 +460,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         a = m_bnc.addAction(_("Abrir el panel web"))
         a.triggered.connect(self._xbnc_panel)
         a = m_bnc.addAction(_("Wiki de xBNC"))
-        a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl("https://xbnc.org/wiki/")))
-        a = m_bnc.addAction(_("Configurar xBNC (asistente)…"))
-        a.triggered.connect(self.show_wizard)
+        a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(XBNC_WEBSITE + "/wiki/")))
 
         self.fav_menu = mb.addMenu(_("&Favoritos"))
         self.fav_menu.aboutToShow.connect(self._fill_favorites)
@@ -371,10 +470,16 @@ class MainWindow(FeaturesMixin, QMainWindow):
         a.triggered.connect(lambda: self._run_in_current("/help"))
         a = m_help.addAction(_("Abrir carpeta de registros"))
         a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.paths.logs))))
+        a = m_help.addAction(_("Wiki de xIRC"))
+        a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(website_url("wiki/"))))
+        a = m_help.addAction(_("Sitio web de xIRC"))
+        a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(website_url())))
         a = m_help.addAction(_("Sitio de xBNC"))
-        a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl("https://xbnc.org")))
+        a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(XBNC_WEBSITE)))
         a = m_help.addAction(_("Novedades de esta versión"))
         a.triggered.connect(self.show_whats_new)
+        a = m_help.addAction(_("Informar de un problema…"))
+        a.triggered.connect(self.show_report_problem)
         a = m_help.addAction(_("Acerca de xIRC"))
         a.triggered.connect(self._about)
 
@@ -400,7 +505,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.tray = None
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
-        self.tray = QSystemTrayIcon(self.icon, self)
+        self.tray = QSystemTrayIcon(tray_icon(self.prefs.tray_icon_style), self)
         self.tray.setToolTip(APP_NAME)
         menu = QMenu()
         menu.addAction(_("Mostrar / ocultar"), self._toggle_visible)
@@ -422,6 +527,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
     def apply_preferences(self, first: bool = False) -> None:
         p = self.prefs
+        # the system's fixed-width font draws ASCII art, MOTDs and tables as their authors drew them
+        render.MONO_FAMILY = QFontDatabase.systemFont(QFontDatabase.FixedFont).family() or "monospace"
         self.colors = apply_theme(self.app, p.theme, p.accent_color, p.ui_font_size, p.compact_mode)
         self._avatar_cache = {} if hasattr(self, "_avatar_cache") else None
         logo = QPixmap(str(logo_path(self.colors)))
@@ -449,6 +556,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._set_panel("toggle_menubar", p.show_menubar)
         if self.tray:
             self.tray.setVisible(p.tray_icon)
+            self.tray.setIcon(tray_icon(p.tray_icon_style))
         self._setup_spell()
         if not first:
             for k, buf in self.buffers.items():
@@ -508,6 +616,13 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
     # ============================================================ events
     def on_event(self, e: ev.Event) -> None:
+        nid = getattr(e, "network_id", None)
+        if nid in self._closed_networks:
+            # The network was closed: its last messages (the disconnection) must not open it again.
+            # A new connection to it (from the network list, /server, Reconnect…) opens it as usual.
+            if not (isinstance(e, ev.ConnectionStateChanged) and e.state == ConnState.CONNECTING):
+                return
+            self._closed_networks.discard(nid)
         try:
             handler = getattr(self, "_ev_" + type(e).__name__, None)
             if handler:
@@ -518,6 +633,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
     def _ev_ConnectionStateChanged(self, e: ev.ConnectionStateChanged) -> None:
         st = self.net_state.setdefault(e.network_id, {})
         st.update(state=e.state, detail=e.detail, secure=e.secure if e.state != ConnState.DISCONNECTED else False)
+        if e.state == ConnState.DISCONNECTED or (e.secure and e.fingerprint):
+            st["fingerprint"] = e.fingerprint if e.state != ConnState.DISCONNECTED else ""
         if e.server:
             st["server"] = e.server
         self._ensure_buffer(e.network_id, SERVER)
@@ -545,7 +662,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._update_header()
 
     def _ev_BufferOpened(self, e: ev.BufferOpened) -> None:
-        buf = self._ensure_buffer(e.network_id, e.key, e.buffer, e.kind)
+        buf = self._ensure_buffer(e.network_id, e.key, e.buffer, e.kind, live_from=e.since)
         if e.kind == BufferKind.CHANNEL:
             buf.joined = True
             buf.name = e.buffer
@@ -576,7 +693,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
         key = e.key
         if key == ACTIVE:
             key = self.current[1] if self.current and self.current[0] == e.network_id else SERVER
-        buf = self.buffers.get((e.network_id, key)) or self._ensure_buffer(e.network_id, key)
+        buf = self.buffers.get((e.network_id, key)) or self._ensure_buffer(
+            e.network_id, key, live_from=None if e.history else e.time)
         buf.records.append(e)
         if self.prefs.url_grabber and not e.history and e.kind in MESSAGE_KINDS | {"topic"}:
             self._grab_urls(e, buf)
@@ -606,7 +724,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if not e.self_msg and not e.history and e.kind in MESSAGE_KINDS and e.nick:
             self._maybe_notify(buf, e, focused)
             if e.highlight or buf.kind == BufferKind.QUERY:
-                self.announce(f"{e.nick} en {buf.name}: {formatting.strip(e.text)[:120]}")
+                self.announce(_('{nick} en {name}: {x}').format(nick=e.nick, name=buf.name, x=formatting.strip(e.text)[:120]))
 
     def _ev_UserListChanged(self, e: ev.UserListChanged) -> None:
         buf = self.buffers.get((e.network_id, e.key))
@@ -615,6 +733,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         buf.users = e.users
         if self.current == (e.network_id, e.key):
             self._show_users(buf)
+            self._update_header()                 # the status bar counts the users too
 
     def _ev_TopicChanged(self, e: ev.TopicChanged) -> None:
         buf = self.buffers.get((e.network_id, e.key))
@@ -655,7 +774,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self.show_script_editor()
         elif e.action == "scripts_reloaded":
             n = int(e.arg or 0)
-            self.status_text.setText("Scripts aplicados" + (f" con {n} errores" if n else " correctamente"))
+            self.status_text.setText(_("Scripts aplicados") + (_(' con {n} errores').format(n=n) if n else _(" correctamente")))
         elif e.action == "plugins_changed":
             w = self._tool_windows.get("plugins")
             if w is not None:
@@ -673,16 +792,16 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if w is not None and w.isVisible():
             w.refresh()
         if e.online and self.tray and self.tray.isVisible() and self.prefs.notify_private:
-            self.tray.showMessage(APP_NAME, f"{e.nick} se ha conectado ({self.manager.network_name(e.network_id)})",
+            self.tray.showMessage(APP_NAME, _('{nick} se ha conectado ({x})').format(nick=e.nick, x=self.manager.network_name(e.network_id)),
                                   self.icon, 4000)
 
     def _ev_InviteReceived(self, e: ev.InviteReceived) -> None:
         if self.tray and self.tray.isVisible() and not self.isActiveWindow():
-            self.tray.showMessage(APP_NAME, f"{e.by} te invita a {e.channel}", self.icon, 5000)
+            self.tray.showMessage(APP_NAME, _('{by} te invita a {channel}').format(by=e.by, channel=e.channel), self.icon, 5000)
 
     # ============================================================ buffers
     def _ensure_buffer(self, nid: str, key: str, name: str | None = None,
-                       kind: BufferKind | None = None) -> Buffer:
+                       kind: BufferKind | None = None, live_from: datetime | None = None) -> Buffer:
         buf = self.buffers.get((nid, key))
         if buf is not None:
             return buf
@@ -705,14 +824,17 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._ensure_buffer(nid, SERVER)
             self.tree.add_buffer(buf, self.manager.network_name(nid), self._is_favorite(buf))
             if kind != BufferKind.DCC_CHAT:
-                self._load_log(buf)
+                self._load_log(buf, live_from)
         return buf
 
-    def _load_log(self, buf: Buffer) -> None:
+    def _load_log(self, buf: Buffer, live_from: datetime | None = None) -> None:
+        """The last lines of the local history. *live_from*: the time of the event that opened the window; that
+        event and the ones after it are already in the history but arrive live, so they are not loaded twice."""
         n = self.prefs.load_scrollback_lines
         if n <= 0:
             return
-        entries = self.manager.history.tail(buf.network_id, buf.key, n)
+        h = self.manager.history
+        entries = h.before(buf.network_id, buf.key, live_from, n) if live_from else h.tail(buf.network_id, buf.key, n)
         for m in entries:
             line = ev.ChatLine(buf.network_id, buf.key, m.kind, m.text, m.time, nick=m.nick, history=True,
                                self_msg=m.self_msg, msgid=m.msgid)
@@ -720,7 +842,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             if self._visible_line(buf, line):
                 self._append_line(buf, line, live=False)
         if entries:
-            sep = ev.ChatLine(buf.network_id, buf.key, "info", "— fin del registro anterior —",
+            sep = ev.ChatLine(buf.network_id, buf.key, "info", _("— fin del registro anterior —"),
                               datetime.now(timezone.utc))
             buf.records.append(sep)
             self._append_line(buf, sep, live=False)
@@ -773,9 +895,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if key == SERVER:
             st = self.net_state.get(nid, {}).get("state", ConnState.DISCONNECTED)
             if st != ConnState.DISCONNECTED:
-                if QMessageBox.question(self, APP_NAME, f"¿Desconectar de {self.manager.network_name(nid)} "
-                                        "y cerrar sus ventanas?") != QMessageBox.Yes:
+                if QMessageBox.question(self, APP_NAME, _('¿Desconectar de {x} y cerrar sus ventanas?').format(x=self.manager.network_name(nid))) != QMessageBox.Yes:
                     return
+                self._closed_networks.add(nid)
                 self.manager.disconnect(nid)
             for k in [k for k in list(self.buffers) if k[0] == nid and k[1] != SERVER]:
                 self._remove_buffer(*k)
@@ -816,9 +938,12 @@ class MainWindow(FeaturesMixin, QMainWindow):
         net_display = st.get("network_name") or self.manager.network_name(nid)
         self.net_label.setText(net_display + (f" · {st['server']}" if st.get("server") else ""))
         self._set_pill(state)
-        self.tls_label.setText("🔒 TLS" if st.get("secure") else ("⚠ sin cifrar" if state == ConnState.CONNECTED else ""))
+        self.tls_label.setText("🔒 TLS" if st.get("secure") else (_("⚠ sin cifrar") if state == ConnState.CONNECTED else ""))
+        fp = st.get("fingerprint", "") if st.get("secure") else ""
+        self.tls_label.setToolTip(_("Conexión cifrada con TLS.\nHuella SHA-256 del certificado: {fingerprint}")
+                                  .format(fingerprint=fp) if fp else "")
         nick = st.get("nick") or (self.manager.config.network(nid).nick if self.manager.config.network(nid) else "")
-        self.nick_button.setText(nick + (" (ausente)" if st.get("away") else ""))
+        self.nick_button.setText(nick + (_(" (ausente)") if st.get("away") else ""))
         lag = st.get("lag")
         self.lag_label.setText(f"lag {lag} ms" if lag is not None else "")
         if buf:
@@ -832,13 +957,15 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 self.topic.setToolTip(buf.topic)
                 modes = f" [{buf.modes}]" if buf.modes else ""
                 self.setWindowTitle(f"{buf.name}{modes} — {net_display} — {APP_NAME}")
-                self.status_text.setText(f"{buf.name}{modes} · {len(buf.users)} usuarios")
+                n = len(buf.users)
+                self.status_text.setText(f"{buf.name}{modes} · " + (_("{n} usuario") if n == 1 else
+                                                                     _("{n} usuarios")).format(n=n))
             elif buf.kind == BufferKind.DCC_CHAT:
-                self.topic.setText(f"Chat directo (DCC) con {buf.name[1:]} — no pasa por el servidor IRC")
+                self.topic.setText(_('Chat directo (DCC) con {x} — no pasa por el servidor IRC').format(x=buf.name[1:]))
                 self.topic.setReadOnly(True)
                 self.setWindowTitle(f"{buf.name} — {APP_NAME}")
             elif buf.kind == BufferKind.QUERY:
-                self.topic.setText(f"Conversación privada con {buf.name}")
+                self.topic.setText(_('Conversación privada con {name}').format(name=buf.name))
                 self.topic.setReadOnly(True)
                 self.setWindowTitle(f"{buf.name} — {net_display} — {APP_NAME}")
                 self.status_text.setText(st.get("detail", ""))
@@ -849,7 +976,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 self.status_text.setText(st.get("detail", ""))
 
     def _set_pill(self, state: ConnState) -> None:
-        self.state_pill.setText(STATE_TEXT.get(state, ""))
+        self.state_pill.setText(_(STATE_TEXT[state]) if state in STATE_TEXT else "")
         col = QColor(STATE_COLORS.get(state, "#7c8799"))
         bg = QColor(col)
         bg.setAlphaF(0.16)
@@ -859,7 +986,12 @@ class MainWindow(FeaturesMixin, QMainWindow):
     def _update_activity_label(self) -> None:
         n = sum(1 for b in self.buffers.values() if b.activity >= ACTIVITY_MESSAGE)
         h = sum(1 for b in self.buffers.values() if b.activity == ACTIVITY_HIGHLIGHT)
-        self.activity_label.setText((f"{n} con mensajes nuevos" if n else "") + (f" · {h} menciones" if h else ""))
+        import html as _html
+        c = self.colors
+        mentions = (f' · <a href="mentions" style="color:{c.accent};text-decoration:none">'
+                    + _html.escape(_('{h} menciones').format(h=h)) + "</a>") if h else ""
+        self.activity_label.setText(_html.escape(_('{n} con mensajes nuevos').format(n=n) if n else "") + mentions)
+        self.activity_label.setToolTip(_("Pulsa en las menciones para verlas todas") if h else "")
 
     def _show_users(self, buf: Buffer | None) -> None:
         is_chan = bool(buf and buf.is_channel)
@@ -879,7 +1011,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if p.notify_only_unfocused and focused:
             return
         text = formatting.strip(e.text)
-        title = f"{e.nick} en {buf.name}" if buf.is_channel else f"Mensaje de {e.nick}"
+        title = f"{e.nick} en {buf.name}" if buf.is_channel else _('Mensaje de {nick}').format(nick=e.nick)
         if ((e.highlight and p.notify_highlight) or (private and p.notify_private)):
             if self.tray and self.tray.isVisible():
                 self.tray.showMessage(title, text[:200], self.icon, 6000)
@@ -917,7 +1049,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             return
         if self.prefs.confirm_multiline_paste and len(lines) > 1:
             box = QMessageBox(QMessageBox.Question, APP_NAME,
-                              f"Vas a enviar {len(lines)} líneas a {self.buffers[self.current].name}. ¿Continuar?",
+                              _('Vas a enviar {n_lines} líneas a {name}. ¿Continuar?').format(n_lines=len(lines), name=self.buffers[self.current].name),
                               QMessageBox.Yes | QMessageBox.No, self)
             if box.exec() != QMessageBox.Yes:
                 self.input.setText(" ".join(lines))
@@ -970,6 +1102,15 @@ class MainWindow(FeaturesMixin, QMainWindow):
             nick = unquote(s[6:])
             self.input.insert(nick + (self.prefs.tab_completion_suffix if not self.input.text() else " "))
             self.input.setFocus()
+        elif s.startswith("xmotd:"):
+            buf = self.buffers.get(self.current) if self.current else None
+            if buf is not None:
+                block = unquote(s[6:])
+                buf.motd_open ^= {block}          # open it, or fold it again
+                sb = self.chat.verticalScrollBar()
+                pos = sb.value()
+                self._rerender_all(buf)
+                sb.setValue(pos)
         elif s.startswith("xchan:"):
             chan = unquote(s[6:])
             if self.current:
@@ -987,15 +1128,22 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self._message_menu(unquote(s[5:]), QCursor.pos())
 
     # ========================================================= navigation
+    def _remember_folding(self) -> None:
+        known = {n.id for n in self.manager.config.networks}
+        self.prefs.folded_networks = sorted(n for n in self.tree.folded if n in known)
+        self.manager.save_config()
+
     def _cycle(self, step: int) -> None:
-        order = [k for k in self.tree.ordered() if k in self.buffers]
+        order = [k for k in self.tree.ordered(visible_only=True) if k in self.buffers]
+        if self.current in self.buffers and self.current not in order:
+            order = [k for k in self.tree.ordered() if k in self.buffers and (k in order or k == self.current)]
         if not order:
             return
         i = order.index(self.current) if self.current in order else 0
         self.select_buffer(*order[(i + step) % len(order)])
 
     def _select_index(self, n: int) -> None:
-        order = [k for k in self.tree.ordered() if k in self.buffers]
+        order = [k for k in self.tree.ordered(visible_only=True) if k in self.buffers]
         if 0 <= n < len(order):
             self.select_buffer(*order[n])
 
@@ -1036,7 +1184,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             cur.movePosition(cur.MoveOperation.End if backwards else cur.MoveOperation.Start)
             self.chat.setTextCursor(cur)
             found = self.chat.find(text, flags)
-        self.search_status.setText("" if found else "Sin resultados")
+        self.search_status.setText("" if found else _("Sin resultados"))
 
     # ============================================================ menus
     def _channel_prefs(self, buf: Buffer, create: bool = True) -> ChannelPrefs | None:
@@ -1065,6 +1213,11 @@ class MainWindow(FeaturesMixin, QMainWindow):
             menu.addAction(_("Lista de canales…"), lambda: self._open_channel_list(nid, request=True))
             menu.addAction(_("Entrar en un canal…"), self._join_dialog)
             menu.addAction(_("Editar red…"), lambda: self._edit_network(nid))
+            menu.addSeparator()
+            folded = nid in self.tree.folded
+            menu.addAction(_("Desplegar") if folded else _("Plegar"), lambda: self.tree.set_folded(nid, not folded))
+            menu.addAction(_("Plegar las demás redes"), lambda: (self.tree.set_all_folded(True),
+                                                                self.tree.set_folded(nid, False)))
             menu.addSeparator()
             menu.addAction(_("Cerrar"), lambda: self.close_buffer(nid, SERVER))
         else:
@@ -1155,7 +1308,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         joined = " ".join(nicks)
         menu = QMenu(self)
         first = nicks[0]
-        menu.addAction(f"Abrir privado con {first}", lambda: self.manager.open_query(nid, first))
+        menu.addAction(_('Abrir privado con {first}').format(first=first), lambda: self.manager.open_query(nid, first))
         menu.addAction(_("WHOIS"), lambda: [run(f"/whois {n}") for n in nicks])
         menu.addAction(_("Copiar nick"), lambda: QGuiApplication.clipboard().setText(joined))
         menu.addAction(_("Enviar archivo (DCC)…"), lambda: self._dcc_send_dialog(nid, first))
@@ -1172,21 +1325,21 @@ class MainWindow(FeaturesMixin, QMainWindow):
         def confirm(what: str, fn):
             def go():
                 if len(nicks) > 1 and self.prefs.confirm_mass_actions and QMessageBox.question(
-                        self, APP_NAME, f"¿{what} a {len(nicks)} usuarios ({', '.join(nicks[:6])}{'…' if len(nicks) > 6 else ''})?") \
+                        self, APP_NAME, _('¿{what} a {n_nicks} usuarios ({x}{x2})?').format(what=what, n_nicks=len(nicks), x=', '.join(nicks[:6]), x2='…' if len(nicks) > 6 else '')) \
                         != QMessageBox.Yes:
                     return
                 fn()
             return go
         kick = op.addMenu(_("Expulsar"))
-        kick.addAction(_("Sin motivo"), confirm("Expulsar", lambda: [run(f"/kick {n}") for n in nicks]))
+        kick.addAction(_("Sin motivo"), confirm(_("Expulsar"), lambda: [run('/kick {n}'.format(n=n)) for n in nicks]))
         for reason in self.prefs.kick_reasons:
-            kick.addAction(reason, confirm("Expulsar", lambda r=reason: [run(f"/kick {n} {r}") for n in nicks]))
+            kick.addAction(reason, confirm(_("Expulsar"), lambda r=reason: [run('/kick {n} {r}'.format(n=n, r=r)) for n in nicks]))
         kick.addAction(_("Otro motivo…"), lambda: self._kick_custom(nicks))
-        op.addAction(_("Banear"), confirm("Banear", lambda: run(f"/ban {joined}")))
+        op.addAction(_("Banear"), confirm(_("Banear"), lambda: run('/ban {joined}'.format(joined=joined))))
         kb = op.addMenu(_("Banear y expulsar"))
-        kb.addAction(_("Sin motivo"), confirm("Banear y expulsar", lambda: [run(f"/kickban {n}") for n in nicks]))
+        kb.addAction(_("Sin motivo"), confirm(_("Banear y expulsar"), lambda: [run(f"/kickban {n}") for n in nicks]))
         for reason in self.prefs.kick_reasons:
-            kb.addAction(reason, confirm("Banear y expulsar", lambda r=reason: [run(f"/kickban {n} {r}") for n in nicks]))
+            kb.addAction(reason, confirm(_("Banear y expulsar"), lambda r=reason: [run(f"/kickban {n} {r}") for n in nicks]))
         op.addSeparator()
         op.addAction(_("Opciones del canal…"), self.show_channel_ops)
         ctcp = menu.addMenu(_("CTCP"))
@@ -1204,6 +1357,47 @@ class MainWindow(FeaturesMixin, QMainWindow):
             for n in nicks:
                 self.manager.execute(self.current[0], self.current[1], f"/kick {n} {reason}".strip())
 
+    def _fill_theme_menu(self) -> None:
+        from .theme import all_themes, theme_label
+        self.theme_menu.clear()
+        grp = QActionGroup(self.theme_menu)
+        for key, c in all_themes().items():
+            act = self.theme_menu.addAction(theme_label(c))
+            act.setCheckable(True)
+            act.setChecked(self.prefs.theme == key)
+            act.triggered.connect(lambda _u=False, k=key: self._set_theme(k))
+            grp.addAction(act)
+        self.theme_menu.addSeparator()
+        a = self.theme_menu.addAction(_("Editor de temas…"))
+        a.triggered.connect(self.show_themes)
+
+    def show_xbnc_accounts(self) -> None:
+        from .dialogs.xbnc_accounts import XbncAccountsDialog
+        XbncAccountsDialog(self).exec()
+
+    def show_mentions(self) -> None:
+        """Everything that mentioned you, in every network, newest first (from the saved history)."""
+        from .dialogs.search import SearchDialog
+        d = SearchDialog(self)
+        d.setWindowTitle(_("Menciones — xIRC"))
+        d.mentions.setChecked(True)
+        d.run()
+        d.show()
+        self._mentions_dialog = d
+
+    def show_report_problem(self) -> None:
+        from .dialogs.report_problem import ReportProblemDialog
+        ReportProblemDialog(self).exec()
+
+    def show_import_other(self) -> None:
+        from .dialogs.import_other import ImportOtherDialog
+        d = ImportOtherDialog(self)
+        if d.exec():
+            self.status_text.setText((_("Importada {n} red") if len(d.added) == 1 else
+                                      _("Importadas {n} redes")).format(n=len(d.added)))
+            if d.added:
+                self.show_network_list()
+
     def show_wizard(self) -> None:
         from .dialogs.wizard import FirstRunWizard
         w = FirstRunWizard(self)
@@ -1211,8 +1405,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if not self.manager.config.first_run_done:
             self.manager.config.first_run_done = True
             self.manager.save_config()
-        if ok and w.result_network is not None:
-            self.connect_network(w.result_network.id)
+        if ok:
+            for n in w.result_networks:
+                self.connect_network(n.id)
 
     def _open_query_from_list(self, nick: str) -> None:
         if self.current:
@@ -1240,7 +1435,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         elif self.net_state.get(nid, {}).get("state") == ConnState.CONNECTED:
             self.manager.execute(nid, SERVER, f"/join {chan}")
         else:
-            self.status_text.setText(f"Conéctate a {self.manager.network_name(nid)} para entrar en {chan}")
+            self.status_text.setText(_('Conéctate a {x} para entrar en {chan}').format(x=self.manager.network_name(nid), chan=chan))
 
     # ============================================================ tools
     def is_connected(self, nid: str) -> bool:
@@ -1307,14 +1502,14 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if new and e.info.state == "offered":
             w = self.show_tool("dcc")
             if self.tray and self.tray.isVisible() and not self.isActiveWindow():
-                what = "un chat directo" if e.info.kind == "chat" else f"el archivo {e.info.filename}"
-                self.tray.showMessage(APP_NAME, f"{e.info.nick} te ofrece {what}", self.icon, 6000)
+                what = _("un chat directo") if e.info.kind == "chat" else _('el archivo {filename}').format(filename=e.info.filename)
+                self.tray.showMessage(APP_NAME, _('{nick} te ofrece {what}').format(nick=e.info.nick, what=what), self.icon, 6000)
             QApplication.alert(self, 0)
         if w is not None:
             w.update_info(e.info)
 
     def _dcc_send_dialog(self, nid: str, nick: str) -> None:
-        path, _u = QFileDialog.getOpenFileName(self, f"Enviar archivo a {nick}")
+        path, _u = QFileDialog.getOpenFileName(self, _('Enviar archivo a {nick}').format(nick=nick))
         if path:
             self.manager.dcc_call("send_file", nid, nick, path)
             self.show_tool("dcc")
@@ -1325,7 +1520,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self.status_text.setText(_("Suelta archivos en una conversación privada para enviarlos por DCC"))
             return
         names = "\n".join(Path(p).name for p in paths)
-        if QMessageBox.question(self, APP_NAME, f"¿Enviar a {buf.name} por DCC?\n\n{names}") == QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, _('¿Enviar a {name} por DCC?\n\n{names}').format(name=buf.name, names=names)) == QMessageBox.Yes:
             for p in paths:
                 self.manager.dcc_call("send_file", buf.network_id, buf.name, p)
             self.show_tool("dcc")
@@ -1376,10 +1571,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.manager.execute(self.current[0], self.current[1], "/back" if away else "/away")
 
     def _about(self) -> None:
-        QMessageBox.about(self, f"Acerca de {APP_NAME}",
-                          f"<h3>{APP_NAME} {__version__}</h3><p>Cliente IRC moderno, multiplataforma y de código "
-                          "abierto (GPL-3.0-or-later), hecho para <a href='https://xbnc.org'>xBNC</a>.</p>"
-                          "<p>Protocolo: RFC 1459/2812 + IRCv3. Interfaz: Qt (PySide6).</p>")
+        QMessageBox.about(self, _('Acerca de {APP_NAME}').format(APP_NAME=APP_NAME), about_html())
 
     def _import_config(self) -> None:
         path, _u = QFileDialog.getOpenFileName(self, _("Importar configuración"), "", "JSON (*.json)")
@@ -1388,10 +1580,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         try:
             new = ConfigStore.import_from(Path(path))
         except Exception as exc:
-            QMessageBox.warning(self, APP_NAME, f"No se pudo importar: {exc}")
+            QMessageBox.warning(self, APP_NAME, _('No se pudo importar: {exc}').format(exc=exc))
             return
-        if QMessageBox.question(self, APP_NAME, f"Se importarán {len(new.networks)} redes, preferencias, alias e "
-                                "ignorados. Las redes con el mismo identificador se sustituirán. ¿Continuar?") \
+        if QMessageBox.question(self, APP_NAME, _('Se importarán {n_networks} redes, preferencias, alias e ignorados. Las redes con el mismo identificador se sustituirán. ¿Continuar?').format(n_networks=len(new.networks))) \
                 != QMessageBox.Yes:
             return
         cfg = self.manager.config
@@ -1416,9 +1607,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if path:
             try:
                 ConfigStore.export_to(self.manager.config, Path(path))
-                self.status_text.setText(f"Configuración exportada a {path} (sin contraseñas)")
+                self.status_text.setText(_('Configuración exportada a {path} (sin contraseñas)').format(path=path))
             except OSError as exc:
-                QMessageBox.warning(self, APP_NAME, f"No se pudo exportar: {exc}")
+                QMessageBox.warning(self, APP_NAME, _('No se pudo exportar: {exc}').format(exc=exc))
 
     # ======================================================== networks
     def open_irc_url(self, url: str) -> None:
@@ -1428,7 +1619,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         try:
             u = parse_irc_url(url)
         except ValueError as exc:
-            QMessageBox.warning(self, APP_NAME, f"Enlace IRC no válido: {exc}")
+            QMessageBox.warning(self, APP_NAME, _('Enlace IRC no válido: {exc}').format(exc=exc))
             return
         net = next((n for n in self.manager.config.networks
                     if any(s.host.lower() == u.host for s in n.servers)), None)
@@ -1496,6 +1687,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self._quitting = True
         self._save_window()
         self.manager.save_config()
+        self.previews.shutdown()             # pending downloads must not hold the exit
+        self.avatar_fetcher.shutdown()
         event.accept()
         QTimer.singleShot(0, self.app.quit)
 

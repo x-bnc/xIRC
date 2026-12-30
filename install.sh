@@ -1,38 +1,133 @@
 #!/usr/bin/env sh
-# Instalador de xIRC para Linux y macOS (usuario actual, sin privilegios de root).
-# Crea un entorno virtual aislado, instala xIRC y añade un lanzador.
+# xIRC installer for Linux and macOS (current user, no root privileges).
+# Creates an isolated virtual environment, installs xIRC and adds a launcher.
+# Messages are in Spanish when the system language is Spanish, in English otherwise.
 set -eu
+DESKTOP_NOTE=""
+
+# t "English text" "Spanish text"
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in es*) XIRC_ES=1 ;; *) XIRC_ES=0 ;; esac
+t() { if [ "$XIRC_ES" = 1 ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
 
 PREFIX="${XIRC_PREFIX:-$HOME/.local/share/xirc}"
 BIN_DIR="${XIRC_BIN_DIR:-$HOME/.local/bin}"
 PYTHON="${PYTHON:-python3}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
+# ---------------------------------------------------------------- progress bar
+# The installer shows one bar with the step it is on; everything pip and the tools print goes to the log
+# ($PREFIX/install.log), which is shown when a step fails. ./install.sh --verbose (or XIRC_VERBOSE=1) shows
+# everything instead.
+VERBOSE="${XIRC_VERBOSE:-0}"
+for arg in "$@"; do
+  case "$arg" in
+    -v|--verbose) VERBOSE=1 ;;
+    -h|--help) t "Usage: ./install.sh [--verbose]   (installs xIRC for the current user)" \
+                 "Uso: ./install.sh [--verbose]   (instala xIRC para el usuario actual)"; exit 0 ;;
+    *) t "Unknown option: $arg (use --verbose or --help)" "Opción desconocida: $arg (usa --verbose o --help)" >&2; exit 2 ;;
+  esac
+done
+mkdir -p "$PREFIX"
+LOG="$PREFIX/install.log"
+: > "$LOG"
+TTY=0; [ -t 1 ] && [ "$VERBOSE" != 1 ] && TTY=1
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in *UTF-8*|*utf8*|*UTF8*|*utf-8*) FULL="█"; EMPTY="░" ;; *) FULL="#"; EMPTY="-" ;; esac
+COLS="$(tput cols 2>/dev/null || echo 80)"; [ "$COLS" -gt 20 ] 2>/dev/null || COLS=80
+WIDTH=30; [ "$COLS" -lt 70 ] && WIDTH=$((COLS - 40)); [ "$WIDTH" -lt 10 ] && WIDTH=10
+SPIN="|/-\\"
+if [ "$TTY" = 1 ]; then
+  tput civis 2>/dev/null || true
+  trap 'tput cnorm 2>/dev/null || true' EXIT
+  trap 'printf "\n"; t "Installation cancelled." "Instalación cancelada."; exit 130' INT TERM
+fi
+
+# bar PERCENT "label" [spinner position]
+bar() {
+  [ "$TTY" = 1 ] || return 0
+  filled=$(( $1 * WIDTH / 100 )); i=0; line=""
+  while [ "$i" -lt "$WIDTH" ]; do
+    if [ "$i" -lt "$filled" ]; then line="$line$FULL"; else line="$line$EMPTY"; fi
+    i=$((i + 1))
+  done
+  spin=""; [ -n "${3:-}" ] && spin=" $(printf '%s' "$SPIN" | cut -c "$(( $3 % 4 + 1 ))")"
+  label="$2"; max=$((COLS - WIDTH - 12)); [ "${#label}" -gt "$max" ] && label="$(printf '%s' "$label" | cut -c "1-$max")…"
+  printf '\r[%s] %3d%%  %s%s\033[K' "$line" "$1" "$label" "$spin"
+}
+
+# step FROM TO "label" command...: runs the command with its output in the log, moving the bar from FROM to TO
+step() {
+  from=$1; to=$2; label=$3; shift 3
+  if [ "$VERBOSE" = 1 ]; then                # everything on screen (and in the log), as before
+    printf '→ %s\n' "$label"
+    { if "$@" 2>&1; then echo 0; else echo "$?"; fi > "$LOG.rc"; } | tee -a "$LOG"
+    rc=$(cat "$LOG.rc"); rm -f "$LOG.rc"
+    if [ "$rc" -ne 0 ]; then
+      t "✖ Failed: $label (exit code $rc). Full log: $LOG" "✖ Ha fallado: $label (código $rc). Registro completo: $LOG" >&2
+      exit "$rc"
+    fi
+    return 0
+  fi
+  [ "$TTY" = 1 ] || printf '→ %s\n' "$label"
+  printf '\n== %s\n' "$label" >> "$LOG"
+  "$@" >> "$LOG" 2>&1 &
+  pid=$!
+  n=0; pct=$from
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$PIP_PROGRESS" = 1 ]; then          # pip: advance with each package it fetches
+      got=$(grep -c '^Collecting ' "$LOG" 2>/dev/null || true)
+      span=$((to - from)); est=$((EXPECTED > got + 1 ? EXPECTED : got + 1))
+      pct=$((from + span * got * 9 / (est * 10)))
+      grep -q '^Installing collected packages' "$LOG" 2>/dev/null && pct=$((to - span / 10))
+    fi
+    bar "$pct" "$label" "$n"
+    n=$((n + 1)); sleep 0.15
+  done
+  if wait "$pid"; then rc=0; else rc=$?; fi
+  if [ "$rc" -ne 0 ]; then
+    [ "$TTY" = 1 ] && printf '\n'
+    t "✖ Failed: $label (exit code $rc). Last lines of $LOG:" "✖ Ha fallado: $label (código $rc). Últimas líneas de $LOG:" >&2
+    tail -n 20 "$LOG" >&2
+    exit "$rc"
+  fi
+  bar "$to" "$label"
+}
+PIP_PROGRESS=0; EXPECTED=1
+PIP="$PREFIX/venv/bin/python -m pip --disable-pip-version-check --no-color"
+INSTALL="install --progress-bar off"
+
+[ "$TTY" = 1 ] && t "Installing xIRC $(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$HERE/src/xirc/__init__.py" 2>/dev/null)" \
+                    "Instalando xIRC $(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$HERE/src/xirc/__init__.py" 2>/dev/null)"
+
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
-  echo "Error: no se encuentra $PYTHON. Instala Python 3.10 o superior." >&2
+  t "Error: $PYTHON not found. Install Python 3.10 or later." "Error: no se encuentra $PYTHON. Instala Python 3.10 o superior." >&2
   exit 1
 fi
 "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || {
-  echo "Error: xIRC necesita Python 3.10 o superior." >&2; exit 1; }
+  t "Error: xIRC needs Python 3.10 or later." "Error: xIRC necesita Python 3.10 o superior." >&2; exit 1; }
 "$PYTHON" -c 'import venv' 2>/dev/null || {
-  echo "Error: falta el módulo venv (en Debian/Ubuntu: sudo apt install python3-venv)." >&2; exit 1; }
+  t "Error: the venv module is missing (on Debian/Ubuntu: sudo apt install python3-venv)." "Error: falta el módulo venv (en Debian/Ubuntu: sudo apt install python3-venv)." >&2; exit 1; }
 
-echo "→ Creando entorno en $PREFIX/venv"
-mkdir -p "$PREFIX" "$BIN_DIR"
-"$PYTHON" -m venv "$PREFIX/venv"
-"$PREFIX/venv/bin/python" -m pip install --upgrade pip >/dev/null
+mkdir -p "$BIN_DIR"
+step 0 8 "$(t "Creating the environment" "Creando el entorno")" "$PYTHON" -m venv "$PREFIX/venv"
+# shellcheck disable=SC2086
+step 8 14 "$(t "Updating pip" "Actualizando pip")" $PIP $INSTALL --upgrade pip
 
 WHEEL="$(ls "$HERE"/dist/xirc-*.whl 2>/dev/null | head -n 1 || true)"
-echo "→ Instalando dependencias"
-"$PREFIX/venv/bin/python" -m pip install -r "$HERE/requirements.txt"
+# about two packages come with each one listed (PySide6, keyring…): enough to move the bar evenly
+EXPECTED=$(( $(grep -c '^[A-Za-z]' "$HERE/requirements.txt") * 3 ))
+PIP_PROGRESS=1
+# shellcheck disable=SC2086
+step 14 82 "$(t "Installing dependencies" "Instalando dependencias")" $PIP $INSTALL -r "$HERE/requirements.txt"
+PIP_PROGRESS=0
 if [ -n "$WHEEL" ]; then
-  echo "→ Instalando $WHEEL"
-  "$PREFIX/venv/bin/python" -m pip install --no-deps --force-reinstall "$WHEEL"
+  # shellcheck disable=SC2086
+  step 82 90 "$(t "Installing xIRC" "Instalando xIRC")" $PIP $INSTALL --no-deps --force-reinstall "$WHEEL"
 else
-  echo "→ Instalando desde el código fuente"
-  "$PREFIX/venv/bin/python" -m pip install --no-deps --force-reinstall "$HERE"
+  # shellcheck disable=SC2086
+  step 82 90 "$(t "Installing xIRC from the source code" "Instalando xIRC desde el código fuente")" \
+    $PIP $INSTALL --no-deps --force-reinstall "$HERE"
 fi
-
+bar 92 "$(t "Creating the launcher and menu entry" "Creando el lanzador y el menú")"
 cat > "$BIN_DIR/xirc" <<LAUNCH
 #!/usr/bin/env sh
 exec "$PREFIX/venv/bin/xirc" "\$@"
@@ -67,7 +162,7 @@ if [ "$(uname -s)" = "Linux" ]; then
       chmod 755 "$DESKTOP_DIR/xirc.desktop"
       # GNOME/Ubuntu: mark the launcher as trusted so it opens with a double click
       command -v gio >/dev/null 2>&1 && gio set "$DESKTOP_DIR/xirc.desktop" metadata::trusted true >/dev/null 2>&1 || true
-      echo "→ Icono creado en el escritorio: $DESKTOP_DIR/xirc.desktop"
+      DESKTOP_NOTE="$(t "Desktop icon: $DESKTOP_DIR/xirc.desktop" "Icono en el escritorio: $DESKTOP_DIR/xirc.desktop")"
     fi
   fi
 fi
@@ -94,9 +189,12 @@ MACLAUNCH
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-  echo "→ Aplicación creada: $APP (ábrela desde Launchpad o Finder)"
+  DESKTOP_NOTE="$(t "Application: $APP (open it from Launchpad or Finder)" "Aplicación: $APP (ábrela desde Launchpad o Finder)")"
 fi
 
+bar 100 "$(t "Done" "Listo")"
+[ "$TTY" = 1 ] && printf '\n'
 echo
-echo "✔ xIRC instalado. Ábrelo desde el menú de aplicaciones, el icono del escritorio o con:  $BIN_DIR/xirc"
-case ":$PATH:" in *":$BIN_DIR:"*) ;; *) echo "  (añade $BIN_DIR a tu PATH para usar simplemente «xirc»)";; esac
+[ -n "${DESKTOP_NOTE:-}" ] && printf '  %s\n' "$DESKTOP_NOTE"
+t "✔ xIRC installed. Open it from the applications menu, the desktop icon or with:  $BIN_DIR/xirc" "✔ xIRC instalado. Ábrelo desde el menú de aplicaciones, el icono del escritorio o con:  $BIN_DIR/xirc"
+case ":$PATH:" in *":$BIN_DIR:"*) ;; *) t "  (add $BIN_DIR to your PATH to use just \"xirc\")" "  (añade $BIN_DIR a tu PATH para usar simplemente «xirc»)";; esac

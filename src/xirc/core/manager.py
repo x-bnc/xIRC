@@ -22,6 +22,7 @@ from .plugins import PluginHost
 from .filters import IgnoreList
 from .session import ACTIVE, Session
 from .sts import STSStore
+from ..i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -116,7 +117,7 @@ class Manager:
     def call(self, fn: Callable, *args) -> None:
         """Run *fn* on the network thread (or directly if already there)."""
         if self.loop is None:
-            raise RuntimeError("El núcleo no está iniciado")
+            raise RuntimeError(_("El núcleo no está iniciado"))
         if self._in_loop():
             fn(*args)
         else:
@@ -225,7 +226,7 @@ class Manager:
             try:
                 cfg.validate()
             except ValueError as exc:
-                self._emit(ev.CoreError(network_id, f"Configuración de red no válida: {exc}"))
+                self._emit(ev.CoreError(network_id, _('Configuración de red no válida: {exc}').format(exc=exc)))
                 return
             s = self._session(network_id)
             if s is None:
@@ -251,7 +252,7 @@ class Manager:
             s = self.sessions.get(network_id)
             if s and s._task and not s._task.done():
                 async def _r() -> None:
-                    await s.disconnect("Reconectando")
+                    await s.disconnect(_("Reconectando"))
                     self.connect(network_id)
                 asyncio.get_running_loop().create_task(_r())
             else:
@@ -300,12 +301,15 @@ class Manager:
                 self.store.save(self.config)
             except OSError as exc:
                 log.error("No se pudo guardar la configuración: %s", exc)
-                self._emit(ev.CoreError("", f"No se pudo guardar la configuración: {exc}"))
+                self._emit(ev.CoreError("", _('No se pudo guardar la configuración: {exc}').format(exc=exc)))
 
     def apply_preferences(self) -> None:
         """Called after the preferences object was edited in place."""
         self.chatlog.enabled = self.prefs.logging_enabled and self.chatlog.root != Path(".")
         self.save_config()
+        if self.loop is not None and self.prefs.avatar_url != getattr(self, "_published_avatar", None):
+            self._published_avatar = self.prefs.avatar_url
+            self.call(lambda: [s.publish_avatar() for s in list(self.sessions.values())])
 
     def network_name(self, network_id: str) -> str:
         n = self.config.network(network_id)
@@ -380,6 +384,118 @@ class Manager:
         s = self.sessions.get(child.id)
         if s is None or s._task is None or s._task.done():
             self.connect(child.id)
+
+    # ------------------------------------------------------------- xBNC: several servers, users and networks
+    def unique_network_name(self, base: str, host: str = "", exclude: str = "") -> str:
+        """*base*, or a variant that no other entry uses ("ExampleNet (xBNC)" twice → "ExampleNet (bnc.b.org)")."""
+        taken = {n.name.lower() for n in self.config.networks if n.id != exclude}
+        if base.lower() not in taken:
+            return base
+        if host:
+            net = base.rsplit(" (", 1)[0]
+            alt = f"{net} ({host})"
+            if alt.lower() not in taken:
+                return alt
+            base = alt
+        i = 2
+        while f"{base} {i}".lower() in taken:
+            i += 1
+        return f"{base} {i}"
+
+    def xbnc_accounts(self) -> list[tuple[tuple[str, str], list]]:
+        """The xBNC entries grouped by account (server + user), in the order of the network list."""
+        from . import xbnc
+        groups: dict[tuple[str, str], list] = {}
+        for n in self.config.networks:
+            if n.kind != "xbnc" or not n.servers:
+                continue
+            groups.setdefault(xbnc.account_key(n.servers[0].host, n.bnc_user), []).append(n)
+        return list(groups.items())
+
+    def add_xbnc_connections(self, lines, nick: str = "") -> tuple[list, list]:
+        """Entries for parsed panel lines (:func:`xbnc.parse_connect_lines`): an existing entry with the same server,
+        user and network is updated (port, TLS, device, password); the others are created. Returns
+        ``(created, updated)``."""
+        from ..config.settings import NetworkConfig, ServerEntry, valid_nick
+        from . import xbnc
+        base = self.config.networks[0] if self.config.networks else NetworkConfig()
+        created, updated = [], []
+        for line in lines:
+            key = xbnc.account_key(line.host, line.user)
+            match = next((n for n in self.config.networks if n.kind == "xbnc" and n.servers
+                          and xbnc.account_key(n.servers[0].host, n.bnc_user) == key
+                          and n.bnc_network.lower() == line.network.lower()), None)
+            if match is None:
+                wanted = nick or base.nick or line.user
+                match = NetworkConfig(name=self.unique_network_name(f"{line.network} (xBNC)", line.host),
+                                      kind="xbnc", bnc_user=line.user, bnc_network=line.network,
+                                      bnc_device=line.device, autoconnect=True,
+                                      nick=wanted if valid_nick(wanted) else "xirc_user",
+                                      alt_nicks=list(base.alt_nicks), username=base.username, realname=base.realname)
+                match.servers = [ServerEntry(line.host, line.port, bool(line.tls))]
+                match.validate()
+                self.config.networks.append(match)
+                created.append(match)
+            else:
+                match.servers[0].port, match.servers[0].tls = line.port, bool(line.tls)
+                match.bnc_device = line.device
+                updated.append(match)
+            self.secrets.set(match.id, "server_password", line.password)
+            match.has_server_password = True
+        self.save_config()
+        for n in created + updated:
+            self.sink(ev.UiAction(n.id, "network_renamed"))
+        return created, updated
+
+    def set_xbnc_account_password(self, host: str, user: str, password: str) -> list:
+        """The password of an xBNC user is the same for all its networks: change it in every entry of the account."""
+        from . import xbnc
+        key = xbnc.account_key(host, user)
+        changed = [n for n in self.config.networks if n.kind == "xbnc" and n.servers
+                   and xbnc.account_key(n.servers[0].host, n.bnc_user) == key]
+        for n in changed:
+            self.secrets.set(n.id, "server_password", password)
+            n.has_server_password = True
+        self.save_config()
+        return changed
+
+    def server_command(self, host: str, port: int, tls: bool, password: str, bnc) -> str:
+        """``/server host [+]port [password]`` as in mIRC: reuse a matching network or create one, then connect.
+
+        *bnc* is an :class:`xirc.core.xbnc.XbncLine` when the password is an xBNC login. Returns the network id.
+        """
+        from ..config.settings import NetworkConfig, ServerEntry
+        host = host.strip()
+        match = None
+        for n in self.config.networks:
+            if not n.servers or n.servers[0].host.lower() != host.lower() or n.servers[0].port != port:
+                continue
+            if bnc is not None and not (n.kind == "xbnc" and n.bnc_user == bnc.user
+                                        and n.bnc_network.lower() == bnc.network.lower()):
+                continue
+            match = n
+            break
+        base = self.config.networks[0] if self.config.networks else NetworkConfig()
+        if match is None:
+            if bnc is not None:
+                match = NetworkConfig(name=self.unique_network_name(f"{bnc.network} (xBNC)", host), kind="xbnc",
+                                      bnc_user=bnc.user, bnc_network=bnc.network, bnc_device=bnc.device)
+            else:
+                match = NetworkConfig(name=self.unique_network_name(host))
+            match.servers = [ServerEntry(host, port, tls)]
+            match.nick, match.alt_nicks, match.username, match.realname = \
+                base.nick, list(base.alt_nicks), base.username, base.realname
+            match.validate()
+            self.config.networks.append(match)
+        else:
+            match.servers[0].tls = tls
+        if password:
+            self.secrets.set(match.id, "server_password", password)
+            match.has_server_password = True
+        self.save_config()
+        self.sink(ev.UiAction(match.id, "network_renamed"))
+        self.connect(match.id)
+        return match.id
 
     def trust_certificate(self, network_id: str, host: str, port: int, fp: str) -> None:
         self.known_hosts.trust(host, port, fp)

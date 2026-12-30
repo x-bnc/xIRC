@@ -84,7 +84,7 @@ def test_update_check_and_verified_download(http_server, tmp_path, monkeypatch):
     monkeypatch.setattr(update_keys, "TRUSTED_KEYS", [])     # checksum-only path (signatures: test_update_signature)
     wheel = b"PK fake wheel contents"
     routes.clear()
-    routes["/repos/x-bnc/xirc/releases?per_page=20"] = json.dumps([
+    routes["/repos/x-bnc/xIRC/releases?per_page=20"] = json.dumps([
         {"tag_name": "v1.2.0-beta.1", "prerelease": True, "draft": False, "body": "beta", "assets": []},
         {"tag_name": "v1.1.0", "prerelease": False, "draft": False, "body": "Novedades", "html_url": "https://x",
          "assets": [{"name": "xirc-1.1.0-py3-none-any.whl", "browser_download_url": f"{base}/w.whl"},
@@ -93,10 +93,10 @@ def test_update_check_and_verified_download(http_server, tmp_path, monkeypatch):
     ]).encode()
     routes["/w.whl"] = wheel
     routes["/sums"] = f"{hashlib.sha256(wheel).hexdigest()}  xirc-1.1.0-py3-none-any.whl\n".encode()
-    info = updates.check_for_update("x-bnc/xirc", "stable", "1.0.0")
+    info = updates.check_for_update("x-bnc/xIRC", "stable", "1.0.0")
     assert info.version == "1.1.0" and info.notes == "Novedades"
-    assert updates.check_for_update("x-bnc/xirc", "beta", "1.0.0").version == "1.2.0-beta.1"
-    assert updates.check_for_update("x-bnc/xirc", "stable", "1.1.0") is None
+    assert updates.check_for_update("x-bnc/xIRC", "beta", "1.0.0").version == "1.2.0-beta.1"
+    assert updates.check_for_update("x-bnc/xIRC", "stable", "1.1.0") is None
     path = updates.download_verified(info, "xirc-1.1.0-py3-none-any.whl", tmp_path)
     assert path.read_bytes() == wheel
     routes["/sums"] = b"0" * 64 + b"  xirc-1.1.0-py3-none-any.whl\n"
@@ -223,7 +223,38 @@ def test_i18n():
         assert i18n._("texto que no existe") == "texto que no existe"
         assert "en" in i18n.available()
         data = json.loads((Path(i18n.__file__).parent / "locales" / "en.json").read_text())
-        assert all(data.values()), "every string must be translated"
+        import string
+        fmt = string.Formatter()
+
+        def fields(s):
+            try:
+                return sorted(f[1] for f in fmt.parse(s) if f[1] and f[1].replace("_", "a").isalnum())
+            except ValueError:
+                return None
+        for lang in ("en", "fr", "de", "pt", "it"):
+            assert lang in i18n.available()
+            cat = json.loads((Path(i18n.__file__).parent / "locales" / f"{lang}.json").read_text())
+            assert set(cat) == set(data), f"{lang}.json does not have the same texts as en.json"
+            assert all(cat.values()), f"every string must be translated in {lang}.json"
+            # a translation must keep the same {placeholders}, or .format() would fail at run time
+            broken = [k for k, v in cat.items() if "{" in k and fields(k) != fields(v)]
+            assert not broken, (lang, broken)
+            # the same line breaks and menu accelerators
+            assert not [k for k, v in cat.items() if k.count("\n") != v.count("\n")], lang
+            assert not [k for k, v in cat.items() if ("&" in k.replace("&&", "")) != ("&" in v.replace("&&", ""))], lang
+        i18n.set_language("de")
+        assert i18n._("Preferencias") == "Einstellungen"
+        i18n.set_language("fr")
+        assert i18n._("{n} ha entrado").format(n="ana") == "ana est arrivé"
+        i18n.set_language("en")
+        # the source catalog matches the code (run scripts/i18n_extract.py after changing texts)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("i18n_extract", Path(__file__).parents[1] / "scripts" / "i18n_extract.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        assert set(mod.collect()) == set(data), "locales/en.json is out of date"
+        # the texts that the core sends to the interface are translated too
+        assert i18n._("{n} ha entrado").format(n="ana") == "ana has joined"
     finally:
         i18n.set_language("es")
 
@@ -322,13 +353,14 @@ def test_history_encryption(tmp_path):
     p = tmp_path / "h.sqlite3"
     h = HistoryStore(p)
     t = datetime(2026, 5, 1, tzinfo=timezone.utc)
-    h.add("n", "Red", "#c", "#c", t, "privmsg", "ana", "la canción secreta de xBNC", msgid="m1")
-    h.add("n", "Red", "#c", "#c", t, "privmsg", "luis", "otra cosa", msgid="m2")
+    h.add("n", "Red", "#c", "#c", t, "privmsg", "anastasia_x", "la canción secreta de xBNC", msgid="m1")
+    h.add("n", "Red", "#c", "#c", t, "privmsg", "luisfernando_x", "otra cosa", msgid="m2")
     assert h.enable_encryption("clave-de-bloqueo") == 2
-    h.add("n", "Red", "#c", "#c", t, "privmsg", "ana", "mensaje nuevo cifrado", msgid="m3")
+    h.add("n", "Red", "#c", "#c", t, "privmsg", "anastasia_x", "mensaje nuevo cifrado", msgid="m3")
     h.close()
     raw = b"".join(f.read_bytes() for f in tmp_path.iterdir())
-    for secret in (b"secreta", b"cifrado", b"ana", b"luis", b"cosa"):
+    # secrets of 7 bytes or more: a shorter one (like "ana") can appear by chance in random ciphertext
+    for secret in (b"secreta", b"cifrado", b"anastasia_x", b"luisfernando_x", b"otra cosa"):
         assert secret not in raw, secret
     h2 = HistoryStore(p)
     assert h2.encrypted and h2.locked and h2.tail("n", "#c", 10) == []
@@ -336,21 +368,21 @@ def test_history_encryption(tmp_path):
     assert not h2.unlock("mala")
     assert h2.unlock("clave-de-bloqueo")
     assert [m.text for m in h2.tail("n", "#c", 10)][-1] == "llega antes de desbloquear"
-    assert [m.nick for m in h2.search("cancion XBNC")] == ["ana"]          # accents and case ignored
-    assert len(h2.search("", nick="ANA")) == 2
-    assert not h2.add("n", "Red", "#c", "#c", t, "privmsg", "ana", "duplicado", msgid="m1")   # msgid dedupe
+    assert [m.nick for m in h2.search("cancion XBNC")] == ["anastasia_x"]          # accents and case ignored
+    assert len(h2.search("", nick="ANASTASIA_X")) == 2
+    assert not h2.add("n", "Red", "#c", "#c", t, "privmsg", "anastasia_x", "duplicado", msgid="m1")   # msgid dedupe
     h2.change_password("clave-de-bloqueo", "nueva-clave")
     h2.close()
     h3 = HistoryStore(p)
     assert not h3.unlock("clave-de-bloqueo") and h3.unlock("nueva-clave")
     h3.disable_encryption("nueva-clave")
-    assert not h3.encrypted and h3.fts and [m.nick for m in h3.search("canción")] == ["ana"]
+    assert not h3.encrypted and h3.fts and [m.nick for m in h3.search("canción")] == ["anastasia_x"]
     h3.close()
     assert b"secreta" in b"".join(f.read_bytes() for f in tmp_path.iterdir())
 
 
 def test_themes_meet_wcag_aa():
-    """Every text colour of every theme reaches 4.5:1 on the surfaces it is drawn on."""
+    """Every text color of every theme reaches 4.5:1 on the surfaces it is drawn on."""
     import os
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from xirc.ui.theme import BACKGROUND_FIELDS, BUILTIN, TEXT_FIELDS, colors_for, contrast, theme_from_json
@@ -364,3 +396,61 @@ def test_themes_meet_wcag_aa():
     # a custom accent and a low-contrast custom theme are corrected too
     assert contrast(colors_for("light", "#99ff99").accent, "#ffffff") >= 4.5 or \
         contrast(colors_for("light", "#99ff99").accent, colors_for("light", "#99ff99").accent_text) >= 4.5
+
+
+def test_first_run_language_and_defaults(monkeypatch):
+    from xirc import i18n
+    from xirc.config.settings import Preferences
+    for var in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("LANG", "es_ES.UTF-8")
+    assert i18n.system_language() == "es"
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setattr("locale.getlocale", lambda *a: (None, None))
+    assert i18n.system_language() == "de"
+    monkeypatch.setenv("LANG", "pt_PT.UTF-8")
+    assert i18n.system_language() == "pt"        # Portugal too: the Brazilian catalog is the Portuguese one
+    monkeypatch.setenv("LANG", "nl_NL.UTF-8")
+    assert i18n.system_language() == "en"        # no Dutch catalog: English
+    try:
+        i18n.set_language("en")
+        p = Preferences()
+        i18n.localize_defaults(p)
+        assert p.away_message == "Away" and "Off topic" in p.kick_reasons
+    finally:
+        i18n.set_language("es")
+
+
+def test_self_test_of_the_application():
+    """``xirc --self-test`` is what the release workflow runs on every built package."""
+    import os
+    import subprocess
+    import sys
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen",
+               PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
+    r = subprocess.run([sys.executable, "-m", "xirc", "--self-test"], capture_output=True, text=True, env=env,
+                       timeout=180)
+    assert r.returncode == 0, r.stderr
+    assert "self-test OK" in r.stdout
+
+
+def test_builtin_themes_are_readable():
+    """WCAG contrast of every built-in theme: text 4.5:1, secondary text and times 3:1, button text 3:1."""
+    from xirc.ui.theme import BUILTIN
+    from xirc.config.settings import BUILTIN_THEMES
+
+    def lum(h):
+        r, g, b = (int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        f = (lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+    def ratio(a, b):
+        hi, lo = sorted((lum(a), lum(b)), reverse=True)
+        return (hi + 0.05) / (lo + 0.05)
+    assert set(BUILTIN) == set(BUILTIN_THEMES)
+    for key, c in BUILTIN.items():
+        assert ratio(c.text, c.base) >= 4.5, key
+        assert ratio(c.muted, c.base) >= 3, key
+        assert ratio(c.timestamp, c.base) >= 3, key
+        assert ratio(c.accent_text, c.accent) >= 3, key
+        assert min(ratio(n, c.base) for n in c.nick_palette) >= 3, key

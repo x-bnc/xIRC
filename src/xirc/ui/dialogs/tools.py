@@ -12,12 +12,12 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialo
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from ...core.dcc import FINAL_STATES, DccInfo, human_size
-from ...i18n import _
+from ...i18n import N_, _
 
-STATE_LABELS = {"offered": "Pendiente", "waiting": "Esperando", "connecting": "Conectando", "resuming": "Reanudando",
-                "active": "En curso", "done": "Completada", "failed": "Fallida", "cancelled": "Cancelada",
-                "rejected": "Rechazada"}
-KIND_LABELS = {"send": "Envío", "recv": "Recepción", "chat": "Chat"}
+STATE_LABELS = {"offered": N_("Pendiente"), "waiting": N_("Esperando"), "connecting": N_("Conectando"), "resuming": N_("Reanudando"),
+                "active": N_("En curso"), "done": N_("Completada"), "failed": N_("Fallida"), "cancelled": N_("Cancelada"),
+                "rejected": N_("Rechazada")}
+KIND_LABELS = {"send": N_("Envío"), "recv": N_("Recepción"), "chat": N_("Chat")}
 
 
 def _table(headers: list[str], stretch: int) -> QTableWidget:
@@ -40,7 +40,7 @@ class DccWindow(QDialog):
         self.resize(820, 380)
         self.rows: dict[int, int] = {}
         self.infos: dict[int, DccInfo] = {}
-        self.table = _table(["#", "Tipo", "Nick", "Archivo", "Tamaño", "Progreso", "Velocidad", "Estado"], 3)
+        self.table = _table(["#", _("Tipo"), _("Nick"), _("Archivo"), _("Tamaño"), _("Progreso"), _("Velocidad"), _("Estado")], 3)
         self.table.itemSelectionChanged.connect(self._update_buttons)
         self.table.doubleClicked.connect(lambda _u: self._open_file())
         self.b_accept = QPushButton(_("Aceptar"))
@@ -78,10 +78,10 @@ class DccWindow(QDialog):
             bar.setRange(0, 1000)
             bar.setTextVisible(True)
             self.table.setCellWidget(r, 5, bar)
-        vals = [str(info.id), KIND_LABELS.get(info.kind, info.kind), info.nick,
+        vals = [str(info.id), _(KIND_LABELS.get(info.kind, info.kind)), info.nick,
                 info.filename if info.kind != "chat" else "—", human_size(info.size) if info.size else "—", None,
                 f"{human_size(int(info.speed))}/s" if info.state == "active" and info.kind != "chat" else "",
-                STATE_LABELS.get(info.state, info.state) + (f": {info.error}" if info.error else "")]
+                _(STATE_LABELS.get(info.state, info.state)) + (f": {info.error}" if info.error else "")]
         for c, v in enumerate(vals):
             if v is None:
                 continue
@@ -140,7 +140,7 @@ class UrlGrabberWindow(QDialog):
         self.filter = QLineEdit()
         self.filter.setPlaceholderText(_("Filtrar…"))
         self.filter.textChanged.connect(self.refresh)
-        self.table = _table(["Hora", "Red", "Ventana", "Nick", "URL"], 4)
+        self.table = _table([_("Hora"), _("Red"), _("Ventana"), _("Nick"), _("URL")], 4)
         self.table.doubleClicked.connect(lambda _u: self._open())
         b_open = QPushButton(_("Abrir"))
         b_copy = QPushButton(_("Copiar"))
@@ -185,12 +185,12 @@ class UrlGrabberWindow(QDialog):
             QGuiApplication.clipboard().setText(u)
 
     def _save(self) -> None:
-        path, _u = QFileDialog.getSaveFileName(self, _("Guardar URL"), "urls.txt", "Texto (*.txt)")
+        path, _u = QFileDialog.getSaveFileName(self, _("Guardar URL"), "urls.txt", _("Texto (*.txt)"))
         if path:
             try:
                 Path(path).write_text("\n".join(u[4] for u in self.win.urls) + "\n", encoding="utf-8")
             except OSError as exc:
-                QMessageBox.warning(self, _("xIRC"), f"No se pudo guardar: {exc}")
+                QMessageBox.warning(self, _("xIRC"), _('No se pudo guardar: {exc}').format(exc=exc))
 
     def _clear(self) -> None:
         self.win.urls.clear()
@@ -207,7 +207,7 @@ class NotifyWindow(QDialog):
         self.resize(560, 360)
         self.network = QComboBox()
         self.network.currentIndexChanged.connect(self.refresh)
-        self.table = _table(["Nick", "Estado", "Último cambio"], 0)
+        self.table = _table([_("Nick"), _("Estado"), _("Último cambio")], 0)
         self.table.doubleClicked.connect(lambda _u: self._query())
         b_add = QPushButton(_("Añadir…"))
         b_rem = QPushButton(_("Quitar"))
@@ -257,7 +257,7 @@ class NotifyWindow(QDialog):
         self.table.setRowCount(len(nicks))
         for r, nick in enumerate(nicks):
             st = self.win.monitor_status.get((nid, nick.lower()))
-            state = "—" if st is None else ("Conectado" if st[0] else "Desconectado")
+            state = "—" if st is None else (_("Conectado") if st[0] else _("Desconectado"))
             when = st[1].strftime("%d/%m %H:%M") if st else ""
             for c, v in enumerate((nick, state, when)):
                 self.table.setItem(r, c, QTableWidgetItem(v))
@@ -380,14 +380,14 @@ class PluginsWindow(QDialog):
             return
         d.mkdir(parents=True, exist_ok=True)
         dest = d / Path(path).name
-        if dest.exists() and QMessageBox.question(self, _("xIRC"), f"Ya existe {dest.name}. ¿Sustituirlo?") != QMessageBox.Yes:
+        if dest.exists() and QMessageBox.question(self, _("xIRC"), _('Ya existe {name}. ¿Sustituirlo?').format(name=dest.name)) != QMessageBox.Yes:
             return
         try:
             dest.write_bytes(Path(path).read_bytes())
             if os.name == "posix":
                 os.chmod(dest, 0o600)
         except OSError as exc:
-            QMessageBox.warning(self, _("xIRC"), f"No se pudo copiar: {exc}")
+            QMessageBox.warning(self, _("xIRC"), _('No se pudo copiar: {exc}').format(exc=exc))
             return
         loaded = {p.path.resolve() for p in self.win.manager.plugins.plugins.values()}
         if dest.resolve() in loaded:
@@ -472,7 +472,7 @@ class CatalogDialog(QDialog):
             for c, v in enumerate(vals):
                 it = QTableWidgetItem(v)
                 if c == 3:
-                    it.setToolTip("\n".join(f"{p}: {PERMISSIONS[p]}" for p in e.permissions))
+                    it.setToolTip("\n".join(f"{p}: {_(PERMISSIONS[p])}" for p in e.permissions))
                 self.table.setItem(r, c, it)
         self.status.setText(_("{n} plugins en el catálogo").format(n=len(entries)))
         self.b_install.setEnabled(bool(entries))
@@ -484,7 +484,7 @@ class CatalogDialog(QDialog):
         if r < 0 or r >= len(self.entries):
             return
         e = self.entries[r]
-        perms = "\n".join(f"• {PERMISSIONS[p]}" for p in e.permissions) or _("• ninguno")
+        perms = "\n".join(f"• {_(PERMISSIONS[p])}" for p in e.permissions) or _("• ninguno")
         warn = (_("Los plugins en Python pueden además leer tus archivos y ejecutar programas.")
                 if e.language == "python" else _("Este plugin no puede acceder a tus archivos ni a la red."))
         if QMessageBox.question(self, _("Instalar plugin"), _("¿Instalar {name} {v} ({lang})?\n\nPodrá:\n{perms}\n\n{warn}")

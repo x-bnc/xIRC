@@ -2,25 +2,14 @@
 # Signs release artifacts. Every step runs only if its credentials are present, so the same
 # script works locally and in CI.  Secrets come from environment variables (never from the repo):
 #   GPG_KEY                       -> detached .asc signatures + signed SHA256SUMS (all platforms)
-#   WINDOWS_CERT_PFX / _PASSWORD  -> Authenticode signature of .exe (signtool, on Windows)
-#   APPLE_IDENTITY, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD -> codesign + notarization (macOS)
+#   Windows (Authenticode) and macOS (codesign + notarization) are signed while they are built, before the
+#   installer and the .dmg are made: see sign-windows.ps1 and sign-macos.sh, which release.yml runs.
 #   DEB_GPG_KEY                   -> debsigs signature of .deb ; RPM_GPG_NAME -> rpmsign
 #   XIRC_UPDATE_SIGNING_KEY       -> Ed25519 SHA256SUMS.sig checked by the in-app updater
 # Binaries are signed first: Authenticode/codesign change the files, so the checksums come after.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "${1:-dist}"
-if [ -n "${WINDOWS_CERT_PFX:-}" ] && command -v signtool >/dev/null 2>&1; then
-  for f in *.exe; do signtool sign /f "$WINDOWS_CERT_PFX" /p "$WINDOWS_CERT_PASSWORD" /tr http://timestamp.digicert.com /td sha256 /fd sha256 "$f"; done
-fi
-if [ -n "${APPLE_IDENTITY:-}" ] && command -v codesign >/dev/null 2>&1; then
-  for app in *.app; do codesign --deep --force --options runtime --sign "$APPLE_IDENTITY" "$app"; done
-  for dmg in *.dmg; do
-    codesign --force --sign "$APPLE_IDENTITY" "$dmg"
-    xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-    xcrun stapler staple "$dmg"
-  done
-fi
 if [ -n "${DEB_GPG_KEY:-}" ] && command -v debsigs >/dev/null 2>&1; then
   for f in *.deb; do debsigs --sign=origin -k "$DEB_GPG_KEY" "$f"; done
 fi

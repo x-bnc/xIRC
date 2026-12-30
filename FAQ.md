@@ -1,99 +1,142 @@
-# Preguntas frecuentes
+# Frequently asked questions
 
-**¿Cómo conecto xIRC a mi xBNC?**
-*xBNC → Configurar xBNC (asistente)…*: servidor, puerto `6697`, usuario y contraseña del panel. Detalles en
-[docs/XBNC.md](docs/XBNC.md).
+**English** · [Español](FAQ.es.md)
 
-**¿Cómo abro xIRC sin la terminal?**
-Después de `./install.sh` tienes xIRC en el menú de aplicaciones y un icono en el escritorio (doble clic). En
-GNOME, si el icono del escritorio no se abre: clic derecho → *Permitir lanzar*.
+**How do I connect xIRC to my xBNC?**
+In the xBNC panel open *Networks → your network → Connect your IRC client* and copy the mIRC line (for example
+`/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD`). In xIRC, *xBNC → My xBNC → Paste lines…*: paste it
+(or one line per connection, as many as you have) with your password and press *Add*. Or simply type that `/server` line with
+your password in any xIRC window. Details in [docs/XBNC.md](docs/XBNC.md).
 
-**¿Cómo me conecto a una red?**
-Abre *xIRC → Lista de redes* (Ctrl+S), elige la red y pulsa *Conectar*. Para una red que no aparece, pulsa
-*Añadir* e indica servidor y puerto (TLS suele ser el 6697).
+**xBNC says "Say which network to use in the server password".**
+Your account has several networks and the entry does not say which one. Edit the network and write it in
+*Network* (the short name in the panel). One connection is one network: for two networks, two entries.
 
-**¿Cómo registro mi nick y entro automáticamente?**
-Registra el nick con los servicios de la red (en Libera.Chat: `/msg NickServ REGISTER contraseña correo`). Luego
-edita la red → *Autenticación* → *SASL PLAIN*, escribe tu cuenta y contraseña. SASL te identifica antes de entrar
-en los canales, así que es preferible a NickServ IDENTIFY.
+**xIRC stopped reconnecting to my xBNC.**
+xBNC refused the login (wrong password, unknown network…) and xIRC stops so that xBNC does not block your address
+after repeated failures. The reason is in the server window. Fix it and connect again.
 
-**¿Dónde se guardan mis contraseñas?**
-En el almacén del sistema (GNOME Keyring/KWallet, Administrador de credenciales de Windows, Llavero de macOS).
-Nunca en `config.json`. Si tu sistema no tiene almacén, xIRC te avisa y solo las recuerda durante la sesión.
+**How do I open xIRC without the terminal?**
+After `./install.sh` you have xIRC in the applications menu and an icon on the desktop (double-click). On
+GNOME, if the desktop icon does not open: right-click → *Allow Launching*.
 
-**El servidor usa un certificado autofirmado y xIRC no conecta. ¿Puedo desactivar la verificación?**
-No, pero no hace falta: xIRC te muestra la huella SHA-256 del certificado. Compárala con la del servidor (en
-xBNC: `sudo xbncd info`) y pulsa *Confiar en este certificado*. Desde entonces solo se acepta ese certificado
-exacto. También puedes añadir la CA en *Editar red → Autenticación → CA de confianza extra*.
+**How do I connect to a network?**
+Open *xIRC → Network list* (Ctrl+S), choose the network and press *Connect*. *Known network…* adds a network
+with checked settings (the list is in [Networks](docs/NETWORKS.md)). For any other network press *Add* and
+give the server and port (TLS is usually 6697), or type `/server irc.example.org +6697`.
 
-**¿Por qué no hay STARTTLS?**
-IRCv3 lo declaró obsoleto porque un atacante puede impedir la actualización a TLS. xIRC usa TLS directo y STS.
+**How do I register my nick and log in automatically?**
+Register the nick with the network's services (on most networks: `/msg NickServ REGISTER password email`). Then
+edit the network → *Authentication* → *SASL PLAIN*, and write your account and password. SASL identifies you
+before you join channels, so it is better than NickServ IDENTIFY. See [docs/NETWORKS.md](docs/NETWORKS.md).
 
-**¿Cómo oculto las entradas y salidas de un canal concreto?**
-Clic derecho sobre el canal en el panel izquierdo → *Ocultar entradas/salidas*. Para todos los canales:
-*Preferencias → Conversación*.
+**How do I log in on Undernet (X) or QuakeNet (Q)?**
+Undernet: *Authentication → Undernet Login on Connect*, with your X account, password and the modes `+x!`
+(it logs you in and hides your IP before anyone can see it). QuakeNet: *Services bot*, choose *QuakeNet — Q* in
+*Examples…*, and write your account and password; with the user mode `+x`, xIRC waits for the hidden host
+before joining channels.
 
-**¿Cómo silencio las notificaciones de un canal?**
-Clic derecho sobre el canal → *Silenciar notificaciones*.
+**Where are my passwords kept?**
+In the system's store (GNOME Keyring/KWallet, Windows Credential Manager, macOS Keychain). Never in
+`config.json`. If your system has no store, xIRC warns you and only remembers them for the session.
 
-**¿Cómo creo un comando propio?**
-`/alias saludo /me saluda a $1` y luego `/saludo pepe`. Para alias con bloques, condiciones y eventos como en
-mIRC, abre el editor de scripts (Alt+R). Ver [docs/SCRIPTING.md](docs/SCRIPTING.md).
+**The server uses a self-signed certificate and xIRC does not connect. Can I turn verification off?**
+No, but you do not need to: xIRC shows you the certificate's SHA-256 fingerprint. Compare it with the server's
+(on xBNC: `sudo xbncd info`) and press *Trust this certificate*. From then on only that exact certificate is
+accepted. You can also add the CA in *Edit network → Authentication → Extra trusted CA*.
 
-**¿Cómo ignoro a alguien?**
-`/ignore nick` (o con máscara y tipos: `/ignore *!*@host.example msg ctcp`). Se lista con `/ignore` y se quita
-con `/unignore`.
+**Why does xIRC connect to Undernet or QuakeNet without encryption?**
+Those networks do not offer TLS. xIRC warns you in the server window; with Undernet's Login on Connect your
+password still goes only to the server, and your IP is hidden.
 
-**¿Puedo usar xIRC desde una memoria USB?**
-Sí: `xirc --portable carpeta` guarda configuración y registros en esa carpeta.
+**Why is there no STARTTLS?**
+IRCv3 deprecated it because an attacker can prevent the upgrade to TLS. xIRC uses direct TLS and STS.
 
-**¿Dónde está mi historial? ¿Cómo busco un mensaje antiguo?**
-Todo se guarda en `history.sqlite3` (carpeta de datos). *Herramientas → Buscar en el historial* (Ctrl+Shift+F)
-busca en todas las redes y exporta los resultados. Si además quieres archivos de texto, activa *Guardar
-registros de texto* en Preferencias (*Ayuda → Abrir carpeta de registros*).
+**How do I hide joins and parts in one channel?**
+Right-click the channel in the left panel → *Hide joins/parts*. For every channel: *Preferences → Conversation*.
 
-**¿Cómo envío un archivo?**
-Clic derecho sobre el nick → *Enviar archivo (DCC)…*, suelta el archivo en la ventana privada o usa
-`/dcc send nick ruta`. El progreso aparece en *Ventana → Transferencias DCC* (Ctrl+Shift+D).
+**How do I mute notifications for a channel?**
+Right-click the channel → *Mute notifications*.
 
-**Las transferencias DCC no conectan.**
-Si estás detrás de un router, activa *Preferencias → DCC → DCC pasivo*, o redirige un rango de puertos en el
-router, ponlo en *Puerto mínimo/máximo* e indica tu IP pública. Al menos uno de los dos extremos debe poder
-recibir conexiones.
+**How do I create my own command?**
+`/alias greeting /me waves at $1` and then `/greeting pepe`. For aliases with blocks, conditions and events as in
+mIRC, open the script editor (Alt+R). See [docs/SCRIPTING.md](docs/SCRIPTING.md).
 
-**¿Puedo usar xIRC con Tor o un proxy?**
-Sí: *Editar red → Conexión y proxy*, tipo SOCKS5, `127.0.0.1` puerto `9050` para Tor. El nombre del servidor
-lo resuelve el proxy.
+**How do I ignore someone?**
+`/ignore nick` (or with a mask and types: `/ignore *!*@host.example msg ctcp`). List them with `/ignore` and
+remove them with `/unignore`.
 
-**¿Hay scripts como en mIRC o HexChat?**
-Sí, de dos tipos: scripts estilo mIRC ([docs/SCRIPTING.md](docs/SCRIPTING.md)) y plugins en Python
-([docs/PLUGINS.md](docs/PLUGINS.md)).
+**Can I use xIRC from a USB stick?**
+Yes. On Windows, the portable edition (`xIRC-1.0.0-windows-portable.zip`) runs without installing and keeps
+everything in the `xirc-data` folder next to it. On any system, `xirc --portable folder` keeps the settings and
+logs in that folder.
 
-**Prefiero el aspecto clásico, una línea por mensaje con la hora y letra de terminal.**
-*Preferencias → Apariencia*: *Estilo de los mensajes → Clásico* y marca *Fuente monoespaciada*.
+**I use HexChat or mIRC. Do I have to type my networks again?**
+No: *xIRC → Import from HexChat or mIRC…* reads HexChat's `servlist.conf` or mIRC's `servers.ini` and brings
+the networks you check, with their servers, nicks, autojoin channels and logins (passwords go to the system's
+keychain), plus mIRC's one-line aliases. Networks you already have in xIRC are marked and left alone.
 
-**¿Cómo cambio el color o el tema?**
-*Herramientas → Temas* (Ctrl+Shift+Y). Puedes crear el tuyo y exportarlo.
+**Where are the messages that mention me?**
+*Tools → Mentions* (Ctrl+Shift+H), or click the mentions count in the status bar: every message that mentions
+you, from every network; a double click takes you to it.
 
-**¿Se cifran los mensajes de extremo a extremo?**
-Si quieres, sí: con FiSH (`/setkey #canal clave` o `/keyx nick`), compatible con mIRC, HexChat, WeeChat, irssi
-y el `*crypt` de xBNC. Lee antes qué protege y qué no en [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
+**Where is my history? How do I find an old message?**
+Everything is stored in `history.sqlite3` (data folder). *Tools → Search history* (Ctrl+Shift+F) searches every
+network and exports the results. If you also want text files, turn on *Keep text logs* in Preferences (*Help →
+Open logs folder*).
 
-**¿Puedo proteger el historial guardado en mi equipo?**
-Sí: activa el bloqueo con contraseña y *Cifrar el historial* en *Preferencias → Seguridad*.
+**How do I send a file?**
+Right-click the nick → *Send file (DCC)…*, drop the file on the private window or use `/dcc send nick path`.
+The progress appears in *Window → DCC transfers* (Ctrl+Shift+D).
 
-**¿Cómo veo mensajes antiguos de un canal?**
-Sube hasta arriba en la conversación: xIRC carga los mensajes anteriores del historial de tu equipo, de 200 en
-200. Para buscar algo concreto usa Ctrl+Shift+F.
+**DCC transfers do not connect.**
+If you are behind a router, turn on *Preferences → DCC → Passive DCC*, or forward a port range on the router, put
+it in *Minimum/maximum port* and give your public IP. At least one of the two sides must be able to receive
+connections.
 
-**¿Funciona con árabe, hebreo, chino o japonés?**
-Sí. Los mensajes de derecha a izquierda conservan su dirección y la puntuación en su sitio, y el corrector no
-marca como errores las escrituras sin diccionario.
+**Can I use xIRC with Tor or a proxy?**
+Yes: *Edit network → Connection and proxy*, type SOCKS5, `127.0.0.1` port `9050` for Tor. The proxy resolves
+the server name.
 
-**¿Cómo quito el subrayado rojo de una palabra?**
-Clic derecho sobre ella → *Añadir al diccionario*. El corrector se desactiva o cambia de idioma en
-*Preferencias → Ortografía*.
+**Are there scripts like in mIRC or HexChat?**
+Yes, of two kinds: mIRC-style scripts ([docs/SCRIPTING.md](docs/SCRIPTING.md)) and plugins in Python, Lua and
+JavaScript ([docs/PLUGINS.md](docs/PLUGINS.md)).
 
-**¿Cómo informo de un fallo?**
-Arranca con `xirc --debug`, reproduce el problema y adjunta el archivo `xirc.log` (las contraseñas ya
-aparecen ocultas). Ubicación: `~/.local/state/xirc/log/` en Linux, o la carpeta de datos en modo portátil.
+**I prefer the classic look, one line per message with the time and a terminal font.**
+*Preferences → Appearance → Message style → Classic*. The chat already uses the monospaced font by default.
+
+**The text is too small (or too big). Can I change the font?**
+*Preferences → Appearance*: *Chat size* (messages, server lines and the MOTD, 12 pt by default), *Interface
+size* (menus and lists) and *Interface scale* (everything). For another font, untick *Use the system font* and
+choose any installed font; *Header of grouped messages* changes the `[ nick ] - 13:19` line.
+
+**How do I change the colors or the theme?**
+*View → Theme*, or *Tools → Themes* (Ctrl+Shift+Y) to create your own and export it.
+
+**How do I change the language?**
+*Preferences → Appearance → Interface language* (English, Spanish, French, German, Portuguese or Italian),
+then restart xIRC. On the first start xIRC uses the
+system language.
+
+**Are messages encrypted end to end?**
+If you want: with FiSH (`/setkey #channel key` or `/keyx nick`), compatible with mIRC, HexChat, WeeChat, irssi
+and xBNC's `*crypt`. Read first what it protects and what it does not in [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
+
+**Can I protect the history stored on my computer?**
+Yes: turn on the lock with a password and *Encrypt the history* in *Preferences → Security*.
+
+**How do I see old messages of a channel?**
+Scroll to the top of the conversation: xIRC loads earlier messages from your computer's history, 200 at a time.
+To find something specific use Ctrl+Shift+F.
+
+**Does it work with Arabic, Hebrew, Chinese or Japanese?**
+Yes. Right-to-left messages keep their direction and punctuation, and the spell checker does not mark scripts
+without a dictionary as errors.
+
+**How do I remove the red underline from a word?**
+Right-click it → *Add to the dictionary*. The spell checker is turned off or changes language in *Preferences →
+Spelling*.
+
+**How do I report a bug?**
+Start with `xirc --debug`, reproduce the problem and attach the `xirc.log` file (passwords are already hidden).
+Location: `~/.local/state/xirc/log/` on Linux, or the data folder in portable mode.

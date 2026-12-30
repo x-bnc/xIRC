@@ -1,82 +1,84 @@
-# Referencia de comandos de xIRC
+# xIRC command reference
 
-Generado automáticamente con `python scripts/gen_command_docs.py` a partir del código.
+**English** · [Español](es/COMMANDS.md)
 
-Escribe los comandos en el campo de escritura. Un texto que no empieza por `/` se envía como mensaje a la ventana actual. Para enviar un mensaje que empiece por `/`, escribe `//texto`.
+Generated with `python scripts/gen_command_docs.py` from the code.
 
-Los comandos que xIRC no conoce se envían tal cual al servidor (por ejemplo `/stats u`).
+Type commands in the input box. Text that does not start with `/` is sent as a message to the current window. To send a message that starts with `/`, type `//text`.
 
-| Comando | Uso | Descripción | Requiere conexión |
+Commands that xIRC does not know are sent to the server as they are (for example `/stats u`).
+
+| Command | Usage | Description | Needs a connection |
 |---|---|---|---|
-| `/alias` | `/alias [nombre [expansión]]` | Crea o lista alias ($1 $2 $1- $* $nick $chan) | no |
-| `/ame` | `/ame acción` | Envía una acción a todos los canales de la red | sí |
-| `/amsg` | `/amsg texto` | Envía un mensaje a todos los canales de la red | sí |
-| `/away` | `/away [motivo]` | Te marca como ausente | sí |
-| `/back` | `/back` | Quita el estado de ausente | sí |
-| `/ban` | `/ban [#canal] nick\|máscara` | Banea a un usuario (por host si se conoce) | sí |
-| `/banlist` | `/banlist [#canal]` | Muestra la lista de bans del canal | sí |
-| `/clear` | `/clear` | Limpia la ventana actual | no |
-| `/close` | `/close` | Cierra la ventana actual | no |
-| `/cs` | `/cs texto` | Habla con ChanServ | sí |
-| `/ctcp` | `/ctcp nick COMANDO [args]` | Envía una petición CTCP | sí |
-| `/cycle` | `/cycle [#canal]` | Sale y vuelve a entrar en el canal | sí |
-| `/dcc` | `/dcc send nick archivo \| chat nick \| get nick \| reject nick \| close n \| list` | Transferencias de archivos y chat directo (DCC) | no |
-| `/dehop` | `/dehop nick [nick…]` | Quita half-op (-h) | sí |
-| `/delkey` | `/delkey [#canal\|nick]` | Desactiva el cifrado FiSH y borra la clave | no |
-| `/deop` | `/deop nick [nick…]` | Quita operador (-o) | sí |
-| `/devoice` | `/devoice nick [nick…]` | Quita voz (-v) | sí |
-| `/disconnect` | `/disconnect` | Se desconecta de la red actual | no |
-| `/echo` | `/echo texto` | Muestra texto localmente (útil en alias) | no |
-| `/help` | `/help [comando]` | Muestra la ayuda de los comandos | no |
-| `/history` | `/history [n]` | Pide al servidor el historial reciente (draft/chathistory) | sí |
-| `/hop` | `/hop nick [nick…]` | Da half-op (+h) | sí |
-| `/hs` | `/hs texto` | Habla con HostServ | sí |
-| `/ignore` | `/ignore [máscara [tipos]]` | Ignora a un usuario (tipos: all msg notice ctcp invite joinpart) | no |
-| `/invite` | `/invite nick [#canal]` | Invita a un usuario a un canal | sí |
-| `/join` | `/join #canal[,#otro] [clave[,clave]]` | Entra en uno o varios canales | sí |
-| `/key` | `/key [#canal\|nick]` | Muestra si una conversación está cifrada con FiSH (y la huella de la clave) | no |
-| `/keyx` | `/keyx [nick] [ecb]` | Intercambia una clave FiSH con un nick (DH1080); CBC por defecto | sí |
-| `/kick` | `/kick [#canal] nick [motivo]` | Expulsa a un usuario del canal | sí |
-| `/kickban` | `/kickban [#canal] nick [motivo]` | Banea y expulsa a un usuario | sí |
-| `/lagcheck` | `/lagcheck` | Mide la latencia con el servidor | sí |
-| `/list` | `/list [filtro]` | Abre la lista de canales del servidor | sí |
-| `/load` | `/load nombre\|ruta.py` | Carga un plugin de Python | no |
-| `/me` | `/me acción` | Envía una acción (CTCP ACTION) | no |
-| `/mode` | `/mode [destino] modos [args]` | Consulta o cambia modos | sí |
-| `/monitor` | `/monitor +nick \| -nick \| list \| clear` | Vigila la conexión de usuarios (MONITOR) | sí |
-| `/ms` | `/ms texto` | Habla con MemoServ | sí |
-| `/msg` | `/msg destino[,destino2] texto` | Envía un mensaje a uno o varios destinatarios | sí |
-| `/names` | `/names [#canal]` | Lista los usuarios de un canal | sí |
-| `/nick` | `/nick nuevo_nick` | Cambia tu nick | sí |
-| `/notice` | `/notice destino texto` | Envía un NOTICE | sí |
-| `/ns` | `/ns texto` | Habla con NickServ | sí |
-| `/op` | `/op nick [nick…]` | Da operador (+o) | sí |
-| `/part` | `/part [#canal] [motivo]` | Sale de un canal | sí |
-| `/ping` | `/ping nick` | Mide la latencia con un usuario (CTCP PING) | sí |
-| `/plugins` | `/plugins` | Lista los plugins cargados y disponibles | no |
-| `/query` | `/query nick [texto]` | Abre una conversación privada | sí |
-| `/quit` | `/quit [mensaje]` | Se desconecta de la red | no |
-| `/raw` | `/raw LÍNEA` | Envía una línea tal cual al servidor | sí |
-| `/reconnect` | `/reconnect` | Reconecta la red actual | no |
-| `/reload` | `/reload nombre` | Vuelve a cargar un plugin | no |
-| `/script` | `/script reload \| list \| vars` | Gestiona los scripts estilo mIRC (Alt+R abre el editor) | no |
-| `/server` | `/server` | Conecta (o reconecta) la red actual | no |
-| `/setkey` | `/setkey [#canal\|nick] [cbc:\|ecb:]clave` | Activa el cifrado FiSH con una clave compartida (CBC si no indicas el modo) | no |
-| `/topic` | `/topic [#canal] [nuevo tema]` | Muestra o cambia el tema del canal | sí |
-| `/umode` | `/umode modos` | Cambia tus modos de usuario | sí |
-| `/unalias` | `/unalias nombre` | Elimina un alias | no |
-| `/unban` | `/unban [#canal] máscara` | Quita un ban | sí |
-| `/unignore` | `/unignore máscara` | Deja de ignorar | no |
-| `/unload` | `/unload nombre` | Descarga un plugin | no |
-| `/version` | `/version nick` | Pregunta qué cliente usa un usuario (CTCP VERSION) | sí |
-| `/voice` | `/voice nick [nick…]` | Da voz (+v) | sí |
-| `/who` | `/who máscara\|#canal` | Consulta WHO | sí |
-| `/whois` | `/whois nick` | Información sobre un usuario | sí |
-| `/whowas` | `/whowas nick` | Información sobre un usuario ya desconectado | sí |
+| `/alias` | `/alias [name [expansion]]` | Creates or lists aliases ($1 $2 $1- $* $nick $chan) | no |
+| `/ame` | `/ame action` | Sends an action to every channel of the network | yes |
+| `/amsg` | `/amsg text` | Sends a message to every channel of the network | yes |
+| `/away` | `/away [reason]` | Marks you as away | yes |
+| `/back` | `/back` | Removes the away status | yes |
+| `/ban` | `/ban [#channel] nick\|mask` | Bans a user (by host if it is known) | yes |
+| `/banlist` | `/banlist [#channel]` | Shows the channel's ban list | yes |
+| `/clear` | `/clear` | Clears the current window | no |
+| `/close` | `/close` | Closes the current window | no |
+| `/cs` | `/cs text` | Talks to ChanServ | yes |
+| `/ctcp` | `/ctcp nick COMMAND [args]` | Sends a CTCP request | yes |
+| `/cycle` | `/cycle [#channel]` | Leaves and joins the channel again | yes |
+| `/dcc` | `/dcc send nick file \| chat nick \| get nick \| reject nick \| close n \| list` | File transfers and direct chat (DCC) | no |
+| `/dehop` | `/dehop nick [nick…]` | Removes half-op (-h) | yes |
+| `/delkey` | `/delkey [#channel\|nick]` | Turns off FiSH encryption and deletes the key | no |
+| `/deop` | `/deop nick [nick…]` | Removes operator (-o) | yes |
+| `/devoice` | `/devoice nick [nick…]` | Removes voice (-v) | yes |
+| `/disconnect` | `/disconnect` | Disconnects from the current network | no |
+| `/echo` | `/echo text` | Shows text locally (useful in aliases) | no |
+| `/help` | `/help [command]` | Shows the help of the commands | no |
+| `/history` | `/history [n]` | Asks the server for recent history (draft/chathistory) | yes |
+| `/hop` | `/hop nick [nick…]` | Gives half-op (+h) | yes |
+| `/hs` | `/hs text` | Talks to HostServ | yes |
+| `/ignore` | `/ignore [mask [types]]` | Ignores a user (types: all msg notice ctcp invite joinpart) | no |
+| `/invite` | `/invite nick [#channel]` | Invites a user to a channel | yes |
+| `/join` | `/join #channel[,#other] [key[,key]]` | Joins one or more channels | yes |
+| `/key` | `/key [#channel\|nick]` | Shows whether a conversation is FiSH-encrypted (and the key fingerprint) | no |
+| `/keyx` | `/keyx [nick] [ecb]` | Exchanges a FiSH key with a nick (DH1080); CBC by default | yes |
+| `/kick` | `/kick [#channel] nick [reason]` | Kicks a user from the channel | yes |
+| `/kickban` | `/kickban [#channel] nick [reason]` | Bans and kicks a user | yes |
+| `/lagcheck` | `/lagcheck` | Measures the latency to the server | yes |
+| `/list` | `/list [filter]` | Opens the server's channel list | yes |
+| `/load` | `/load name\|path.py` | Loads a Python plugin | no |
+| `/me` | `/me action` | Sends an action (CTCP ACTION) | no |
+| `/mode` | `/mode [target] modes [args]` | Shows or changes modes | yes |
+| `/monitor` | `/monitor +nick \| -nick \| list \| clear` | Watches when users connect (MONITOR) | yes |
+| `/ms` | `/ms text` | Talks to MemoServ | yes |
+| `/msg` | `/msg target[,target2] text` | Sends a message to one or more recipients | yes |
+| `/names` | `/names [#channel]` | Lists the users of a channel | yes |
+| `/nick` | `/nick new_nick` | Changes your nick | yes |
+| `/notice` | `/notice target text` | Sends a NOTICE | yes |
+| `/ns` | `/ns text` | Talks to NickServ | yes |
+| `/op` | `/op nick [nick…]` | Gives operator (+o) | yes |
+| `/part` | `/part [#channel] [reason]` | Leaves a channel | yes |
+| `/ping` | `/ping nick` | Measures the latency to a user (CTCP PING) | yes |
+| `/plugins` | `/plugins` | Lists the loaded and available plugins | no |
+| `/query` | `/query nick [text]` | Opens a private conversation | yes |
+| `/quit` | `/quit [message]` | Disconnects from the network | no |
+| `/raw` | `/raw LINE` | Sends a line to the server as it is | yes |
+| `/reconnect` | `/reconnect` | Reconnects the current network | no |
+| `/reload` | `/reload name` | Reloads a plugin | no |
+| `/script` | `/script reload \| list \| vars` | Manages the mIRC-style scripts (Alt+R opens the editor) | no |
+| `/server` | `/server [-m] [server [+]port [password]]` | Without arguments it reconnects the current network. With a server it connects as in mIRC: + before the port turns on TLS, and a password user/network@device:password enters that xBNC network | no |
+| `/setkey` | `/setkey [#channel\|nick] [cbc:\|ecb:]key` | Turns on FiSH encryption with a shared key (CBC if no mode is given) | no |
+| `/topic` | `/topic [#channel] [new topic]` | Shows or changes the channel topic | yes |
+| `/umode` | `/umode modes` | Changes your user modes | yes |
+| `/unalias` | `/unalias name` | Removes an alias | no |
+| `/unban` | `/unban [#channel] mask` | Removes a ban | yes |
+| `/unignore` | `/unignore mask` | Stops ignoring | no |
+| `/unload` | `/unload name` | Unloads a plugin | no |
+| `/version` | `/version nick` | Asks which client a user uses (CTCP VERSION) | yes |
+| `/voice` | `/voice nick [nick…]` | Gives voice (+v) | yes |
+| `/who` | `/who mask\|#channel` | WHO query | yes |
+| `/whois` | `/whois nick` | Information about a user | yes |
+| `/whowas` | `/whowas nick` | Information about a user who has already left | yes |
 
-## Nombres alternativos integrados
+## Built-in alternative names
 
-| Alternativo | Equivale a |
+| Alternative | Same as |
 |---|---|
 | `/connect` | `/server` |
 | `/exit` | `/quit` |
@@ -87,40 +89,52 @@ Los comandos que xIRC no conoce se envían tal cual al servidor (por ejemplo `/s
 | `/quote` | `/raw` |
 | `/w` | `/whois` |
 
-## Alias de usuario predefinidos
+## Predefined user aliases
 
-Se pueden cambiar en *Preferencias → Alias* o con `/alias` y `/unalias`.
+Change them in *Preferences → Aliases* or with `/alias` and `/unalias`.
 
-| Alias | Expansión |
+| Alias | Expansion |
 |---|---|
 | `/j` | `/join $*` |
 | `/q` | `/query $*` |
 | `/slap` | `/me slaps $1 around a bit with a large trout` |
 | `/wi` | `/whois $1` |
 
-### Variables en alias
+### Variables in aliases
 
-| Variable | Significado |
+| Variable | Meaning |
 |---|---|
-| `$1` … `$9` | Argumento n-ésimo |
-| `$2-` | Del argumento 2 al final |
-| `$*` | Todos los argumentos |
-| `$nick` | Tu nick actual |
-| `$chan` | Canal/privado actual |
+| `$1` … `$9` | The n-th argument |
+| `$2-` | From argument 2 to the end |
+| `$*` | All the arguments |
+| `$nick` | Your current nick |
+| `$chan` | Current channel or private chat |
 
-Un alias puede ejecutar varios comandos separándolos con un salto de línea (en Preferencias se escribe como `\n`). La anidación de alias está limitada a 5 niveles.
+An alias can run several commands separated by a line break (in Preferences it is written as `\n`). Aliases can be nested up to 5 levels.
 
-## Tipos de ignorado (`/ignore máscara tipos`)
+## Connecting with `/server`, as in mIRC
 
-`all`, `msg`, `notice`, `ctcp`, `invite`, `joinpart`. La máscara admite `*` y `?` (`nick!usuario@host`). Si indicas solo un nick conocido, xIRC ignora su host (`*!*@host`).
-
-## Atajos de teclado en el campo de escritura
-
-| Tecla | Acción |
+| Line | What it does |
 |---|---|
-| Tab | Completar nick, canal o comando (repite para alternar) |
-| ↑ / ↓ | Historial de lo escrito |
-| Ctrl+B / Ctrl+I / Ctrl+U | Negrita / cursiva / subrayado |
-| Ctrl+K | Código de color IRC (añade el número, p. ej. `04`) |
-| Ctrl+O | Quitar formato |
-| Alt+1 … Alt+9 | Ir a la ventana n |
+| `/server` | Reconnects the current network |
+| `/server irc.example.org +6697` | Connects with TLS (the `+` before the port) to a saved network with that server, or creates one with your nick |
+| `/server irc.example.org 6667` | Connects without encryption (no `+`) |
+| `/server bnc.example.com +6697 alice/ExampleNet@xirc:PASSWORD` | Enters the *ExampleNet* network of the xBNC account *alice* as the device *xirc* — the line the xBNC panel gives you |
+| `/server host +6697 password` | Any other server password (PASS) |
+
+The password is kept in the system's secure store, never in the configuration file.
+
+## Ignore types (`/ignore mask types`)
+
+`all`, `msg`, `notice`, `ctcp`, `invite`, `joinpart`. The mask accepts `*` and `?` (`nick!user@host`). If you give only the nick of someone xIRC has seen, it ignores their host (`*!*@host`).
+
+## Keyboard shortcuts in the input box
+
+| Key | Action |
+|---|---|
+| Tab | Complete a nick, channel or command (repeat to cycle) |
+| ↑ / ↓ | History of what you typed |
+| Ctrl+B / Ctrl+I / Ctrl+U | Bold / italic / underline |
+| Ctrl+K | IRC color code (add the number, e.g. `04`) |
+| Ctrl+O | Remove formatting |
+| Alt+1 … Alt+9 | Go to window n |

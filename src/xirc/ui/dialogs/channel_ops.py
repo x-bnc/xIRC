@@ -5,12 +5,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
-from ...i18n import _
+from ...i18n import N_, _
 
-FLAG_MODES = [("i", "Solo por invitación (+i)"), ("m", "Moderado: solo hablan los que tienen voz (+m)"),
-              ("n", "Sin mensajes desde fuera del canal (+n)"), ("t", "Solo los operadores cambian el tema (+t)"),
-              ("s", "Secreto (+s)"), ("p", "Privado (+p)")]
-LIST_MODES = [("b", "Bans"), ("e", "Excepciones"), ("I", "Invitaciones")]
+FLAG_MODES = [("i", N_("Solo por invitación (+i)")), ("m", N_("Moderado: solo hablan los que tienen voz (+m)")),
+              ("n", N_("Sin mensajes desde fuera del canal (+n)")), ("t", N_("Solo los operadores cambian el tema (+t)")),
+              ("s", N_("Secreto (+s)")), ("p", N_("Privado (+p)"))]
+LIST_MODES = [("b", N_("Bans")), ("e", N_("Excepciones")), ("I", N_("Invitaciones"))]
 
 
 class ChannelOpsDialog(QDialog):
@@ -20,13 +20,13 @@ class ChannelOpsDialog(QDialog):
         self.nid, self.key = network_id, key
         buf = window.buffers[(network_id, key)]
         self.chan = buf.name
-        self.setWindowTitle(f"Opciones de {self.chan} — xIRC")
+        self.setWindowTitle(_('Opciones de {chan} — xIRC').format(chan=self.chan))
         self.resize(720, 520)
         self.lists: dict[str, QTableWidget] = {}
         tabs = QTabWidget()
         tabs.addTab(self._modes_tab(buf), _("Modos y tema"))
         for mode, label in LIST_MODES:
-            tabs.addTab(self._list_tab(mode), label)
+            tabs.addTab(self._list_tab(mode), _(label))
         close = QPushButton(_("Cerrar"))
         close.clicked.connect(self.accept)
         lay = QVBoxLayout(self)
@@ -55,7 +55,7 @@ class ChannelOpsDialog(QDialog):
         params = buf.modes.split()[1:] if buf.modes else []
         self.flags = {}
         for m, label in FLAG_MODES:
-            c = QCheckBox(label)
+            c = QCheckBox(_(label))
             c.setChecked(m in current)
             self.flags[m] = c
             f.addRow("", c)
@@ -159,7 +159,7 @@ class ChannelOpsDialog(QDialog):
         masks = [t.item(r, 0).text() for r in rows]
         if not masks:
             return
-        if len(masks) > 3 and QMessageBox.question(self, _("xIRC"), f"¿Quitar {len(masks)} entradas?") != QMessageBox.Yes:
+        if len(masks) > 3 and QMessageBox.question(self, _("xIRC"), _('¿Quitar {n_masks} entradas?').format(n_masks=len(masks))) != QMessageBox.Yes:
             return
         per = 3
         for i in range(0, len(masks), per):

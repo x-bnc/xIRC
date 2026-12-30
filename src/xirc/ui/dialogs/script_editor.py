@@ -114,14 +114,14 @@ class ScriptEditor(QDialog):
         if not name or self.engine.directory is None:
             return
         if self.current and self.editor.document().isModified() and self.current.name != name:
-            if QMessageBox.question(self, _("xIRC"), f"¿Guardar los cambios de {self.current.name}?") == QMessageBox.Yes:
+            if QMessageBox.question(self, _("xIRC"), _('¿Guardar los cambios de {name}?').format(name=self.current.name)) == QMessageBox.Yes:
                 self._write()
         self.current = self.engine.directory / name
         try:
             self.editor.setPlainText(self.current.read_text(encoding="utf-8"))
         except OSError as exc:
             self.editor.setPlainText("")
-            self.status.setText(f"No se pudo leer: {exc}")
+            self.status.setText(_('No se pudo leer: {exc}').format(exc=exc))
         self.editor.document().setModified(False)
         self._check()
 
@@ -133,7 +133,7 @@ class ScriptEditor(QDialog):
             self.editor.document().setModified(False)
             return True
         except OSError as exc:
-            QMessageBox.warning(self, _("xIRC"), f"No se pudo guardar: {exc}")
+            QMessageBox.warning(self, _("xIRC"), _('No se pudo guardar: {exc}').format(exc=exc))
             return False
 
     def _check(self) -> list[str]:
@@ -141,18 +141,18 @@ class ScriptEditor(QDialog):
         if sc.errors:
             self.status.setText("⚠ " + " · ".join(sc.errors[:3]))
         else:
-            self.status.setText(f"Correcto: {len(sc.aliases)} alias y {len(sc.events)} eventos")
+            self.status.setText(_('Correcto: {n_aliases} alias y {n_events} eventos').format(n_aliases=len(sc.aliases), n_events=len(sc.events)))
         return sc.errors
 
     def _save(self) -> None:
         errors = self._check()
-        if errors and QMessageBox.question(self, _("xIRC"), "El script tiene errores:\n\n" + "\n".join(errors[:8]) +
-                                           "\n\n¿Guardarlo igualmente? Las partes con errores no se cargarán.") \
+        if errors and QMessageBox.question(self, _("xIRC"), _("El script tiene errores:\n\n") + "\n".join(errors[:8]) +
+                                           _("\n\n¿Guardarlo igualmente? Las partes con errores no se cargarán.")) \
                 != QMessageBox.Yes:
             return
         if self._write():
             self.win.manager.reload_scripts()
-            self.status.setText(self.status.text() + " — guardado y aplicado")
+            self.status.setText(self.status.text() + _(" — guardado y aplicado"))
 
     def _new(self) -> None:
         name, ok = QInputDialog.getText(self, _("xIRC"), _("Nombre del archivo:"), text="mis_scripts.xrc")
@@ -164,13 +164,13 @@ class ScriptEditor(QDialog):
             return
         p = self.engine.directory / name
         if not p.exists():
-            p.write_text("; Nuevo script de xIRC\n", encoding="utf-8")
+            p.write_text(_("; Nuevo script de xIRC\n"), encoding="utf-8")
         self._refresh_files(name)
 
     def _delete(self) -> None:
         if not self.current:
             return
-        if QMessageBox.question(self, _("xIRC"), f"¿Eliminar {self.current.name}? No se puede deshacer.") != QMessageBox.Yes:
+        if QMessageBox.question(self, _("xIRC"), _('¿Eliminar {name}? No se puede deshacer.').format(name=self.current.name)) != QMessageBox.Yes:
             return
         self.current.unlink(missing_ok=True)
         self.current = None

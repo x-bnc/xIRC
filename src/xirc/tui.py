@@ -18,6 +18,7 @@ from .core.commands import COMMANDS
 from .core.manager import Manager
 from .core.session import ACTIVE, SERVER
 from .protocol import formatting
+from .i18n import _
 
 MAX_LINES = 2000
 
@@ -47,7 +48,7 @@ class TuiApp:
         self.history: list[str] = []
         self.hpos = -1
         self.running = True
-        self.status = "xIRC en modo terminal · /help para ver los comandos · Ctrl+C para salir"
+        self.status = _("xIRC en modo terminal · /help para ver los comandos · Ctrl+C para salir")
 
     # ------------------------------------------------------------ buffers
     def buf(self, nid: str, key: str, name: str | None = None) -> TBuffer:
@@ -103,8 +104,7 @@ class TuiApp:
         elif isinstance(e, ev.CoreError):
             self.status = e.message
         elif isinstance(e, ev.CertificateUntrusted):
-            self.status = (f"Certificado no verificado de {e.host}:{e.port} ({e.fingerprint[:23]}…). "
-                           f"Escribe /trustcert para confiar en él")
+            self.status = (_('Certificado no verificado de {host}:{port} ({x}…). Escribe /trustcert para confiar en él').format(host=e.host, port=e.port, x=e.fingerprint[:23]))
             self._pending_cert = e
 
     # -------------------------------------------------------------- input
@@ -118,12 +118,12 @@ class TuiApp:
         if text.startswith("/connect ") or text.strip() == "/networks":
             if text.strip() == "/networks":
                 for n in self.manager.config.networks:
-                    self.status = "Redes: " + ", ".join(x.name for x in self.manager.config.networks)
+                    self.status = _("Redes: ") + ", ".join(x.name for x in self.manager.config.networks)
                 return
             name = text.split(" ", 1)[1].strip().lower()
             net = next((n for n in self.manager.config.networks if n.name.lower() == name), None)
             if net is None:
-                self.status = f"No existe la red {name} (usa /networks)"
+                self.status = _('No existe la red {name} (usa /networks)').format(name=name)
                 return
             self.buf(net.id, SERVER)
             self.current = next(i for i, x in enumerate(self.buffers) if x.network_id == net.id and x.key == SERVER)
@@ -133,7 +133,7 @@ class TuiApp:
             self.running = False
             return
         if b is None:
-            self.status = "Conéctate primero: /connect <red> (lista con /networks)"
+            self.status = _("Conéctate primero: /connect <red> (lista con /networks)")
             return
         self.manager.execute(b.network_id, b.key, text)
 
@@ -158,7 +158,7 @@ class TuiApp:
         scr.erase()
         h, w = scr.getmaxyx()
         if h < 6 or w < 30:
-            scr.addstr(0, 0, "Ventana demasiado pequeña")
+            scr.addstr(0, 0, _("Ventana demasiado pequeña"))
             scr.refresh()
             return
         side = min(24, w // 4)
@@ -270,7 +270,7 @@ class TuiApp:
                 self.buf(n.id, SERVER)
                 self.manager.connect(n.id)
         if not self.buffers:
-            self.status = "Ninguna red se conecta sola: escribe /networks y luego /connect <red>"
+            self.status = _("Ninguna red se conecta sola: escribe /networks y luego /connect <red>")
         while self.running:
             while True:
                 try:

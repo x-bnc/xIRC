@@ -1,0 +1,9 @@
+xIRC portable edition / Edición portable de xIRC
+
+EN: This file makes xIRC keep its settings, history and logs in the "xirc-data" folder next to it, so you can
+carry it on a USB stick or use it without installing anything. Delete this file to use your user profile instead.
+Saved passwords still go to the Windows Credential Manager of the computer you use it on.
+
+ES: Este archivo hace que xIRC guarde su configuración, historial y registros en la carpeta «xirc-data» junto a
+él, para llevarlo en una memoria USB o usarlo sin instalar nada. Bórralo para usar tu perfil de usuario.
+Las contraseñas guardadas siguen yendo al Administrador de credenciales de Windows del equipo donde lo uses.

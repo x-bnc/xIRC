@@ -1,8 +1,8 @@
 """Side panels: network/channel tree, user list and chat view widgets."""
 from __future__ import annotations
 
-from PySide6.QtCore import QMimeData, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QMimeData, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QIcon, QPainter, QPixmap, QPolygonF
 from PySide6.QtWidgets import (QAbstractItemView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QStyle,
                                QStyledItemDelegate, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -10,7 +10,7 @@ from ..core.events import BufferKind, ConnState, UserEntry
 from ..protocol.isupport import ISupport
 from .buffers import ACTIVITY_EVENT, ACTIVITY_HIGHLIGHT, ACTIVITY_MESSAGE, Buffer
 from .theme import Colors
-from ..i18n import _
+from ..i18n import N_, _
 
 ROLE_ID = Qt.UserRole + 1
 ROLE_UNREAD = Qt.UserRole + 3    # (unread count, highlighted)
@@ -39,7 +39,10 @@ def accessible_label(name: str, unread: int, mention: bool) -> str:
     return text + (_(", con mención") if mention else "")
 
 
-RANK_NAMES = {"~": "fundador", "&": "administrador", "@": "operador", "%": "semi-operador", "+": "con voz"}
+RANK_NAMES = {"~": N_("fundador"), "&": N_("administrador"), "@": N_("operador"), "%": N_("semi-operador"), "+": N_("con voz")}
+
+
+CHEVRON_X = 13       # centre of the fold arrow of a network, from the row's left edge
 
 
 class NetworkDelegate(QStyledItemDelegate):
@@ -66,6 +69,10 @@ class NetworkDelegate(QStyledItemDelegate):
         top = not index.parent().isValid()
         selected = bool(option.state & QStyle.State_Selected)
         hovered = bool(option.state & QStyle.State_MouseOver)
+        if top and not selected and not self.tree.isExpanded(index):
+            cur = self.tree.currentItem()        # you are in one of the windows of this folded network
+            selected = bool(cur is not None and cur.parent() is not None
+                            and cur.parent() is self.tree.itemFromIndex(index))
         row = QRectF(r.adjusted(6, 1, -6, -1))
         if selected or hovered:
             painter.setPen(Qt.NoPen)
@@ -78,19 +85,71 @@ class NetworkDelegate(QStyledItemDelegate):
         text = index.data(Qt.DisplayRole) or ""
         font = QFont(option.font)
         if top:
-            dot = index.data(Qt.UserRole + 5) or "#7c8799"
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor(dot))
             cy = r.center().y() + 3
-            painter.drawEllipse(QRectF(r.left() + 14, cy - 3.5, 7, 7))
-            font.setPointSizeF(max(7.0, font.pointSizeF() * 0.85))
+            # fold arrow: ▾ open, ▸ folded (click it, double-click the row, or ←/→)
+            expanded = self.tree.isExpanded(index)
+            ax, half = r.left() + CHEVRON_X, 3.5
+            arrow = QPolygonF([QPointF(ax - half, cy - half / 2), QPointF(ax + half, cy - half / 2),
+                               QPointF(ax, cy + half * 0.75)] if expanded else
+                              [QPointF(ax - half / 2, cy - half), QPointF(ax - half / 2, cy + half),
+                               QPointF(ax + half * 0.75, cy)])
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(c.text if hovered or selected else c.muted))
+            painter.drawPolygon(arrow)
+            dot = index.data(Qt.UserRole + 5) or "#7c8799"
+            painter.setBrush(QColor(dot))
+            painter.drawEllipse(QRectF(r.left() + 24, cy - 3.5, 7, 7))
             font.setBold(True)
-            font.setLetterSpacing(QFont.PercentageSpacing, 106)
+            # folded: one badge with the unread messages of all its windows (red if one mentions you)
+            badge = None
+            if not expanded:
+                unread, hl = self.tree.folded_unread(index)
+                if unread:
+                    bf = QFont(option.font)
+                    bf.setPointSizeF(max(7.0, bf.pointSizeF() * 0.82))
+                    bf.setBold(True)
+                    label = str(unread) if unread < 1000 else "999+"
+                    bfm = QFontMetrics(bf)
+                    bw = max(bfm.horizontalAdvance(label) + 12, bfm.height() + 4)
+                    bh = bfm.height() + 2
+                    badge = (QRectF(row.right() - bw - 6, cy - bh / 2, bw, bh), label, hl, bf)
+            nid = (index.data(ROLE_ID) or ("", ""))[0]
+            pill = ""
+            if self.tree.is_xbnc(nid):
+                pill = "xBNC"
+                if text.endswith(" (xBNC)"):
+                    text = text[:-7]          # the badge says it; the name stays as you wrote it
+            pill_w = 0
+            if pill:
+                pf = QFont(option.font)
+                pf.setPointSizeF(max(6.5, pf.pointSizeF() * 0.72))
+                pf.setBold(True)
+                pfm = QFontMetrics(pf)
+                pill_w = pfm.horizontalAdvance(pill) + 10
             painter.setFont(font)
             painter.setPen(QColor(c.text if selected else c.muted))
-            tr = QRect(r.left() + 28, r.top() + 6, r.width() - 36, r.height() - 6)
-            painter.drawText(tr, Qt.AlignVCenter | Qt.AlignLeft,
-                             QFontMetrics(font).elidedText(text.upper(), Qt.ElideRight, tr.width()))
+            badge_room = int(badge[0].width()) + 12 if badge else 0
+            tr = QRect(r.left() + 38, r.top() + 6, r.width() - 46 - (pill_w + 6 if pill else 0) - badge_room,
+                       r.height() - 6)
+            shown = QFontMetrics(font).elidedText(text, Qt.ElideRight, tr.width())
+            painter.drawText(tr, Qt.AlignVCenter | Qt.AlignLeft, shown)
+            if pill:
+                x = tr.left() + QFontMetrics(font).horizontalAdvance(shown) + 6
+                ph = pfm.height() + 2
+                pr = QRectF(x, tr.center().y() - ph / 2 + 1, pill_w, ph)
+                painter.setPen(QColor(c.accent))
+                painter.setBrush(Qt.NoBrush)
+                painter.drawRoundedRect(pr, ph / 2, ph / 2)
+                painter.setFont(pf)
+                painter.drawText(pr, Qt.AlignCenter, pill)
+            if badge:
+                br, label, hl, bf = badge
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(QColor(c.error if hl else c.accent))
+                painter.drawRoundedRect(br, br.height() / 2, br.height() / 2)
+                painter.setFont(bf)
+                painter.setPen(QColor("#ffffff" if hl else c.accent_text))
+                painter.drawText(br, Qt.AlignCenter, label)
             painter.restore()
             return
         unread, hl = index.data(ROLE_UNREAD) or (0, False)
@@ -132,6 +191,7 @@ class NetworkDelegate(QStyledItemDelegate):
 class NetworkTree(QTreeWidget):
     buffer_selected = Signal(str, str)        # network_id, key
     context_requested = Signal(str, str, object)  # network_id, key, global pos
+    folding_changed = Signal()                # a network was folded or unfolded (to remember it)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -147,10 +207,68 @@ class NetworkTree(QTreeWidget):
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._ctx)
         self.currentItemChanged.connect(self._changed)
+        # after folding, the list may point at the network while you are still in one of its channels:
+        # a click on it must still take you to the server window
+        self.itemClicked.connect(lambda it, _col: self._changed(it, None))
         self.items: dict[tuple[str, str], QTreeWidgetItem] = {}
         self.colors: Colors | None = None
         self._suspend = False
+        self.is_xbnc = lambda nid: False          # set by the main window: draws an "xBNC" badge on the entry
+        self.folded: set[str] = set()             # networks shown folded (their windows hidden)
+        self.itemExpanded.connect(lambda it: self._folding(it, False))
+        self.itemCollapsed.connect(lambda it: self._folding(it, True))
 
+    # ------------------------------------------------------------ folding
+    def _folding(self, item: QTreeWidgetItem, folded: bool) -> None:
+        if item.parent() is not None:
+            return
+        nid = item.data(0, ROLE_ID)[0]
+        if (nid in self.folded) != folded:
+            (self.folded.add if folded else self.folded.discard)(nid)
+            self._update_accessible(item)
+            self.folding_changed.emit()
+
+    def set_folded(self, nid: str, folded: bool) -> None:
+        """Fold or unfold a network. The window you are in stays the one you are in."""
+        item = self.items.get((nid, ""))
+        if item is None or item.isExpanded() == (not folded):
+            return
+        self._suspend = True                     # Qt moves the current item to the network: not a switch
+        try:
+            item.setExpanded(not folded)
+        finally:
+            self._suspend = False
+
+    def set_all_folded(self, folded: bool) -> None:
+        for i in range(self.topLevelItemCount()):
+            self.set_folded(self.topLevelItem(i).data(0, ROLE_ID)[0], folded)
+
+    def folded_unread(self, index) -> tuple[int, bool]:
+        """Unread messages of a network's windows, and whether one mentions you."""
+        item = self.itemFromIndex(index)
+        total, hl = 0, False
+        for j in range(item.childCount() if item else 0):
+            n, h = item.child(j).data(0, ROLE_UNREAD) or (0, False)
+            total += n
+            hl = hl or h
+        return total, hl
+
+    def _update_accessible(self, item: QTreeWidgetItem) -> None:
+        name = item.text(0)
+        if not item.isExpanded():
+            unread, hl = self.folded_unread(self.indexFromItem(item))
+            item.setData(0, Qt.AccessibleTextRole, accessible_label(_('{name}, plegada').format(name=name), unread, hl))
+        else:
+            item.setData(0, Qt.AccessibleTextRole, name)
+
+    def mousePressEvent(self, event) -> None:
+        item = self.itemAt(event.position().toPoint())
+        if (item is not None and item.parent() is None and event.button() == Qt.LeftButton
+                and event.position().x() < self.visualItemRect(item).left() + CHEVRON_X + 10):
+            self.set_folded(item.data(0, ROLE_ID)[0], item.isExpanded())   # the arrow: fold, do not open
+            event.accept()
+            return
+        super().mousePressEvent(event)
     def _ctx(self, pos) -> None:
         item = self.itemAt(pos)
         if item:
@@ -172,7 +290,7 @@ class NetworkTree(QTreeWidget):
             item.setFont(0, f)
             item.setData(0, Qt.UserRole + 5, STATE_COLORS[ConnState.DISCONNECTED])
             self.addTopLevelItem(item)
-            item.setExpanded(True)
+            item.setExpanded(nid not in self.folded)
             self.items[(nid, "")] = item
         return item
 
@@ -186,7 +304,8 @@ class NetworkTree(QTreeWidget):
             parent.addChild(item)
         self.refresh(buf, favorite)
         self.sort_children(parent)
-        parent.setExpanded(True)
+        if not parent.isExpanded():
+            self._update_accessible(parent)      # a folded network stays folded; its badge counts the new window
         return item
 
     def sort_children(self, parent: QTreeWidgetItem) -> None:
@@ -199,7 +318,12 @@ class NetworkTree(QTreeWidget):
         children.sort(key=key)
         parent.addChildren(children)
         if cur is not None:
-            self.setCurrentItem(cur)
+            hidden = cur.parent() is not None and not cur.parent().isExpanded()
+            self.setAutoScroll(not hidden)       # scrolling to a window would unfold its folded network
+            try:
+                self.setCurrentItem(cur)
+            finally:
+                self.setAutoScroll(True)
         self._suspend = False
 
     def refresh(self, buf: Buffer, favorite: bool) -> None:
@@ -224,6 +348,10 @@ class NetworkTree(QTreeWidget):
             item.setData(0, ROLE_UNREAD, (unread, activity >= ACTIVITY_HIGHLIGHT))
             item.setData(0, Qt.AccessibleTextRole, accessible_label(item.text(0), unread, activity >= ACTIVITY_HIGHLIGHT))
             self._paint(item, activity)
+            parent = item.parent()
+            if parent is not None and not parent.isExpanded():
+                self._update_accessible(parent)
+                self.viewport().update(self.visualItemRect(parent))     # its badge
 
     def _paint(self, item: QTreeWidgetItem, activity: int) -> None:
         c = self.colors
@@ -264,19 +392,26 @@ class NetworkTree(QTreeWidget):
     def select(self, nid: str, key: str) -> None:
         item = self.items.get((nid, key))
         if item and self.currentItem() is not item:
+            parent = item.parent()
+            if parent is not None and not parent.isExpanded():
+                self.set_folded(nid, False)      # you went to one of its windows (a mention, Alt+A…): show it
             self.setCurrentItem(item)
 
-    def ordered(self) -> list[tuple[str, str]]:
+    def ordered(self, visible_only: bool = False) -> list[tuple[str, str]]:
+        """Every window in the order of the list; with *visible_only*, the windows of folded networks are
+        left out (Ctrl+PgDown and Alt+1…9 go through what you see)."""
         out = []
         for i in range(self.topLevelItemCount()):
             top = self.topLevelItem(i)
             out.append(top.data(0, ROLE_ID))
+            if visible_only and not top.isExpanded():
+                continue
             for j in range(top.childCount()):
                 out.append(top.child(j).data(0, ROLE_ID))
         return out
 
 
-RANK_GROUPS = (("~&@", "Operadores"), ("%", "Semi-operadores"), ("+", "Con voz"), ("", "Usuarios"))
+RANK_GROUPS = (("~&@", N_("Operadores")), ("%", N_("Semi-operadores")), ("+", N_("Con voz")), ("", N_("Usuarios")))
 
 
 def rank_group(sym: str) -> str:
@@ -416,11 +551,11 @@ class UserList(QWidget):
             if u.realname:
                 tip.append(u.realname)
             if u.account:
-                tip.append(f"cuenta: {u.account}")
+                tip.append(_("cuenta: {account}").format(account=u.account))
             if u.prefixes:
                 tip.append("privilegios: " + u.prefixes)
             if u.away:
-                tip.append("ausente")
+                tip.append(_("ausente"))
             item.setToolTip("\n".join(tip))
             if c:
                 color = self.prefix_colors.get(sym) if sym else None
@@ -435,7 +570,13 @@ class UserList(QWidget):
             self.list.addItem(item)
             if u.nick in selected:
                 item.setSelected(True)
-        self.header.setText((f"{len(users)} usuarios · {ops} ops" if users else "").upper())
+        if users:
+            n = len(users)
+            text = (_("1 usuario") if n == 1 else _("{n} usuarios").format(n=n)) + " · " + \
+                (_("1 op") if ops == 1 else _("{n} ops").format(n=ops))
+        else:
+            text = ""
+        self.header.setText(text.upper())
         self._apply_filter()
         self.list.setUpdatesEnabled(True)
 

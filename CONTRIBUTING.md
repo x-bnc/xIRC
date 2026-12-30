@@ -1,8 +1,14 @@
-# Cómo contribuir
+# Contributing
 
-¡Gracias por ayudar a mejorar xIRC!
+**English** · [Español](CONTRIBUTING.es.md)
 
-## Preparar el entorno
+Thank you for helping to improve xIRC!
+
+**Author:** y2k · © 2026 Luis P. (y2k) · GPL-3.0-or-later. Every contribution is reviewed by the author before
+it goes in; it is published under the project's license, and you keep the credit for it in the history of the
+repository.
+
+## Setting up
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
@@ -11,30 +17,33 @@ pip install -e .
 QT_QPA_PLATFORM=offscreen python -m pytest
 ```
 
-## Normas
+## Rules
 
-1. **Nada simulado**: no se aceptan botones, opciones o comandos sin funcionalidad real.
-2. **Pruebas obligatorias**: toda corrección o función nueva incluye pruebas. El protocolo se prueba contra
-   `tests/fake_server.py`; amplíalo si necesitas una respuesta nueva del servidor. Cubre también los casos
-   de error, no solo el escenario ideal.
-3. **Separación de capas**: `protocol/` no hace E/S; `core/` no importa Qt; `ui/` solo usa eventos y el
-   `Manager`. Consulta [ARCHITECTURE.md](ARCHITECTURE.md).
-4. **Seguridad**: nunca registres contraseñas; valida todo dato que vaya al servidor; escapa todo lo que se
-   muestre. No añadas opciones que desactiven la verificación TLS.
-5. **Errores visibles**: no captures excepciones sin informar al usuario o al registro.
-6. **Documentación al día**: si cambias comandos, ejecuta `python scripts/gen_command_docs.py`; si cambias
-   opciones, actualiza `docs/CONFIGURATION.md`; anota los cambios en `CHANGELOG.md`.
-7. **Estilo**: PEP 8, líneas de hasta 120 caracteres, anotaciones de tipos, nombres en inglés en el código y
-   textos de la interfaz en español.
+1. **Nothing fake**: buttons, options or commands without a real function are not accepted.
+2. **Tests are required**: every fix or new feature comes with tests. The protocol is tested against
+   `tests/fake_server.py`; extend it if you need a new server reply. Cover the error cases too, not only the
+   ideal scenario.
+3. **Layer separation**: `protocol/` does no I/O; `core/` does not import Qt; `ui/` only uses events and the
+   `Manager`. See [ARCHITECTURE.md](ARCHITECTURE.md).
+4. **Security**: never log passwords; validate any data that goes to the server; escape everything that is
+   shown. Do not add options that turn TLS verification off.
+5. **Visible errors**: do not catch exceptions without telling the user or the log.
+6. **Up-to-date documentation**: English is the main language and Spanish the second; change both versions
+   (`X.md` and `X.es.md`, `docs/X.md` and `docs/es/X.md`). If you change commands, run
+   `python scripts/gen_command_docs.py`; if you change options, update `docs/CONFIGURATION.md`; note the changes
+   in `CHANGELOG.md` and `CHANGELOG.es.md`. `python scripts/check_links.py` checks the links.
+7. **Translations**: interface texts are written in Spanish inside `_()`; run `python scripts/i18n_extract.py`
+   and complete `src/xirc/locales/en.json` (see [docs/TRANSLATING.md](docs/TRANSLATING.md)).
+8. **Style**: PEP 8, lines of up to 120 characters, type annotations, English names in the code.
 
-## Flujo
+## Workflow
 
-1. Crea una rama desde `main`.
-2. Haz commits pequeños con mensajes descriptivos.
-3. Asegúrate de que `python -m pytest` pasa en Linux (y, si puedes, en Windows/macOS).
-4. Abre una *pull request* explicando el qué y el porqué.
+1. Create a branch from `main`.
+2. Make small commits with descriptive messages.
+3. Make sure `python -m pytest` passes on Linux (and, if you can, on Windows/macOS).
+4. Open a pull request explaining what and why.
 
-## Versionado
+## Versioning
 
-Versionado semántico: `MAYOR.MENOR.PARCHE`. La versión está en `src/xirc/__init__.py`, `pyproject.toml` y los
-archivos de `packaging/`; cámbiala en todos a la vez.
+Semantic versioning: `MAJOR.MINOR.PATCH`. The version is in `src/xirc/__init__.py`, `pyproject.toml` and the
+files in `packaging/`; change it in all of them at once.
