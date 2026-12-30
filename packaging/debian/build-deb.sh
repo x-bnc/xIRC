@@ -14,6 +14,7 @@ PY="${PYTHON:-python3}"
 [ -n "$(ls dist/xirc-$VERSION-*.whl 2>/dev/null)" ] || SKIP_TESTS=1 sh scripts/build.sh
 
 "$PY" -m venv --copies "$STAGE/opt/xirc"
+"$STAGE/opt/xirc/bin/python" -m pip install --no-cache-dir --upgrade pip     # Ubuntu 22.04 brings pip 22.0
 "$STAGE/opt/xirc/bin/python" -m pip install --no-cache-dir -r requirements.txt
 "$STAGE/opt/xirc/bin/python" -m pip install --no-cache-dir --no-deps dist/xirc-$VERSION-*.whl
 # the venv was created in a temporary folder: fix the paths in its scripts

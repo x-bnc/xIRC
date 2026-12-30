@@ -13,6 +13,12 @@ rm -rf build dist src/*.egg-info
 # shown in Help → What's new (English, plus the Spanish copy)
 cp CHANGELOG.md src/xirc/resources/CHANGELOG.md
 cp CHANGELOG.es.md src/xirc/resources/CHANGELOG.es.md
-"$PY" -m pip wheel --no-deps --no-build-isolation -w dist . >/dev/null 2>&1 || "$PY" -m pip wheel --no-deps -w dist .
-if "$PY" -c "import build" 2>/dev/null; then "$PY" -m build --sdist --no-isolation -o dist .; fi
+# The wheel and the sdist, each in a clean temporary environment with the setuptools and wheel that
+# pyproject.toml asks for (they are not installed with every Python: 3.12 has neither). Needs the "build" package
+# (requirements-dev.txt); any error stops here.
+if ! "$PY" -c "import build" 2>/dev/null; then
+  echo "error: the 'build' package is missing: $PY -m pip install -r requirements-dev.txt" >&2
+  exit 1
+fi
+"$PY" -m build --sdist --wheel -o dist .
 ls -l dist

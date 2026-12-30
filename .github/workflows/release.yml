@@ -72,7 +72,7 @@ jobs:
         run: |
           python -m venv /tmp/wheel-test
           /tmp/wheel-test/bin/pip install dist/xirc-"$VERSION"-py3-none-any.whl
-          [ "$(/tmp/wheel-test/bin/xirc --version)" = "xIRC $VERSION" ]
+          case "$(/tmp/wheel-test/bin/xirc --version)" in "xIRC $VERSION "*) ;; *) echo "::error::wrong --version"; exit 1 ;; esac
           /tmp/wheel-test/bin/xirc --self-test
       - name: Linux — .deb (with the system Python, so its dependency exists on the target system)
         if: runner.os == 'Linux'
@@ -81,7 +81,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y ./dist/xirc_"$VERSION"_*.deb
-          [ "$(xirc --version)" = "xIRC $VERSION" ]
+          case "$(xirc --version)" in "xIRC $VERSION "*) ;; *) echo "::error::wrong --version"; exit 1 ;; esac
           xirc --self-test
           sudo apt-get remove -y xirc
       - name: Linux — standalone executable
