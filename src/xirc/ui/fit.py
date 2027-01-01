@@ -3,7 +3,7 @@ and what does not fit scrolls instead of being squashed."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QApplication, QDialog, QFrame, QScrollArea, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QFrame, QLabel, QScrollArea, QWidget
 
 SCREEN_MARGIN = 48          # room left for the title bar and the desktop's panels
 
@@ -30,6 +30,31 @@ class FitScrollArea(QScrollArea):
         w = self.widget()
         width = w.minimumSizeHint().width() if w is not None else 200
         return QSize(width, 120)
+
+
+class WrapLabel(QLabel):
+    """A wrapped label that always keeps the height its text needs at its width. Qt's layouts only use the
+    label's minimum size, which ignores wrapping: with little room (a short window, a larger system font, a
+    long path in the text) the label was squashed and its last lines were cut. Here the minimum height follows
+    the text and the width, so the layout shrinks something else (a list) or the window grows instead."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        self.setWordWrap(True)
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self._keep_height()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._keep_height()
+
+    def _keep_height(self) -> None:
+        width = self.width() if self.isVisible() else self.sizeHint().width()
+        need = self.heightForWidth(width) if self.text() else 0
+        if need >= 0 and need != self.minimumHeight():
+            self.setMinimumHeight(need)
 
 
 def fit_window(widget: QWidget) -> None:

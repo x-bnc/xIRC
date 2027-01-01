@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog
 
 from ...core import importers
 from ...i18n import _
+from ..fit import WrapLabel, fit_window
 
 
 class ImportOtherDialog(QDialog):
@@ -33,8 +34,7 @@ class ImportOtherDialog(QDialog):
         form.addRow(_("Carpeta de su configuración:"), row)
         self.list = QListWidget()
         self.list.setAccessibleName(_("Redes que se importarán"))
-        self.info = QLabel()
-        self.info.setWordWrap(True)
+        self.info = WrapLabel()
         self.info.setObjectName("muted")
         self.bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.bb.button(QDialogButtonBox.Ok).setText(_("Importar"))
@@ -74,6 +74,7 @@ class ImportOtherDialog(QDialog):
             self.result_data = None
             self.list.clear()
             self.info.setText(_("No se pudo leer {path}: {x}").format(path=folder, x=exc))
+            fit_window(self)
             self.bb.button(QDialogButtonBox.Ok).setEnabled(False)
             return
         have = {(n.name.lower(), n.servers[0].host.lower()) for n in self.win.manager.config.networks if n.servers}
@@ -101,6 +102,7 @@ class ImportOtherDialog(QDialog):
             parts.insert(0, _("No hay redes de {program} en esa carpeta.").format(program=self.result_data.source))
         parts.append(_("Las contraseñas que encuentre se guardan en el almacén de contraseñas del sistema."))
         self.info.setText(" ".join(p if p.endswith((".", "!", "?", "…")) else p + "." for p in parts))
+        fit_window(self)                 # a longer text: the window grows instead of cutting it
         self.bb.button(QDialogButtonBox.Ok).setEnabled(bool(self.result_data.networks or self.result_data.aliases))
 
     def _apply(self) -> None:

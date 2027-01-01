@@ -64,6 +64,8 @@ Una interfaz más amigable: xIRC te dice qué puedes hacer en cada paso.
 - Los campos, desplegables, botones y casillas nunca quedan más bajos de lo que necesita su texto, así que lo que
   llevan escrito nunca se corta; una ventana crece al abrir **Más opciones** y se desplaza si la pantalla es
   pequeña. Una prueba abre todas las ventanas, con todas las opciones a la vista, y lo comprueba.
+- **Importar de otro cliente IRC:** un mensaje largo (como la ruta de la carpeta de configuración en Windows) se
+  ve entero; la ventana crece en lugar de cortar sus últimas líneas.
 - El mensaje de salida es `xIRC v1.1.0 - https://irc.xbnc.org` salvo que escribas el tuyo (*Preferencias →
   Conversación*); el antiguo `xIRC` por defecto pasa a ser el nuevo.
 - Un `server-time` sin zona horaria ya no rompe el orden de los mensajes (se lee como UTC).

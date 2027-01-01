@@ -60,6 +60,8 @@ A friendlier interface: xIRC now says what you can do at each step.
 - Fields, drop-down lists, buttons and check boxes never get lower than their text needs, so what is written in
   them is never cut; a window grows when **More options** opens, and scrolls when the screen is too small. A test
   opens every window, with every option visible, and checks it.
+- **Import from another IRC client:** a long message (such as the path of the configuration folder on Windows)
+  is shown whole; the window grows instead of cutting its last lines.
 - The quit message is `xIRC v1.1.0 - https://irc.xbnc.org` unless you write your own (*Preferences →
   Conversation*); the old default `xIRC` becomes the new one.
 - A `server-time` without a time zone no longer breaks the order of the messages (it is read as UTC).

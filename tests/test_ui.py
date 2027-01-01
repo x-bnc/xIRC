@@ -1047,7 +1047,7 @@ def test_plugins_update_themselves_from_the_catalog(env, tmp_path):
     wait_until(lambda: "dados" in host.plugins)
     site = tmp_path / "site"
     site.mkdir()
-    (site / "dados.lua").write_text(new, encoding="utf-8")
+    (site / "dados.lua").write_bytes(new.encode())          # the same bytes as its sha256 (no CRLF on Windows)
     (site / "index.json").write_text(json.dumps({"catalog": 1, "plugins": [
         {"id": "dados", "version": "1.1", "language": "lua", "url": "dados.lua", "permissions": ["commands"],
          "sha256": hashlib.sha256(new.encode()).hexdigest()}]}), encoding="utf-8")
@@ -1124,3 +1124,24 @@ def test_no_window_squashes_its_fields(env):
         problems.update({tool: _squashed(w)} if _squashed(w) else {})
         w.close()
     assert problems == {}, problems
+
+
+def test_long_wrapped_text_is_never_cut(env, monkeypatch):
+    """A long message (here the long Windows path of HexChat) keeps all its lines when the window is short: the
+    list gives way or the window grows, the text is not cut (this failed on Windows)."""
+    from pathlib import Path
+    from xirc.core import importers
+    from xirc.ui.dialogs.import_other import ImportOtherDialog
+    win, manager, srv, net = env
+    monkeypatch.setattr(importers, "hexchat_dir",
+                        lambda: Path("/C:/Users/runneradmin/AppData/Roaming/HexChat/con/una/ruta/muy/larga"))
+    d = ImportOtherDialog(win)
+    d.show()
+    QTest.qWait(50)
+    d.setMinimumSize(300, 200)
+    for size in ((420, 300), (340, 240), (600, 420)):
+        d.resize(*size)
+        QTest.qWait(50)
+        i = d.info
+        assert i.height() >= i.heightForWidth(i.width()) - 1, (size, i.height(), i.heightForWidth(i.width()))
+    d.reject()

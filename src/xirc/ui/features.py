@@ -1046,6 +1046,13 @@ class FeaturesMixin:
 
         def work():
             try:
+                return check(url, installed)
+            except Exception as exc:     # noqa: BLE001 - shown in the status bar, never lost with the thread
+                log.exception("plugin updates")
+                return [], [], str(exc)
+
+        def check(url, installed):
+            try:
                 ups = updates_for(fetch_index(url), installed)
             except CatalogError as exc:
                 return [], [], str(exc)
