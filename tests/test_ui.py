@@ -1126,6 +1126,21 @@ def test_no_window_squashes_its_fields(env):
     assert problems == {}, problems
 
 
+def test_wrapped_label_measures_at_its_real_width(qapp):
+    """The height is measured at the width the label really gets. When a window opens, Qt sends the label its
+    first resize before the window counts as visible; measuring then at the label's own guess of its width left
+    a wrong height that nothing corrected (the text was cut on Windows)."""
+    from PySide6.QtCore import QCoreApplication, QSize
+    from PySide6.QtGui import QResizeEvent
+    from xirc.ui.fit import WrapLabel
+    label = WrapLabel(" ".join(["Una frase bastante larga que ocupa varias líneas."] * 6))
+    for width in (900, 180):
+        assert label.heightForWidth(width) != label.heightForWidth(label.sizeHint().width())   # a real test
+        label.resize(width, 40)
+        QCoreApplication.sendEvent(label, QResizeEvent(QSize(width, 40), QSize(640, 480)))   # hidden, as at show
+        assert not label.isVisible() and label.minimumHeight() == label.heightForWidth(width), width
+
+
 def test_long_wrapped_text_is_never_cut(env, monkeypatch):
     """A long message (here the long Windows path of HexChat) keeps all its lines when the window is short: the
     list gives way or the window grows, the text is not cut (this failed on Windows)."""
@@ -1134,10 +1149,12 @@ def test_long_wrapped_text_is_never_cut(env, monkeypatch):
     from xirc.ui.dialogs.import_other import ImportOtherDialog
     win, manager, srv, net = env
     monkeypatch.setattr(importers, "hexchat_dir",
-                        lambda: Path("/C:/Users/runneradmin/AppData/Roaming/HexChat/con/una/ruta/muy/larga"))
+                        lambda: Path("C:\\Users\\runneradmin\\AppData\\Roaming\\HexChat"))  # no "/" to wrap at
     d = ImportOtherDialog(win)
     d.show()
     QTest.qWait(50)
+    i = d.info                           # as it opens (the text was set before the window was shown)
+    assert i.height() >= i.heightForWidth(i.width()) - 1, ("open", i.height(), i.heightForWidth(i.width()))
     d.setMinimumSize(300, 200)
     for size in ((420, 300), (340, 240), (600, 420)):
         d.resize(*size)

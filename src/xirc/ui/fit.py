@@ -2,7 +2,7 @@
 and what does not fit scrolls instead of being squashed."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QApplication, QDialog, QFrame, QLabel, QScrollArea, QWidget
 
 SCREEN_MARGIN = 48          # room left for the title bar and the desktop's panels
@@ -44,15 +44,16 @@ class WrapLabel(QLabel):
 
     def setText(self, text: str) -> None:
         super().setText(text)
-        self._keep_height()
+        # before the layout has given it a width, measure at its own guess; the first resize corrects it
+        self._keep_height(self.width() if self.testAttribute(Qt.WA_Resized) else self.sizeHint().width())
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self._keep_height()
+        # the width it really got: this first resize arrives before its window counts as visible
+        self._keep_height(event.size().width())
 
-    def _keep_height(self) -> None:
-        width = self.width() if self.isVisible() else self.sizeHint().width()
-        need = self.heightForWidth(width) if self.text() else 0
+    def _keep_height(self, width: int) -> None:
+        need = self.heightForWidth(width) if self.text() and width > 0 else 0
         if need >= 0 and need != self.minimumHeight():
             self.setMinimumHeight(need)
 
