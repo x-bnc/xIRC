@@ -2,7 +2,7 @@
 import io
 import tarfile
 import zipfile
-from pathlib import Path
+from pathlib import PurePosixPath, PureWindowsPath
 
 import pytest
 
@@ -65,14 +65,16 @@ def test_archives_cannot_write_outside_their_folder(tmp_path):
 
 
 def test_helper_scripts_keep_your_data_and_open_xirc_again():
-    win = su.windows_portable_script(1234, Path("C:/T/new/xIRC"), Path("D:/xIRC"), Path("D:/xIRC/xirc.exe"))
-    assert 'PID eq 1234' in win and "robocopy" in win and "/XD" in win and "xirc-data" in win
-    assert win.strip().splitlines()[-2].startswith('start "" "D:') or 'start "" "D:' in win
-    inst = su.windows_installer_script(1234, Path("C:/T/xIRC-1.2.0-setup.exe"), Path("C:/P/xirc.exe"))
-    assert "/wait" in inst and "/SILENT" in inst and inst.index("setup.exe") < inst.index("C:/P/xirc.exe")
-    sh = su.posix_replace_script(99, Path("/tmp/u/new/xirc"), Path("/home/a/xirc"), ["/home/a/xirc/xirc"])
+    # Each script is written for its own system, so the paths are of that system whatever runs the tests
+    W, P = PureWindowsPath, PurePosixPath
+    win = su.windows_portable_script(1234, W("C:/T/new/xIRC"), W("D:/xIRC"), W("D:/xIRC/xirc.exe"))
+    assert 'PID eq 1234' in win and "robocopy" in win and '/XD "D:\\xIRC\\xirc-data"' in win
+    assert 'start "" "D:\\xIRC\\xirc.exe"' in win and 'rmdir /s /q "C:\\T\\new"' in win
+    inst = su.windows_installer_script(1234, W("C:/T/xIRC-1.2.0-setup.exe"), W("C:/P/xirc.exe"))
+    assert "/wait" in inst and "/SILENT" in inst and inst.index("setup.exe") < inst.index("C:\\P\\xirc.exe")
+    sh = su.posix_replace_script(99, P("/tmp/u/new/xirc"), P("/home/a/xirc"), ["/home/a/xirc/xirc"])
     assert "kill -0 99" in sh and "mv /home/a/xirc /home/a/xirc.old-xirc" in sh
     assert "mv /home/a/xirc.old-xirc /home/a/xirc" in sh        # put back if the copy fails
-    mac = su.posix_replace_script(99, Path("/tmp/u/new/xIRC.app"), Path("/Applications/xIRC.app"),
+    mac = su.posix_replace_script(99, P("/tmp/u/new/xIRC.app"), P("/Applications/xIRC.app"),
                                   ["open", "/Applications/xIRC.app"], copy="ditto")
     assert "ditto /tmp/u/new/xIRC.app /Applications/xIRC.app" in mac and "open /Applications/xIRC.app" in mac

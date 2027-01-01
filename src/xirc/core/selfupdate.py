@@ -31,7 +31,7 @@ import sys
 import tarfile
 import zipfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from ..i18n import _
 from .updates import UpdateError
@@ -55,7 +55,7 @@ def install_kind(frozen: bool | None = None, system: str | None = None, executab
     prefix = Path(prefix or sys.prefix).resolve()
     base = Path(base_prefix or sys.base_prefix).resolve()
     if not frozen:
-        if prefix == DEB_PREFIX:
+        if prefix == DEB_PREFIX.resolve():     # resolved like prefix (on Windows it gains a drive letter)
             return "deb"
         return "venv" if prefix != base else "manual"
     if system == "Windows":
@@ -130,7 +130,7 @@ def only_folder(directory: Path) -> Path:
 
 
 # ------------------------------------------------------------------ scripts that run after xIRC closes
-def windows_portable_script(pid: int, new: Path, target: Path, exe: Path) -> str:
+def windows_portable_script(pid: int, new: PurePath, target: PurePath, exe: PurePath) -> str:
     """Copy the new files over the portable folder (keeping xirc-data), then open xIRC again."""
     return "\r\n".join([
         "@echo off",
@@ -144,7 +144,7 @@ def windows_portable_script(pid: int, new: Path, target: Path, exe: Path) -> str
         "", ])
 
 
-def windows_installer_script(pid: int, setup: Path, exe: Path) -> str:
+def windows_installer_script(pid: int, setup: PurePath, exe: PurePath) -> str:
     return "\r\n".join([
         "@echo off",
         "rem xIRC update: waits for xIRC to close, runs the installer (with its progress window) and opens xIRC",
@@ -155,7 +155,7 @@ def windows_installer_script(pid: int, setup: Path, exe: Path) -> str:
         "", ])
 
 
-def posix_replace_script(pid: int, new: Path, target: Path, relaunch: list[str], copy: str = "cp -a") -> str:
+def posix_replace_script(pid: int, new: PurePath, target: PurePath, relaunch: list[str], copy: str = "cp -a") -> str:
     """Replace *target* (a folder or an .app) with *new* once xIRC has closed, then open it again."""
     q = shlex.quote
     old = target.with_name(target.name + ".old-xirc")
