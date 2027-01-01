@@ -4,7 +4,7 @@
 
 xIRC puede ampliarse con plugins escritos en **Python 3**, **Lua** o **JavaScript**. Los tres usan la misma
 API, los mismos permisos y se gestionan igual. Para alias y eventos sencillos, mira también el
-[lenguaje de scripts estilo mIRC](SCRIPTING.md).
+[lenguaje de scripts](SCRIPTING.md).
 
 > **Seguridad:** un plugin de Python se ejecuta con tus mismos permisos: puede leer tus archivos, tus
 > conversaciones y enviar mensajes en tu nombre. Los de Lua y JavaScript no pueden acceder a archivos, procesos
@@ -20,7 +20,7 @@ API, los mismos permisos y se gestionan igual. Para alias y eventos sencillos, m
 | Modo portátil | `<carpeta>/config/plugins/` |
 
 Los archivos `.py`, `.lua` y `.js` de esa carpeta se cargan al iniciar (se puede desactivar en
-*Preferencias → Avanzado*). Los que empiezan por `_` se ignoran. También se gestionan desde *Ventana → Plugins*
+*Preferencias → Avanzado*). Los que empiezan por `_` se ignoran. También se gestionan desde *Herramientas → Plugins*
 (Ctrl+Shift+X), donde puedes instalar un archivo o desde el catálogo, cargar, descargar y recargar.
 
 Comandos: `/plugins`, `/load nombre|ruta`, `/unload nombre`, `/reload nombre`.
@@ -43,7 +43,7 @@ def teardown():          # opcional: se llama al descargar el plugin
 
 ## Versión de la API y permisos
 
-xIRC 1.0.0 ofrece la **API 1**. Si un plugin declara `__plugin_api__` mayor, no se carga y se explica por qué.
+xIRC ofrece la **API 1**. Si un plugin declara `__plugin_api__` mayor, no se carga y se explica por qué.
 
 Si un plugin declara `__plugin_permissions__`, solo puede usar las funciones de esos permisos (las demás lanzan
 un error claro), y la ventana de plugins muestra la lista. Si no lo declara, tiene todos (compatibilidad).
@@ -59,7 +59,7 @@ un error claro), y la ventana de plugins muestra la lista. Si no lo declara, tie
 `print`, `networks`, `channels`, `users`, `nick`, `config` y `log` no necesitan permiso. Los permisos ayudan a
 saber qué hace un plugin, pero **no son un aislamiento**: el código Python sigue teniendo tus permisos de usuario.
 
-¿Solo quieres alias o reaccionar a eventos? El [lenguaje de scripts estilo mIRC](SCRIPTING.md) es más sencillo.
+¿Solo quieres alias o reaccionar a eventos? El [lenguaje de scripts](SCRIPTING.md) es más sencillo.
 
 ## API (`xirc`, el objeto que recibe `setup`)
 
@@ -152,6 +152,19 @@ Antes de instalar se muestran el lenguaje y los permisos. xIRC solo instala un a
 - se descarga por HTTPS y mide menos de 1 MB;
 - su sha256 coincide con el del catálogo;
 - declara exactamente los permisos que muestra el catálogo.
+
+### Actualizaciones
+
+El catálogo está en GitHub, así que los plugins también se actualizan desde ahí. Unos segundos después de abrir
+xIRC (y con *Herramientas → Buscar actualizaciones…*), xIRC busca versiones nuevas de los plugins que instalaste
+desde el catálogo:
+
+- una versión nueva que **no pide permisos nuevos** se instala y se recarga sola, con las mismas comprobaciones de
+  arriba; la barra de estado dice qué plugins se han actualizado. Se desactiva en *Preferencias → Avanzado →
+  Actualizar solos los plugins del catálogo al iniciar*;
+- una versión nueva que **pide más permisos** nunca se instala sola: la barra de estado te avisa y, en
+  *Plugins → Catálogo…*, su estado es *Actualización disponible*. **Actualizar todos** muestra qué podrá hacer
+  cada plugin antes de actualizar.
 
 La carpeta `plugins-catalog/` del código fuente es un catálogo listo para publicar, y
 `scripts/build_catalog.py` genera su `index.json`. Formato del índice en

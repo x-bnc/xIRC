@@ -59,7 +59,7 @@ def system_description() -> str:
 
 
 def version_reply(app_version: str, with_system: bool = True, site: str = "") -> str:
-    """The CTCP VERSION reply: "xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org".
+    """The CTCP VERSION reply: "xIRC v1.1.0 · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org".
     Everything is read from the running system; *site* is left out when xBNC adds its own."""
-    return (f"xIRC {app_version}" + (f" · {system_description()}" if with_system else "")
+    return (f"xIRC v{app_version.removeprefix('v')}" + (f" · {system_description()}" if with_system else "")
             + (f" - {site}" if site else ""))

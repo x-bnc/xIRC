@@ -27,6 +27,11 @@ AVATAR_D = 28      # avatar circle diameter (px)
 AVATAR_W = 40      # avatar column width: the message text starts here, under the nick
 
 
+def _isolate(text: str) -> str:
+    """Keep right-to-left text and direction controls (U+202E…) inside: a nick cannot reverse the line."""
+    return text if text.isascii() else BIDI_FSI + text + BIDI_PDI
+
+
 def _trim_url(url: str) -> tuple[str, str]:
     tail = ""
     while url and url[-1] in TRAILING:
@@ -188,7 +193,7 @@ def render_line(*, kind: str, text: str, nick: str, prefix: str, time: datetime,
         pcol = prefs.prefix_colors.get(shown_prefix, ncol) if shown_prefix else ncol
         pre = f'<span style="color:{pcol}">{html.escape(shown_prefix)}</span>' if shown_prefix else ""
         nick_anchor = (f'<a href="xnick:{quote(nick, safe="")}" style="color:{ncol};text-decoration:none;'
-                       f'font-weight:600">{html.escape(nick)}</a>')
+                       f'font-weight:600">{_isolate(html.escape(nick))}</a>')
     quote_html = ""
     if reply:
         rn, rt = reply

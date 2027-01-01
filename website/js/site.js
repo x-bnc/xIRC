@@ -1,4 +1,5 @@
-/* xIRC website — https://irc.xbnc.org. No trackers, no external requests. */
+/* xIRC website — https://irc.xbnc.org. Nothing is loaded from other sites unless the visitor accepts Google
+   Analytics in the consent banner (Google Consent Mode v2, everything denied by default). */
 (function () {
   "use strict";
   var doc = document.documentElement;
@@ -333,4 +334,64 @@
     if (input && input.offsetParent !== null) { e.preventDefault(); input.focus(); }
     else if (input && doc.querySelector(".side-toggle")) { $(".side-toggle").click(); setTimeout(function () { input.focus(); }, 350); e.preventDefault(); }
   });
+
+  // ---------------------------------------------------------------- consent and Google Analytics
+  // Nothing is sent to Google until the visitor presses "Accept". The choice is kept in localStorage
+  // ("xirc-consent": "granted" or "denied"); "Cookies" in the footer opens the banner again.
+  var gaId = doc.getAttribute("data-ga");
+  var banner = $(".consent");
+  var gaLoaded = false;
+  function gtag() { window.dataLayer.push(arguments); }
+  function loadAnalytics() {
+    if (gaLoaded || !gaId) return;
+    gaLoaded = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = gtag;
+    gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+                                 analytics_storage: "denied" });
+    gtag("consent", "update", { analytics_storage: "granted" });
+    gtag("js", new Date());
+    gtag("config", gaId, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    var s = document.createElement("script");
+    s.async = true;
+    s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(gaId);
+    document.head.appendChild(s);
+  }
+  function dropAnalyticsCookies() {
+    document.cookie.split(";").forEach(function (c) {
+      var name = c.split("=")[0].trim();
+      if (name === "_ga" || name.indexOf("_ga_") === 0 || name === "_gid") {
+        var host = location.hostname, parts = host.split(".");
+        var domains = ["", host, "." + host];
+        if (parts.length > 2) domains.push("." + parts.slice(-2).join("."));
+        domains.forEach(function (d) {
+          document.cookie = name + "=; Max-Age=0; path=/" + (d ? "; domain=" + d : "");
+        });
+      }
+    });
+  }
+  function choose(value) {
+    store("xirc-consent", value);
+    if (banner) banner.hidden = true;
+    if (value === "granted") loadAnalytics();
+    else {
+      if (window.gtag) window.gtag("consent", "update", { analytics_storage: "denied" });
+      dropAnalyticsCookies();
+    }
+  }
+  if (gaId && banner && location.protocol !== "file:") {
+    var chosen = store("xirc-consent");
+    if (chosen === "granted") loadAnalytics();
+    else if (chosen !== "denied") banner.hidden = false;
+    $$("[data-consent]", banner).forEach(function (b) {
+      b.addEventListener("click", function () { choose(b.getAttribute("data-consent")); });
+    });
+    $$("[data-consent-open]").forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener("click", function () { banner.hidden = false; $("[data-consent='granted']", banner).focus(); });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !banner.hidden && store("xirc-consent")) banner.hidden = true;
+    });
+  }
 })();

@@ -37,32 +37,32 @@ def pump(ms=300):
 
 # The conversation of the screenshots, in the language of each set (people chat in their language).
 DEMO = {
-    "en": {"welcome": "Welcome to {channel}", "topic": "xIRC 1.0.0 — the IRC client of xBNC", "q": "Hi, has anyone tried version 1.0.0?",
+    "en": {"welcome": "Welcome to {channel}", "topic": "xIRC {version} — the IRC client of xBNC", "q": "Hi, has anyone tried version {number}?",
            "a": "Yes, IRCv3 with SASL and server-time working", "bold": "Bold", "italic": "italic", "and": "and colors in",
            "coffee": "makes coffee", "link": "does this link help?", "p1": "How is the new client?",
            "me": "Perfect, thanks. Trying it right now.", "p2": "Anyone using xBNC on several devices?",
            "p3": "I have it on my laptop and my phone", "p4": "and the history arrives without duplicates"},
-    "es": {"welcome": "Bienvenido a {channel}", "topic": "xIRC 1.0.0 — el cliente IRC de xBNC", "q": "Hola, ¿alguien ha probado la versión 1.0.0?",
+    "es": {"welcome": "Bienvenido a {channel}", "topic": "xIRC {version} — el cliente IRC de xBNC", "q": "Hola, ¿alguien ha probado la versión {number}?",
            "a": "Sí, IRCv3 con SASL y server-time funcionando", "bold": "Negrita", "italic": "cursiva", "and": "y colores de",
            "coffee": "prepara café", "link": "¿te sirve este enlace?", "p1": "¿Qué tal el cliente nuevo?",
            "me": "Perfecto, gracias. Lo pruebo ahora mismo.", "p2": "¿Alguien usa xBNC en varios dispositivos?",
            "p3": "Yo lo tengo en el portátil y en el móvil", "p4": "y el historial llega sin duplicados"},
-    "fr": {"welcome": "Bienvenue sur {channel}", "topic": "xIRC 1.0.0 — le client IRC de xBNC", "q": "Salut, quelqu'un a essayé la version 1.0.0 ?",
+    "fr": {"welcome": "Bienvenue sur {channel}", "topic": "xIRC {version} — le client IRC de xBNC", "q": "Salut, quelqu'un a essayé la version {number} ?",
            "a": "Oui, IRCv3 avec SASL et server-time, ça marche", "bold": "Gras", "italic": "italique", "and": "et couleurs",
            "coffee": "prépare du café", "link": "ce lien t'aide ?", "p1": "Il est comment, le nouveau client ?",
            "me": "Parfait, merci. Je l'essaie tout de suite.", "p2": "Quelqu'un utilise xBNC sur plusieurs appareils ?",
            "p3": "Je l'ai sur mon portable et sur mon téléphone", "p4": "et l'historique arrive sans doublons"},
-    "de": {"welcome": "Willkommen in {channel}", "topic": "xIRC 1.0.0 — der IRC-Client von xBNC", "q": "Hallo, hat schon jemand Version 1.0.0 ausprobiert?",
+    "de": {"welcome": "Willkommen in {channel}", "topic": "xIRC {version} — der IRC-Client von xBNC", "q": "Hallo, hat schon jemand Version {number} ausprobiert?",
            "a": "Ja, IRCv3 mit SASL und server-time läuft", "bold": "Fett", "italic": "kursiv", "and": "und Farben in",
            "coffee": "kocht Kaffee", "link": "hilft dir dieser Link?", "p1": "Wie ist der neue Client?",
            "me": "Perfekt, danke. Ich probiere es gleich aus.", "p2": "Nutzt jemand xBNC auf mehreren Geräten?",
            "p3": "Ich habe es auf dem Laptop und dem Handy", "p4": "und der Verlauf kommt ohne Duplikate an"},
-    "pt": {"welcome": "Bem-vindo ao {channel}", "topic": "xIRC 1.0.0 — o cliente IRC do xBNC", "q": "Oi, alguém já testou a versão 1.0.0?",
+    "pt": {"welcome": "Bem-vindo ao {channel}", "topic": "xIRC {version} — o cliente IRC do xBNC", "q": "Oi, alguém já testou a versão {number}?",
            "a": "Sim, IRCv3 com SASL e server-time funcionando", "bold": "Negrito", "italic": "itálico", "and": "e cores do",
            "coffee": "prepara um café", "link": "esse link ajuda?", "p1": "Como está o cliente novo?",
            "me": "Perfeito, obrigado. Vou testar agora mesmo.", "p2": "Alguém usa o xBNC em vários dispositivos?",
            "p3": "Eu uso no notebook e no celular", "p4": "e o histórico chega sem duplicatas"},
-    "it": {"welcome": "Benvenuto in {channel}", "topic": "xIRC 1.0.0 — il client IRC di xBNC", "q": "Ciao, qualcuno ha provato la versione 1.0.0?",
+    "it": {"welcome": "Benvenuto in {channel}", "topic": "xIRC {version} — il client IRC di xBNC", "q": "Ciao, qualcuno ha provato la versione {number}?",
            "a": "Sì, IRCv3 con SASL e server-time funziona", "bold": "Grassetto", "italic": "corsivo", "and": "e colori di",
            "coffee": "prepara il caffè", "link": "ti aiuta questo link?", "p1": "Com'è il nuovo client?",
            "me": "Perfetto, grazie. Lo provo subito.", "p2": "Qualcuno usa xBNC su più dispositivi?",
@@ -97,13 +97,18 @@ def main(out: Path, lang: str = "en") -> None:
     mgr.start()
     win.resize(1280, 780)
     win.show()
+    win.show_home()
+    pump(400)
+    win.grab().save(str(out / "xirc-home.png"))      # the start page, before connecting
     win.connect_network(net.id)
     pump(800)
     win._submit("/join #xirc")
     pump(400)
     win._submit("/join #python")
     pump(400)
-    c = DEMO.get(lang, DEMO["en"])
+    from xirc import VERSION_LABEL, __version__
+    c = {k: v.replace("{version}", VERSION_LABEL).replace("{number}", __version__)
+         for k, v in DEMO.get(lang, DEMO["en"]).items()}          # the version of the code, never written by hand
     srv.send(f":op!u@h TOPIC #xirc :{c['topic']} · https://xbnc.org")
     lines = [
         f":half!u@h PRIVMSG #xirc :{c['q']}",
@@ -169,11 +174,18 @@ def main(out: Path, lang: str = "en") -> None:
     pump(300)
     win._tool_windows["scripts"].grab().save(str(out / "xirc-scripts.png"))
     win._tool_windows["scripts"].close()
+    from xirc.ui.dialogs.join import JoinChannelDialog
+    jd = JoinChannelDialog(win, net.id)
+    jd.channel.setText("#xirc-dev")
+    jd.show()
+    pump(300)
+    jd.grab().save(str(out / "xirc-join.png"))
+    jd.close()
     from xirc.ui.dialogs.wizard import FirstRunWizard
-    wz = FirstRunWizard(win)
+    wz = FirstRunWizard(win, "xbnc")
     wz.bnc.paste.setText("/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD")
     wz.bnc._from_paste()
-    wz.bnc.networks.setText("ExampleNet, OtherNet")
+    wz.bnc.networks.setText("ExampleNet, SecondNet")
     wz.show()
     pump(300)
     wz.grab().save(str(out / "xirc-wizard.png"))

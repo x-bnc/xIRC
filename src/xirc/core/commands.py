@@ -596,7 +596,7 @@ class CommandProcessor:
         self.manager.disconnect(s.id, None)
 
     @command("server", N_("/server [-m] [servidor [+]puerto [contraseña]]"),
-             N_("Sin argumentos reconecta la red actual. Con servidor, conecta como en mIRC: + delante del puerto "
+             N_("Sin argumentos reconecta la red actual. Con servidor, conecta a él: + delante del puerto "
                 "activa TLS, y una contraseña usuario/red@dispositivo:clave entra en esa red de xBNC"),
              needs_connection=False)
     def c_server(self, s: Session, key: str, args: str, raw: str) -> None:
@@ -848,7 +848,7 @@ class CommandProcessor:
         except DccError as exc:
             raise CommandError(str(exc)) from exc
 
-    @command("script", N_("/script reload | list | vars"), N_("Gestiona los scripts estilo mIRC (Alt+R abre el editor)"),
+    @command("script", N_("/script reload | list | vars"), N_("Gestiona tus scripts (Alt+R abre el editor)"),
              needs_connection=False)
     def c_script(self, s: Session, key: str, args: str, raw: str) -> None:
         engine = getattr(self.manager, "scripts", None)

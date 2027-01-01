@@ -575,3 +575,24 @@ async def test_dcc_listens_on_one_ipv4_socket(tmp_path, monkeypatch):
     await h.srv.wait_for("PRIVMSG friend :\x01DCC CHAT chat")
     assert hosts[-1] == "0.0.0.0" and None not in hosts      # the last one is the DCC listener (before it: the test server)
     await h.stop()
+
+
+def test_dcc_offers_cannot_point_at_this_computer():
+    from xirc.core.dcc import DccError, peer_address
+    import pytest
+    for addr in ("2130706433", "127.0.0.1", "::1", "169.254.1.1", "fe80::1", "240.0.0.1"):
+        with pytest.raises(DccError):
+            peer_address(addr)
+    assert peer_address("192.168.1.20") == "192.168.1.20"            # DCC between computers at home
+    assert peer_address("2130706433", local_server=True) == "127.0.0.1"   # a server on this computer
+
+
+def test_previews_never_open_private_addresses():
+    import pytest
+    from xirc.ui.previews import check_public_url
+    for url in ("http://127.0.0.1:8080/", "http://localhost/admin", "http://192.168.1.1/", "http://10.0.0.5/",
+                "http://[::1]/", "http://169.254.169.254/latest/meta-data/", "http://100.64.0.1/",
+                "file:///etc/passwd", "ftp://example.org/x"):
+        with pytest.raises(ValueError):
+            check_public_url(url)
+    check_public_url("https://93.184.216.34/page")         # a public address is fine

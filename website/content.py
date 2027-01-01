@@ -40,15 +40,15 @@ TITLES = {
 # Short descriptions: the <meta name="description"> of each page and the text of the wiki's home cards.
 DESCRIPTIONS = {
     "en": {
-        "overview": "Everything xIRC 1.0.0 offers at a glance: xBNC integration, IRCv3, scripting, history search, encryption, themes, plugins and more.",
+        "overview": "Everything xIRC offers at a glance: xBNC integration, IRCv3, scripting, history search, encryption, themes, plugins and more.",
         "plugin-catalog": "Publish your own catalog of xIRC plugins, the format of its index and how xIRC installs plugins from it.",
         "install": "Install xIRC on Linux, Windows or macOS: the release packages, the user installer, system packages and the standalone executable.",
         "xbnc": "Connect xIRC to your xBNC bouncer: paste the line from the xBNC panel, one entry per network, history and read markers.",
         "networks": "Connect xIRC directly to any IRC network: servers and TLS, SASL, NickServ, services bots and login on connect.",
         "faq": "Answers to the most common questions about xIRC, xBNC, networks, passwords and updates.",
-        "commands": "Every xIRC command, with its syntax and examples, including /server like mIRC.",
+        "commands": "Every xIRC command, with its syntax and examples, including /server to connect in one line.",
         "configuration": "Where xIRC keeps its settings and history, every option, portable mode and command-line options.",
-        "scripting": "mIRC-style scripting in xIRC: aliases, events, variables, identifiers, timers and the script editor.",
+        "scripting": "Scripting in xIRC: aliases, events, variables, identifiers, timers and the script editor.",
         "plugins": "Write xIRC plugins in Python, Lua or JavaScript, with declared permissions and the plugin catalog.",
         "encryption": "End-to-end FiSH encryption, the encrypted history and TLS in xIRC, and what each one protects.",
         "accessibility": "Keyboard use, screen readers, contrast, scaling and right-to-left text in xIRC.",
@@ -64,15 +64,15 @@ DESCRIPTIONS = {
         "website": "How this website is built from the repository and published on the server.",
     },
     "es": {
-        "overview": "Todo lo que ofrece xIRC 1.0.0 de un vistazo: integración con xBNC, IRCv3, scripts, búsqueda en el historial, cifrado, temas, plugins y más.",
+        "overview": "Todo lo que ofrece xIRC de un vistazo: integración con xBNC, IRCv3, scripts, búsqueda en el historial, cifrado, temas, plugins y más.",
         "plugin-catalog": "Publica tu propio catálogo de plugins de xIRC, el formato de su índice y cómo instala xIRC los plugins desde él.",
         "install": "Instala xIRC en Linux, Windows o macOS: los paquetes de cada versión, el instalador, paquetes del sistema y el ejecutable.",
         "xbnc": "Conecta xIRC a tu bouncer xBNC: pega la línea del panel de xBNC, una entrada por red, historial y marcas de lectura.",
         "networks": "Conecta xIRC directamente a cualquier red IRC: servidores y TLS, SASL, NickServ, bots de servicios e inicio de sesión al conectar.",
         "faq": "Respuestas a las preguntas más habituales sobre xIRC, xBNC, redes, contraseñas y actualizaciones.",
-        "commands": "Todos los comandos de xIRC, con su sintaxis y ejemplos, incluido /server como en mIRC.",
+        "commands": "Todos los comandos de xIRC, con su sintaxis y ejemplos, incluido /server para conectar en una línea.",
         "configuration": "Dónde guarda xIRC sus ajustes e historial, todas las opciones, el modo portátil y las opciones de la línea de comandos.",
-        "scripting": "Scripting al estilo de mIRC en xIRC: alias, eventos, variables, identificadores, temporizadores y el editor.",
+        "scripting": "Scripts en xIRC: alias, eventos, variables, identificadores, temporizadores y el editor.",
         "plugins": "Escribe plugins para xIRC en Python, Lua o JavaScript, con permisos declarados y el catálogo de plugins.",
         "encryption": "Cifrado de extremo a extremo con FiSH, el historial cifrado y TLS en xIRC, y qué protege cada uno.",
         "accessibility": "Uso con teclado, lectores de pantalla, contraste, escalado y texto de derecha a izquierda en xIRC.",
@@ -100,7 +100,7 @@ T = {
         "lang_name": "English",
         "locale": "en_US",
         "site_title": "xIRC — The IRC client of xBNC",
-        "site_description": "xIRC is a modern, open-source IRC client for Linux, Windows and macOS, made for the xBNC bouncer: IRCv3, verified TLS, history search, mIRC-style scripting and plugins.",
+        "site_description": "xIRC is a modern, open-source IRC client for Linux, Windows and macOS, made for the xBNC bouncer: IRCv3, verified TLS, history search, scripting and plugins.",
         "skip": "Skip to content",
         "nav_features": "Features",
         "nav_xbnc": "xBNC",
@@ -126,7 +126,7 @@ T = {
         "hero_meta": "GPL-3.0-or-later · Linux · Windows · macOS",
         "shot_dark_alt": "xIRC with the Charcoal theme: the network panel, a channel with messages and the user list",
         "shot_light_alt": "xIRC with the Light theme: the network panel, a channel with messages and the user list",
-        "chips": ["IRCv3", "Verified TLS", "SASL", "xBNC", "mIRC scripting", "FiSH encryption", "Python · Lua · JavaScript plugins", "6 languages"],
+        "chips": ["IRCv3", "Verified TLS", "SASL", "xBNC", "Scripting", "FiSH encryption", "Python · Lua · JavaScript plugins", "6 languages"],
         "strengths_kicker": "Why xIRC",
         "strengths_title": "Five reasons to switch",
         "strengths_lead": "Everything an IRC client should have, and a few things that no other one does.",
@@ -137,20 +137,20 @@ T = {
              ["More than 20 IRCv3 capabilities, `chathistory` included", "SASL, NickServ, Q, X and login on connect", "Channels joined only when your login is confirmed"]),
             ("chat", "Comfortable every day", "The comfort of today's chat apps without losing what makes IRC unique.",
              ["Compact grouped messages, replies and reactions", "A mentions view and full-text history search", "Command palette (Ctrl+P) and foldable networks"]),
-            ("palette", "Yours to shape", "Bring your mIRC habits, extend it the way you like and make it look like you.",
-             ["mIRC-style scripting with a built-in editor", "Plugins in Python, Lua and JavaScript", "10 themes, a theme editor and 6 languages"]),
+            ("palette", "Yours to shape", "Keep your IRC habits, extend it the way you like and make it look like you.",
+             ["A scripting language with a built-in editor", "Plugins in Python, Lua and JavaScript", "10 themes, a theme editor and 6 languages"]),
             ("lock", "Secure and private by default", "Your conversations and passwords stay yours.",
              ["TLS always verified, STS and certificate pinning", "Passwords in the system's keychain, never in a file", "Optional lock, encrypted history and FiSH"]),
         ],
         "all_kicker": "Everything included",
-        "all_title": "Everything in xIRC {version}",
+        "all_title": "Everything in xIRC v{version}",
         "all_lead": "The complete list, straight from the release notes. Open a group to see what it includes.",
         "all_changelog": "Read the full release notes",
         "xbnc_kicker": "xBNC",
         "xbnc_title": "Your bouncer, one paste away",
-        "xbnc_lead": "xBNC keeps you connected day and night and stores your history. xIRC connects to it exactly as the xBNC panel shows, like mIRC does.",
+        "xbnc_lead": "xBNC keeps you connected day and night and stores your history. xIRC connects to it exactly as the xBNC panel shows.",
         "xbnc_steps": [
-            ("Copy the line", "In the xBNC panel open your network and copy the mIRC line under “Connect your IRC client”."),
+            ("Copy the line", "In the xBNC panel open your network and copy the /server line under “Connect your IRC client”."),
             ("Paste it in xIRC", "xBNC → My xBNC → Paste lines…: one line per connection, as many servers and users as you have. Or type the `/server` line in any window."),
             ("Put your password", "Write it in place of YOUR_PASSWORD and press Add. It is kept in your system's keychain, never in a file; My xBNC shows all your connections and the status of each account."),
         ],
@@ -166,9 +166,11 @@ T = {
         "gallery_open": "Open the screenshot in full size",
         "shots": [
             ("xirc-dark", "Charcoal theme, the default"),
+            ("xirc-home", "Start page"),
             ("xirc-light", "Light theme"),
             ("xirc-classic", "Classic message style"),
             ("xirc-wizard", "Adding your xBNC"),
+            ("xirc-join", "Joining a channel"),
             ("xirc-scripts", "Script editor"),
             ("xirc-preferences", "Preferences"),
             ("xirc-network", "Editing a network"),
@@ -191,7 +193,7 @@ T = {
         ],
         "trust_verify": "Verify a download",
         "download_kicker": "Download",
-        "download_title": "Get xIRC {version}",
+        "download_title": "Get xIRC v{version}",
         "download_lead": "Free and open source. Choose your system.",
         "dl_windows": "Windows",
         "dl_windows_note": "Windows 10 and 11, 64-bit",
@@ -221,7 +223,7 @@ T = {
         "footer_docs": "Documentation",
         "footer_project": "Project",
         "footer_license": "License",
-        "footer_copy": "Author: {nick} · © {year} {author} · Free software under GPL-3.0-or-later",
+        "footer_copy": "© {year} {author} · Free software under GPL-3.0-or-later",
         "wiki_title": "xIRC Wiki",
         "wiki_lead": "Everything about installing, connecting, using and extending xIRC.",
         "wiki_search": "Search the wiki",
@@ -245,7 +247,7 @@ T = {
         "lang_name": "Español",
         "locale": "es_ES",
         "site_title": "xIRC — El cliente IRC de xBNC",
-        "site_description": "xIRC es un cliente IRC moderno y de código abierto para Linux, Windows y macOS, hecho para el bouncer xBNC: IRCv3, TLS verificado, búsqueda en el historial, scripts al estilo de mIRC y plugins.",
+        "site_description": "xIRC es un cliente IRC moderno y de código abierto para Linux, Windows y macOS, hecho para el bouncer xBNC: IRCv3, TLS verificado, búsqueda en el historial, scripts y plugins.",
         "skip": "Saltar al contenido",
         "nav_features": "Funciones",
         "nav_xbnc": "xBNC",
@@ -271,7 +273,7 @@ T = {
         "hero_meta": "GPL-3.0-or-later · Linux · Windows · macOS",
         "shot_dark_alt": "xIRC con el tema Carbón: el panel de redes, un canal con mensajes y la lista de usuarios",
         "shot_light_alt": "xIRC con el tema Claro: el panel de redes, un canal con mensajes y la lista de usuarios",
-        "chips": ["IRCv3", "TLS verificado", "SASL", "xBNC", "Scripts de mIRC", "Cifrado FiSH", "Plugins en Python · Lua · JavaScript", "6 idiomas"],
+        "chips": ["IRCv3", "TLS verificado", "SASL", "xBNC", "Scripts", "Cifrado FiSH", "Plugins en Python · Lua · JavaScript", "6 idiomas"],
         "strengths_kicker": "Por qué xIRC",
         "strengths_title": "Cinco motivos para cambiarte",
         "strengths_lead": "Todo lo que debe tener un cliente IRC, y algunas cosas que no hace ningún otro.",
@@ -282,20 +284,20 @@ T = {
              ["Más de 20 capacidades de IRCv3, `chathistory` incluido", "SASL, NickServ, Q, X e inicio de sesión al conectar", "Entra en los canales solo con tu identificación confirmada"]),
             ("chat", "Cómodo para el día a día", "La comodidad de las aplicaciones de chat actuales sin perder lo que hace único a IRC.",
              ["Mensajes agrupados y compactos, respuestas y reacciones", "Vista de menciones y búsqueda en todo el historial", "Paleta de comandos (Ctrl+P) y redes plegables"]),
-            ("palette", "A tu manera", "Trae tus costumbres de mIRC, amplíalo como quieras y dale tu aspecto.",
-             ["Scripts al estilo de mIRC con editor integrado", "Plugins en Python, Lua y JavaScript", "10 temas, editor de temas y 6 idiomas"]),
+            ("palette", "A tu manera", "Conserva tus costumbres de IRC, amplíalo como quieras y dale tu aspecto.",
+             ["Un lenguaje de scripts con editor integrado", "Plugins en Python, Lua y JavaScript", "10 temas, editor de temas y 6 idiomas"]),
             ("lock", "Seguro y privado por defecto", "Tus conversaciones y contraseñas son tuyas.",
              ["TLS siempre verificado, STS y certificados fijados", "Contraseñas en el llavero del sistema, nunca en un archivo", "Bloqueo opcional, historial cifrado y FiSH"]),
         ],
         "all_kicker": "Todo incluido",
-        "all_title": "Todo lo que trae xIRC {version}",
+        "all_title": "Todo lo que trae xIRC v{version}",
         "all_lead": "La lista completa, tal como aparece en las notas de la versión. Abre un grupo para ver lo que incluye.",
         "all_changelog": "Leer las notas completas de la versión",
         "xbnc_kicker": "xBNC",
         "xbnc_title": "Tu bouncer, a un pegado de distancia",
-        "xbnc_lead": "xBNC te mantiene conectado día y noche y guarda tu historial. xIRC se conecta exactamente como indica el panel de xBNC, igual que mIRC.",
+        "xbnc_lead": "xBNC te mantiene conectado día y noche y guarda tu historial. xIRC se conecta exactamente como indica el panel de xBNC.",
         "xbnc_steps": [
-            ("Copia la línea", "En el panel de xBNC abre tu red y copia la línea de mIRC de «Conecta tu cliente IRC»."),
+            ("Copia la línea", "En el panel de xBNC abre tu red y copia la línea /server de «Conecta tu cliente IRC»."),
             ("Pégala en xIRC", "xBNC → Mis xBNC → Pegar líneas…: una línea por conexión, todos los servidores y usuarios que tengas. O escribe la línea `/server` en cualquier ventana."),
             ("Pon tu contraseña", "Escríbela en lugar de YOUR_PASSWORD y pulsa Añadir. Se guarda en el llavero del sistema, nunca en un archivo; Mis xBNC muestra todas tus conexiones y el estado de cada cuenta."),
         ],
@@ -311,9 +313,11 @@ T = {
         "gallery_open": "Abrir la captura a tamaño completo",
         "shots": [
             ("xirc-dark", "Tema Carbón, el predeterminado"),
+            ("xirc-home", "Página de inicio"),
             ("xirc-light", "Tema Claro"),
             ("xirc-classic", "Estilo de mensajes clásico"),
             ("xirc-wizard", "Añadir tu xBNC"),
+            ("xirc-join", "Entrar en un canal"),
             ("xirc-scripts", "Editor de scripts"),
             ("xirc-preferences", "Preferencias"),
             ("xirc-network", "Editar una red"),
@@ -336,7 +340,7 @@ T = {
         ],
         "trust_verify": "Verificar una descarga",
         "download_kicker": "Descargar",
-        "download_title": "Consigue xIRC {version}",
+        "download_title": "Consigue xIRC v{version}",
         "download_lead": "Libre y de código abierto. Elige tu sistema.",
         "dl_windows": "Windows",
         "dl_windows_note": "Windows 10 y 11, 64 bits",
@@ -366,7 +370,7 @@ T = {
         "footer_docs": "Documentación",
         "footer_project": "Proyecto",
         "footer_license": "Licencia",
-        "footer_copy": "Autor: {nick} · © {year} {author} · Software libre con licencia GPL-3.0-or-later",
+        "footer_copy": "© {year} {author} · Software libre con licencia GPL-3.0-or-later",
         "wiki_title": "Wiki de xIRC",
         "wiki_lead": "Todo sobre instalar, conectar, usar y ampliar xIRC.",
         "wiki_search": "Buscar en la wiki",
@@ -390,7 +394,7 @@ T = {
         "lang_name": "Français",
         "locale": "fr_FR",
         "site_title": "xIRC — Le client IRC de xBNC",
-        "site_description": "xIRC est un client IRC moderne et libre pour Linux, Windows et macOS, conçu pour le bouncer xBNC : IRCv3, TLS vérifié, recherche dans l'historique, scripts façon mIRC et extensions.",
+        "site_description": "xIRC est un client IRC moderne et libre pour Linux, Windows et macOS, conçu pour le bouncer xBNC : IRCv3, TLS vérifié, recherche dans l'historique, scripts et extensions.",
         "skip": "Aller au contenu",
         "nav_features": "Fonctions",
         "nav_xbnc": "xBNC",
@@ -416,7 +420,7 @@ T = {
         "hero_meta": "GPL-3.0-or-later · Linux · Windows · macOS",
         "shot_dark_alt": "xIRC avec le thème Charbon : le panneau des réseaux, un canal avec des messages et la liste des utilisateurs",
         "shot_light_alt": "xIRC avec le thème Clair : le panneau des réseaux, un canal avec des messages et la liste des utilisateurs",
-        "chips": ["IRCv3", "TLS vérifié", "SASL", "xBNC", "Scripts mIRC", "Chiffrement FiSH", "Extensions Python · Lua · JavaScript", "6 langues"],
+        "chips": ["IRCv3", "TLS vérifié", "SASL", "xBNC", "Scripts", "Chiffrement FiSH", "Extensions Python · Lua · JavaScript", "6 langues"],
         "strengths_kicker": "Pourquoi xIRC",
         "strengths_title": "Cinq raisons de changer",
         "strengths_lead": "Tout ce qu'un client IRC doit avoir, et quelques choses qu'aucun autre ne fait.",
@@ -427,20 +431,20 @@ T = {
              ["Plus de 20 capacités IRCv3, `chathistory` compris", "SASL, NickServ, Q, X et Login on Connect", "Les canaux ne sont rejoints qu'une fois l'identification confirmée"]),
             ("chat", "Agréable au quotidien", "Le confort des messageries actuelles sans perdre ce qui rend IRC unique.",
              ["Messages regroupés et compacts, réponses et réactions", "Une vue des mentions et la recherche dans tout l'historique", "Palette de commandes (Ctrl+P) et réseaux repliables"]),
-            ("palette", "À votre image", "Gardez vos habitudes de mIRC, étendez-le comme vous voulez et donnez-lui votre style.",
-             ["Scripts façon mIRC avec éditeur intégré", "Extensions en Python, Lua et JavaScript", "10 thèmes, un éditeur de thèmes et 6 langues"]),
+            ("palette", "À votre image", "Gardez vos habitudes d'IRC, étendez-le comme vous voulez et donnez-lui votre style.",
+             ["Un langage de scripts avec éditeur intégré", "Extensions en Python, Lua et JavaScript", "10 thèmes, un éditeur de thèmes et 6 langues"]),
             ("lock", "Sûr et privé par défaut", "Vos conversations et vos mots de passe restent à vous.",
              ["TLS toujours vérifié, STS et certificats épinglés", "Mots de passe dans le trousseau du système, jamais dans un fichier", "Verrouillage facultatif, historique chiffré et FiSH"]),
         ],
         "all_kicker": "Tout compris",
-        "all_title": "Tout ce qu'apporte xIRC {version}",
+        "all_title": "Tout ce qu'apporte xIRC v{version}",
         "all_lead": "La liste complète des notes de version.",
         "all_changelog": "Lire les notes de version complètes (en anglais)",
         "xbnc_kicker": "xBNC",
         "xbnc_title": "Votre bouncer, à un collage près",
-        "xbnc_lead": "xBNC vous garde connecté jour et nuit et conserve votre historique. xIRC s'y connecte exactement comme l'indique le panneau xBNC, comme le fait mIRC.",
+        "xbnc_lead": "xBNC vous garde connecté jour et nuit et conserve votre historique. xIRC s'y connecte exactement comme l'indique le panneau xBNC.",
         "xbnc_steps": [
-            ("Copiez la ligne", "Dans le panneau xBNC, ouvrez votre réseau et copiez la ligne mIRC de « Connecter votre client IRC »."),
+            ("Copiez la ligne", "Dans le panneau xBNC, ouvrez votre réseau et copiez la ligne /server de « Connecter votre client IRC »."),
             ("Collez-la dans xIRC", "xBNC → Mes xBNC → Coller des lignes… : une ligne par connexion, autant de serveurs et d'utilisateurs que vous en avez. Ou tapez la ligne `/server` dans n'importe quelle fenêtre."),
             ("Mettez votre mot de passe", "Saisissez-le à la place de YOUR_PASSWORD et appuyez sur Ajouter. Il est conservé dans le trousseau du système, jamais dans un fichier ; Mes xBNC affiche toutes vos connexions et l'état de chaque compte."),
         ],
@@ -456,9 +460,11 @@ T = {
         "gallery_open": "Ouvrir la capture en taille réelle",
         "shots": [
             ("xirc-dark", "Thème Charbon, celui par défaut"),
+            ("xirc-home", "Page d'accueil"),
             ("xirc-light", "Thème Clair"),
             ("xirc-classic", "Style de messages classique"),
             ("xirc-wizard", "Ajouter votre xBNC"),
+            ("xirc-join", "Rejoindre un canal"),
             ("xirc-scripts", "Éditeur de scripts"),
             ("xirc-preferences", "Préférences"),
             ("xirc-network", "Modifier un réseau"),
@@ -481,7 +487,7 @@ T = {
         ],
         "trust_verify": "Vérifier un téléchargement",
         "download_kicker": "Télécharger",
-        "download_title": "Obtenez xIRC {version}",
+        "download_title": "Obtenez xIRC v{version}",
         "download_lead": "Libre et open source. Choisissez votre système.",
         "dl_windows": "Windows",
         "dl_windows_note": "Windows 10 et 11, 64 bits",
@@ -511,7 +517,7 @@ T = {
         "footer_docs": "Documentation (en anglais)",
         "footer_project": "Projet",
         "footer_license": "Licence",
-        "footer_copy": "Auteur : {nick} · © {year} {author} · Logiciel libre sous licence GPL-3.0-or-later",
+        "footer_copy": "© {year} {author} · Logiciel libre sous licence GPL-3.0-or-later",
         "wiki_title": "Wiki de xIRC",
         "wiki_lead": "Tout sur l'installation, la connexion, l'utilisation et l'extension de xIRC.",
         "wiki_search": "Rechercher dans le wiki",
@@ -535,7 +541,7 @@ T = {
         "lang_name": "Deutsch",
         "locale": "de_DE",
         "site_title": "xIRC — Der IRC-Client von xBNC",
-        "site_description": "xIRC ist ein moderner Open-Source-IRC-Client für Linux, Windows und macOS, gemacht für den Bouncer xBNC: IRCv3, geprüftes TLS, Verlaufssuche, Skripte im mIRC-Stil und Plugins.",
+        "site_description": "xIRC ist ein moderner Open-Source-IRC-Client für Linux, Windows und macOS, gemacht für den Bouncer xBNC: IRCv3, geprüftes TLS, Verlaufssuche, Skripte und Plugins.",
         "skip": "Zum Inhalt springen",
         "nav_features": "Funktionen",
         "nav_xbnc": "xBNC",
@@ -561,7 +567,7 @@ T = {
         "hero_meta": "GPL-3.0-or-later · Linux · Windows · macOS",
         "shot_dark_alt": "xIRC mit dem Theme Anthrazit: der Netzwerkbereich, ein Kanal mit Nachrichten und die Benutzerliste",
         "shot_light_alt": "xIRC mit dem Theme Hell: der Netzwerkbereich, ein Kanal mit Nachrichten und die Benutzerliste",
-        "chips": ["IRCv3", "Geprüftes TLS", "SASL", "xBNC", "mIRC-Skripte", "FiSH-Verschlüsselung", "Plugins in Python · Lua · JavaScript", "6 Sprachen"],
+        "chips": ["IRCv3", "Geprüftes TLS", "SASL", "xBNC", "Skripte", "FiSH-Verschlüsselung", "Plugins in Python · Lua · JavaScript", "6 Sprachen"],
         "strengths_kicker": "Warum xIRC",
         "strengths_title": "Fünf Gründe für den Wechsel",
         "strengths_lead": "Alles, was ein IRC-Client haben sollte, und einiges, was kein anderer kann.",
@@ -572,20 +578,20 @@ T = {
              ["Mehr als 20 IRCv3-Fähigkeiten, `chathistory` inklusive", "SASL, NickServ, Q, X und Login on Connect", "Kanäle erst nach bestätigter Anmeldung betreten"]),
             ("chat", "Angenehm im Alltag", "Der Komfort heutiger Chat-Apps, ohne zu verlieren, was IRC einzigartig macht.",
              ["Kompakte gruppierte Nachrichten, Antworten und Reaktionen", "Eine Erwähnungsansicht und Volltextsuche im Verlauf", "Befehlspalette (Strg+P) und einklappbare Netzwerke"]),
-            ("palette", "Ganz nach deinem Geschmack", "Behalte deine mIRC-Gewohnheiten, erweitere ihn nach Belieben und gib ihm deinen Look.",
-             ["Skripte im mIRC-Stil mit eingebautem Editor", "Plugins in Python, Lua und JavaScript", "10 Themes, ein Theme-Editor und 6 Sprachen"]),
+            ("palette", "Ganz nach deinem Geschmack", "Behalte deine IRC-Gewohnheiten, erweitere ihn nach Belieben und gib ihm deinen Look.",
+             ["Eine Skriptsprache mit eingebautem Editor", "Plugins in Python, Lua und JavaScript", "10 Themes, ein Theme-Editor und 6 Sprachen"]),
             ("lock", "Sicher und privat von Anfang an", "Deine Gespräche und Passwörter gehören dir.",
              ["TLS immer geprüft, STS und angeheftete Zertifikate", "Passwörter im Schlüsselbund des Systems, nie in einer Datei", "Optionale Sperre, verschlüsselter Verlauf und FiSH"]),
         ],
         "all_kicker": "Alles inklusive",
-        "all_title": "Alles in xIRC {version}",
+        "all_title": "Alles in xIRC v{version}",
         "all_lead": "Die vollständige Liste aus den Versionshinweisen.",
         "all_changelog": "Vollständige Versionshinweise lesen (Englisch)",
         "xbnc_kicker": "xBNC",
         "xbnc_title": "Dein Bouncer, nur ein Einfügen entfernt",
-        "xbnc_lead": "xBNC hält dich Tag und Nacht verbunden und speichert deinen Verlauf. xIRC verbindet sich genau so, wie es das xBNC-Panel zeigt, wie mIRC es tut.",
+        "xbnc_lead": "xBNC hält dich Tag und Nacht verbunden und speichert deinen Verlauf. xIRC verbindet sich genau so, wie es das xBNC-Panel zeigt.",
         "xbnc_steps": [
-            ("Zeile kopieren", "Öffne im xBNC-Panel dein Netzwerk und kopiere die mIRC-Zeile unter „IRC-Client verbinden“."),
+            ("Zeile kopieren", "Öffne im xBNC-Panel dein Netzwerk und kopiere die /server-Zeile unter „IRC-Client verbinden“."),
             ("In xIRC einfügen", "xBNC → Meine xBNC → Zeilen einfügen…: eine Zeile pro Verbindung, so viele Server und Benutzer, wie du hast. Oder gib die `/server`-Zeile in einem beliebigen Fenster ein."),
             ("Passwort eintragen", "Schreibe es anstelle von YOUR_PASSWORD und drücke Hinzufügen. Es wird im Schlüsselbund des Systems aufbewahrt, nie in einer Datei; Meine xBNC zeigt alle deine Verbindungen und den Status jedes Kontos."),
         ],
@@ -601,9 +607,11 @@ T = {
         "gallery_open": "Screenshot in voller Größe öffnen",
         "shots": [
             ("xirc-dark", "Theme Anthrazit, die Voreinstellung"),
+            ("xirc-home", "Startseite"),
             ("xirc-light", "Theme Hell"),
             ("xirc-classic", "Klassischer Nachrichtenstil"),
             ("xirc-wizard", "Dein xBNC hinzufügen"),
+            ("xirc-join", "Einen Kanal betreten"),
             ("xirc-scripts", "Skript-Editor"),
             ("xirc-preferences", "Einstellungen"),
             ("xirc-network", "Ein Netzwerk bearbeiten"),
@@ -626,7 +634,7 @@ T = {
         ],
         "trust_verify": "Einen Download prüfen",
         "download_kicker": "Download",
-        "download_title": "Hol dir xIRC {version}",
+        "download_title": "Hol dir xIRC v{version}",
         "download_lead": "Frei und quelloffen. Wähle dein System.",
         "dl_windows": "Windows",
         "dl_windows_note": "Windows 10 und 11, 64 Bit",
@@ -656,7 +664,7 @@ T = {
         "footer_docs": "Dokumentation (Englisch)",
         "footer_project": "Projekt",
         "footer_license": "Lizenz",
-        "footer_copy": "Autor: {nick} · © {year} {author} · Freie Software unter der Lizenz GPL-3.0-or-later",
+        "footer_copy": "© {year} {author} · Freie Software unter der Lizenz GPL-3.0-or-later",
         "wiki_title": "xIRC-Wiki",
         "wiki_lead": "Alles über Installation, Verbindung, Nutzung und Erweiterung von xIRC.",
         "wiki_search": "Im Wiki suchen",
@@ -680,7 +688,7 @@ T = {
         "lang_name": "Português",
         "locale": "pt_BR",
         "site_title": "xIRC — O cliente IRC do xBNC",
-        "site_description": "xIRC é um cliente IRC moderno e de código aberto para Linux, Windows e macOS, feito para o bouncer xBNC: IRCv3, TLS verificado, busca no histórico, scripts no estilo mIRC e plugins.",
+        "site_description": "xIRC é um cliente IRC moderno e de código aberto para Linux, Windows e macOS, feito para o bouncer xBNC: IRCv3, TLS verificado, busca no histórico, scripts e plugins.",
         "skip": "Pular para o conteúdo",
         "nav_features": "Recursos",
         "nav_xbnc": "xBNC",
@@ -706,7 +714,7 @@ T = {
         "hero_meta": "GPL-3.0-or-later · Linux · Windows · macOS",
         "shot_dark_alt": "xIRC com o tema Carvão: o painel de redes, um canal com mensagens e a lista de usuários",
         "shot_light_alt": "xIRC com o tema Claro: o painel de redes, um canal com mensagens e a lista de usuários",
-        "chips": ["IRCv3", "TLS verificado", "SASL", "xBNC", "Scripts do mIRC", "Criptografia FiSH", "Plugins em Python · Lua · JavaScript", "6 idiomas"],
+        "chips": ["IRCv3", "TLS verificado", "SASL", "xBNC", "Scripts", "Criptografia FiSH", "Plugins em Python · Lua · JavaScript", "6 idiomas"],
         "strengths_kicker": "Por que o xIRC",
         "strengths_title": "Cinco motivos para mudar",
         "strengths_lead": "Tudo o que um cliente IRC deve ter, e algumas coisas que nenhum outro faz.",
@@ -717,20 +725,20 @@ T = {
              ["Mais de 20 capacidades IRCv3, incluindo `chathistory`", "SASL, NickServ, Q, X e Login on Connect", "Entra nos canais só depois de confirmar seu login"]),
             ("chat", "Confortável no dia a dia", "O conforto dos aplicativos de chat de hoje sem perder o que torna o IRC único.",
              ["Mensagens agrupadas e compactas, respostas e reações", "Uma visão de menções e busca em todo o histórico", "Paleta de comandos (Ctrl+P) e redes recolhíveis"]),
-            ("palette", "Do seu jeito", "Mantenha seus hábitos do mIRC, amplie como quiser e deixe com a sua cara.",
-             ["Scripts no estilo mIRC com editor integrado", "Plugins em Python, Lua e JavaScript", "10 temas, um editor de temas e 6 idiomas"]),
+            ("palette", "Do seu jeito", "Mantenha seus hábitos de IRC, amplie como quiser e deixe com a sua cara.",
+             ["Uma linguagem de scripts com editor integrado", "Plugins em Python, Lua e JavaScript", "10 temas, um editor de temas e 6 idiomas"]),
             ("lock", "Seguro e privado por padrão", "Suas conversas e senhas continuam suas.",
              ["TLS sempre verificado, STS e certificados fixados", "Senhas no chaveiro do sistema, nunca em um arquivo", "Bloqueio opcional, histórico criptografado e FiSH"]),
         ],
         "all_kicker": "Tudo incluído",
-        "all_title": "Tudo no xIRC {version}",
+        "all_title": "Tudo no xIRC v{version}",
         "all_lead": "A lista completa das notas da versão.",
         "all_changelog": "Ler as notas completas da versão (em inglês)",
         "xbnc_kicker": "xBNC",
         "xbnc_title": "Seu bouncer, a uma colagem de distância",
-        "xbnc_lead": "O xBNC mantém você conectado dia e noite e guarda seu histórico. O xIRC se conecta exatamente como o painel do xBNC mostra, como o mIRC faz.",
+        "xbnc_lead": "O xBNC mantém você conectado dia e noite e guarda seu histórico. O xIRC se conecta exatamente como o painel do xBNC mostra.",
         "xbnc_steps": [
-            ("Copie a linha", "No painel do xBNC, abra sua rede e copie a linha do mIRC em “Conecte seu cliente IRC”."),
+            ("Copie a linha", "No painel do xBNC, abra sua rede e copie a linha /server em “Conecte seu cliente IRC”."),
             ("Cole no xIRC", "xBNC → Meus xBNC → Colar linhas…: uma linha por conexão, quantos servidores e usuários você tiver. Ou digite a linha `/server` em qualquer janela."),
             ("Coloque sua senha", "Escreva-a no lugar de YOUR_PASSWORD e clique em Adicionar. Ela fica no chaveiro do sistema, nunca em um arquivo; Meus xBNC mostra todas as suas conexões e o estado de cada conta."),
         ],
@@ -746,9 +754,11 @@ T = {
         "gallery_open": "Abrir a captura em tamanho real",
         "shots": [
             ("xirc-dark", "Tema Carvão, o padrão"),
+            ("xirc-home", "Página inicial"),
             ("xirc-light", "Tema Claro"),
             ("xirc-classic", "Estilo de mensagens clássico"),
             ("xirc-wizard", "Adicionar seu xBNC"),
+            ("xirc-join", "Entrar em um canal"),
             ("xirc-scripts", "Editor de scripts"),
             ("xirc-preferences", "Preferências"),
             ("xirc-network", "Editar uma rede"),
@@ -771,7 +781,7 @@ T = {
         ],
         "trust_verify": "Verificar um download",
         "download_kicker": "Baixar",
-        "download_title": "Baixe o xIRC {version}",
+        "download_title": "Baixe o xIRC v{version}",
         "download_lead": "Livre e de código aberto. Escolha seu sistema.",
         "dl_windows": "Windows",
         "dl_windows_note": "Windows 10 e 11, 64 bits",
@@ -801,7 +811,7 @@ T = {
         "footer_docs": "Documentação (em inglês)",
         "footer_project": "Projeto",
         "footer_license": "Licença",
-        "footer_copy": "Autor: {nick} · © {year} {author} · Software livre sob a licença GPL-3.0-or-later",
+        "footer_copy": "© {year} {author} · Software livre sob a licença GPL-3.0-or-later",
         "wiki_title": "Wiki do xIRC",
         "wiki_lead": "Tudo sobre instalar, conectar, usar e ampliar o xIRC.",
         "wiki_search": "Pesquisar na wiki",
@@ -825,7 +835,7 @@ T = {
         "lang_name": "Italiano",
         "locale": "it_IT",
         "site_title": "xIRC — Il client IRC di xBNC",
-        "site_description": "xIRC è un client IRC moderno e open source per Linux, Windows e macOS, pensato per il bouncer xBNC: IRCv3, TLS verificato, ricerca nella cronologia, script in stile mIRC e plugin.",
+        "site_description": "xIRC è un client IRC moderno e open source per Linux, Windows e macOS, pensato per il bouncer xBNC: IRCv3, TLS verificato, ricerca nella cronologia, script e plugin.",
         "skip": "Vai al contenuto",
         "nav_features": "Funzioni",
         "nav_xbnc": "xBNC",
@@ -851,7 +861,7 @@ T = {
         "hero_meta": "GPL-3.0-or-later · Linux · Windows · macOS",
         "shot_dark_alt": "xIRC con il tema Carbone: il pannello delle reti, un canale con i messaggi e l'elenco degli utenti",
         "shot_light_alt": "xIRC con il tema Chiaro: il pannello delle reti, un canale con i messaggi e l'elenco degli utenti",
-        "chips": ["IRCv3", "TLS verificato", "SASL", "xBNC", "Script mIRC", "Cifratura FiSH", "Plugin in Python · Lua · JavaScript", "6 lingue"],
+        "chips": ["IRCv3", "TLS verificato", "SASL", "xBNC", "Script", "Cifratura FiSH", "Plugin in Python · Lua · JavaScript", "6 lingue"],
         "strengths_kicker": "Perché xIRC",
         "strengths_title": "Cinque motivi per passare a xIRC",
         "strengths_lead": "Tutto quello che un client IRC deve avere, e qualcosa che nessun altro fa.",
@@ -862,20 +872,20 @@ T = {
              ["Più di 20 funzionalità IRCv3, compreso `chathistory`", "SASL, NickServ, Q, X e Login on Connect", "Entra nei canali solo ad accesso confermato"]),
             ("chat", "Comodo ogni giorno", "La comodità delle app di chat di oggi senza perdere ciò che rende IRC unico.",
              ["Messaggi raggruppati e compatti, risposte e reazioni", "Una vista delle menzioni e la ricerca in tutta la cronologia", "Tavolozza dei comandi (Ctrl+P) e reti comprimibili"]),
-            ("palette", "A modo tuo", "Porta con te le abitudini di mIRC, estendilo come vuoi e dagli il tuo stile.",
-             ["Script in stile mIRC con editor integrato", "Plugin in Python, Lua e JavaScript", "10 temi, un editor dei temi e 6 lingue"]),
+            ("palette", "A modo tuo", "Mantieni le tue abitudini di IRC, estendilo come vuoi e dagli il tuo stile.",
+             ["Un linguaggio di script con editor integrato", "Plugin in Python, Lua e JavaScript", "10 temi, un editor dei temi e 6 lingue"]),
             ("lock", "Sicuro e riservato per impostazione predefinita", "Le tue conversazioni e le tue password restano tue.",
              ["TLS sempre verificato, STS e certificati fissati", "Password nel portachiavi del sistema, mai in un file", "Blocco facoltativo, cronologia cifrata e FiSH"]),
         ],
         "all_kicker": "Tutto incluso",
-        "all_title": "Tutto in xIRC {version}",
+        "all_title": "Tutto in xIRC v{version}",
         "all_lead": "L'elenco completo delle note di versione.",
         "all_changelog": "Leggi le note di versione complete (in inglese)",
         "xbnc_kicker": "xBNC",
         "xbnc_title": "Il tuo bouncer, a un incolla di distanza",
-        "xbnc_lead": "xBNC ti tiene connesso giorno e notte e conserva la tua cronologia. xIRC si connette esattamente come mostra il pannello xBNC, come fa mIRC.",
+        "xbnc_lead": "xBNC ti tiene connesso giorno e notte e conserva la tua cronologia. xIRC si connette esattamente come mostra il pannello xBNC.",
         "xbnc_steps": [
-            ("Copia la riga", "Nel pannello xBNC apri la tua rete e copia la riga mIRC in «Connetti il tuo client IRC»."),
+            ("Copia la riga", "Nel pannello xBNC apri la tua rete e copia la riga /server in «Connetti il tuo client IRC»."),
             ("Incollala in xIRC", "xBNC → I miei xBNC → Incolla righe…: una riga per connessione, tutti i server e gli utenti che hai. Oppure scrivi la riga `/server` in qualsiasi finestra."),
             ("Inserisci la password", "Scrivila al posto di YOUR_PASSWORD e premi Aggiungi. Viene conservata nel portachiavi del sistema, mai in un file; I miei xBNC mostra tutte le tue connessioni e lo stato di ogni account."),
         ],
@@ -891,9 +901,11 @@ T = {
         "gallery_open": "Apri la schermata a grandezza naturale",
         "shots": [
             ("xirc-dark", "Tema Carbone, quello predefinito"),
+            ("xirc-home", "Pagina iniziale"),
             ("xirc-light", "Tema Chiaro"),
             ("xirc-classic", "Stile dei messaggi classico"),
             ("xirc-wizard", "Aggiungere il tuo xBNC"),
+            ("xirc-join", "Entrare in un canale"),
             ("xirc-scripts", "Editor degli script"),
             ("xirc-preferences", "Preferenze"),
             ("xirc-network", "Modificare una rete"),
@@ -916,7 +928,7 @@ T = {
         ],
         "trust_verify": "Verifica un download",
         "download_kicker": "Scarica",
-        "download_title": "Scarica xIRC {version}",
+        "download_title": "Scarica xIRC v{version}",
         "download_lead": "Libero e open source. Scegli il tuo sistema.",
         "dl_windows": "Windows",
         "dl_windows_note": "Windows 10 e 11, 64 bit",
@@ -946,7 +958,7 @@ T = {
         "footer_docs": "Documentazione (in inglese)",
         "footer_project": "Progetto",
         "footer_license": "Licenza",
-        "footer_copy": "Autore: {nick} · © {year} {author} · Software libero con licenza GPL-3.0-or-later",
+        "footer_copy": "© {year} {author} · Software libero con licenza GPL-3.0-or-later",
         "wiki_title": "Wiki di xIRC",
         "wiki_lead": "Tutto su installazione, connessione, uso ed estensione di xIRC.",
         "wiki_search": "Cerca nella wiki",
@@ -967,3 +979,210 @@ T = {
         "not_found_home": "Vai alla pagina iniziale",
     },
 }
+
+# ---------------------------------------------------------------------------------------------- privacy
+# Google Analytics is loaded only after the visitor accepts it (consent banner, Google Consent Mode v2).
+GA_ID = "G-WDKLSYZQ2M"
+
+# Address of the privacy page in each language (friendly URLs, one folder per page).
+PRIVACY_SLUG = {"en": "privacy", "es": "privacidad", "fr": "confidentialite", "de": "datenschutz",
+                "pt": "privacidade", "it": "privacy"}
+
+PRIVACY = {
+    "en": {
+        "consent_text": "This website uses Google Analytics to count visits and see which pages are read, but only if "
+                        "you accept. It stores cookies (_ga) in your browser.",
+        "consent_accept": "Accept", "consent_reject": "Reject", "consent_more": "Privacy and cookies",
+        "consent_label": "Cookie consent", "footer_cookies": "Cookies", "footer_privacy": "Privacy",
+        "privacy_title": "Privacy and cookies",
+        "privacy_lead": "What this website records about your visit, and how to change your choice.",
+        "privacy_sections": [
+            ("Without your permission, nothing",
+             "This website has no accounts, forms or comments, and its pages, fonts and images come from its own "
+             "server. Like any web server, the one that hosts it may keep its usual access log (address, page and "
+             "time) to keep the site running and safe."),
+            ("Google Analytics, only if you accept",
+             "If you press <strong>Accept</strong>, the website loads Google Analytics (Google Ireland Limited) with "
+             "the ID <code>{ga}</code> to count visits: the pages you view and for how long, the site you came from, your "
+             "approximate country and city, and the kind of device, system and browser. Google Analytics 4 does not "
+             "store your full IP address. The data is only used to learn how the website is used: no advertising "
+             "feature is turned on and nothing is shared for advertising."),
+            ("Cookies",
+             "<code>_ga</code> and <code>_ga_{ga_short}</code>, from Google Analytics, tell visits apart and last up to "
+             "two years. They are only stored after you accept. Your choice itself is kept in your browser's local "
+             "storage (<code>xirc-consent</code>), not in a cookie."),
+            ("Change your mind",
+             "Press <strong>Cookies</strong> at the bottom of any page to accept or reject again. If you reject after "
+             "accepting, the Google Analytics cookies are deleted. Your browser can also block cookies for every "
+             "website."),
+            ("Who is responsible",
+             "{author}, the author of xIRC. To ask about your data, or to see, correct or delete it, open an issue at "
+             "<a href=\"{github}/issues\">github.com/x-bnc/xIRC</a>. You can also complain to your data protection "
+             "authority."),
+        ],
+    },
+    "es": {
+        "consent_text": "Esta web usa Google Analytics para contar las visitas y saber qué páginas se leen, pero solo si "
+                        "lo aceptas. Guarda cookies (_ga) en tu navegador.",
+        "consent_accept": "Aceptar", "consent_reject": "Rechazar", "consent_more": "Privacidad y cookies",
+        "consent_label": "Consentimiento de cookies", "footer_cookies": "Cookies", "footer_privacy": "Privacidad",
+        "privacy_title": "Privacidad y cookies",
+        "privacy_lead": "Qué registra esta web de tu visita y cómo cambiar lo que elegiste.",
+        "privacy_sections": [
+            ("Sin tu permiso, nada",
+             "Esta web no tiene cuentas, formularios ni comentarios, y sus páginas, fuentes e imágenes salen de su propio "
+             "servidor. Como cualquier servidor web, el que la aloja puede guardar su registro habitual de accesos "
+             "(dirección, página y hora) para que la web funcione y sea segura."),
+            ("Google Analytics, solo si lo aceptas",
+             "Si pulsas <strong>Aceptar</strong>, la web carga Google Analytics (Google Ireland Limited) con el "
+             "identificador <code>{ga}</code> para contar las visitas: las páginas que ves y cuánto tiempo, la web de la que vienes, "
+             "tu país y ciudad aproximados, y el tipo de dispositivo, sistema y navegador. Google Analytics 4 no guarda "
+             "tu dirección IP completa. Los datos solo sirven para saber cómo se usa la web: no hay ninguna función de "
+             "publicidad activada y no se comparte nada para publicidad."),
+            ("Cookies",
+             "<code>_ga</code> y <code>_ga_{ga_short}</code>, de Google Analytics, distinguen unas visitas de otras y "
+             "duran hasta dos años. Solo se guardan después de que aceptes. Lo que eliges se guarda en el almacenamiento "
+             "local de tu navegador (<code>xirc-consent</code>), no en una cookie."),
+            ("Cambiar de opinión",
+             "Pulsa <strong>Cookies</strong> al final de cualquier página para aceptar o rechazar de nuevo. Si rechazas "
+             "después de haber aceptado, se borran las cookies de Google Analytics. Tu navegador también puede bloquear "
+             "las cookies de todas las webs."),
+            ("Responsable",
+             "{author}, autor de xIRC. Para preguntar por tus datos, o para verlos, corregirlos o borrarlos, abre una "
+             "incidencia en <a href=\"{github}/issues\">github.com/x-bnc/xIRC</a>. También puedes reclamar ante la "
+             "autoridad de protección de datos (en España, la AEPD)."),
+        ],
+    },
+    "fr": {
+        "consent_text": "Ce site utilise Google Analytics pour compter les visites et savoir quelles pages sont lues, "
+                        "mais seulement si vous l'acceptez. Il enregistre des cookies (_ga) dans votre navigateur.",
+        "consent_accept": "Accepter", "consent_reject": "Refuser", "consent_more": "Confidentialité et cookies",
+        "consent_label": "Consentement aux cookies", "footer_cookies": "Cookies", "footer_privacy": "Confidentialité",
+        "privacy_title": "Confidentialité et cookies",
+        "privacy_lead": "Ce que ce site enregistre de votre visite, et comment changer votre choix.",
+        "privacy_sections": [
+            ("Sans votre accord, rien",
+             "Ce site n'a ni comptes, ni formulaires, ni commentaires, et ses pages, polices et images viennent de son "
+             "propre serveur. Comme tout serveur web, celui qui l'héberge peut conserver son journal d'accès habituel "
+             "(adresse, page et heure) pour que le site fonctionne et reste sûr."),
+            ("Google Analytics, seulement si vous acceptez",
+             "Si vous appuyez sur <strong>Accepter</strong>, le site charge Google Analytics (Google Ireland Limited) "
+             "avec l'identifiant <code>{ga}</code> pour compter les visites : les pages vues et leur durée, le site d'où vous venez, "
+             "votre pays et votre ville approximatifs, et le type d'appareil, de système et de navigateur. Google "
+             "Analytics 4 n'enregistre pas votre adresse IP complète. Les données servent uniquement à savoir comment "
+             "le site est utilisé : aucune fonction publicitaire n'est activée et rien n'est partagé à des fins "
+             "publicitaires."),
+            ("Cookies",
+             "<code>_ga</code> et <code>_ga_{ga_short}</code>, de Google Analytics, distinguent les visites et durent "
+             "jusqu'à deux ans. Ils ne sont enregistrés qu'après votre accord. Votre choix est conservé dans le "
+             "stockage local de votre navigateur (<code>xirc-consent</code>), pas dans un cookie."),
+            ("Changer d'avis",
+             "Appuyez sur <strong>Cookies</strong> en bas de n'importe quelle page pour accepter ou refuser de nouveau. "
+             "Si vous refusez après avoir accepté, les cookies de Google Analytics sont supprimés. Votre navigateur "
+             "peut aussi bloquer les cookies de tous les sites."),
+            ("Responsable",
+             "{author}, l'auteur de xIRC. Pour toute question sur vos données, ou pour les consulter, les corriger ou "
+             "les supprimer, ouvrez un ticket sur <a href=\"{github}/issues\">github.com/x-bnc/xIRC</a>. Vous pouvez "
+             "aussi saisir votre autorité de protection des données."),
+        ],
+    },
+    "de": {
+        "consent_text": "Diese Website nutzt Google Analytics, um Besuche zu zählen und zu sehen, welche Seiten gelesen "
+                        "werden, aber nur, wenn du zustimmst. Dabei werden Cookies (_ga) in deinem Browser gespeichert.",
+        "consent_accept": "Zustimmen", "consent_reject": "Ablehnen", "consent_more": "Datenschutz und Cookies",
+        "consent_label": "Cookie-Einwilligung", "footer_cookies": "Cookies", "footer_privacy": "Datenschutz",
+        "privacy_title": "Datenschutz und Cookies",
+        "privacy_lead": "Was diese Website über deinen Besuch speichert und wie du deine Wahl änderst.",
+        "privacy_sections": [
+            ("Ohne deine Zustimmung: nichts",
+             "Diese Website hat keine Konten, Formulare oder Kommentare, und ihre Seiten, Schriften und Bilder kommen "
+             "von ihrem eigenen Server. Wie jeder Webserver kann der Server, auf dem sie liegt, sein übliches "
+             "Zugriffsprotokoll (Adresse, Seite und Uhrzeit) führen, damit die Website läuft und sicher bleibt."),
+            ("Google Analytics, nur wenn du zustimmst",
+             "Wenn du auf <strong>Zustimmen</strong> klickst, lädt die Website Google Analytics (Google Ireland "
+             "Limited) mit der ID <code>{ga}</code>, um Besuche zu zählen: die Seiten, die du ansiehst, und wie lange, die Website, "
+             "von der du kommst, dein ungefähres Land und deine Stadt sowie die Art von Gerät, System und Browser. "
+             "Google Analytics 4 speichert deine vollständige IP-Adresse nicht. Die Daten dienen nur dazu zu erfahren, "
+             "wie die Website genutzt wird: Keine Werbefunktion ist eingeschaltet, und nichts wird für Werbung "
+             "weitergegeben."),
+            ("Cookies",
+             "<code>_ga</code> und <code>_ga_{ga_short}</code> von Google Analytics unterscheiden Besuche voneinander "
+             "und bleiben bis zu zwei Jahre. Sie werden erst gespeichert, nachdem du zugestimmt hast. Deine Wahl selbst "
+             "liegt im lokalen Speicher deines Browsers (<code>xirc-consent</code>), nicht in einem Cookie."),
+            ("Meinung ändern",
+             "Klicke unten auf jeder Seite auf <strong>Cookies</strong>, um erneut zuzustimmen oder abzulehnen. Wenn du "
+             "nach einer Zustimmung ablehnst, werden die Cookies von Google Analytics gelöscht. Dein Browser kann "
+             "Cookies auch für alle Websites blockieren."),
+            ("Verantwortlich",
+             "{author}, der Autor von xIRC. Für Fragen zu deinen Daten oder um sie einzusehen, zu berichtigen oder zu "
+             "löschen, eröffne ein Issue auf <a href=\"{github}/issues\">github.com/x-bnc/xIRC</a>. Du kannst dich "
+             "auch bei deiner Datenschutzaufsichtsbehörde beschweren."),
+        ],
+    },
+    "pt": {
+        "consent_text": "Este site usa o Google Analytics para contar as visitas e saber quais páginas são lidas, mas só "
+                        "se você aceitar. Ele guarda cookies (_ga) no seu navegador.",
+        "consent_accept": "Aceitar", "consent_reject": "Recusar", "consent_more": "Privacidade e cookies",
+        "consent_label": "Consentimento de cookies", "footer_cookies": "Cookies", "footer_privacy": "Privacidade",
+        "privacy_title": "Privacidade e cookies",
+        "privacy_lead": "O que este site registra da sua visita e como mudar a sua escolha.",
+        "privacy_sections": [
+            ("Sem a sua permissão, nada",
+             "Este site não tem contas, formulários nem comentários, e as páginas, fontes e imagens vêm do próprio "
+             "servidor. Como qualquer servidor web, o que o hospeda pode manter o registro habitual de acessos "
+             "(endereço, página e horário) para que o site funcione e seja seguro."),
+            ("Google Analytics, só se você aceitar",
+             "Se você clicar em <strong>Aceitar</strong>, o site carrega o Google Analytics (Google Ireland Limited) "
+             "com o identificador <code>{ga}</code> para contar as visitas: as páginas que você vê e por quanto tempo, o site de "
+             "onde você vem, seu país e cidade aproximados, e o tipo de dispositivo, sistema e navegador. O Google "
+             "Analytics 4 não guarda o seu endereço IP completo. Os dados servem apenas para saber como o site é usado: "
+             "nenhuma função de publicidade está ativada e nada é compartilhado para publicidade."),
+            ("Cookies",
+             "<code>_ga</code> e <code>_ga_{ga_short}</code>, do Google Analytics, distinguem as visitas e duram até "
+             "dois anos. Só são guardados depois que você aceita. A sua escolha fica no armazenamento local do "
+             "navegador (<code>xirc-consent</code>), não em um cookie."),
+            ("Mudar de ideia",
+             "Clique em <strong>Cookies</strong> no fim de qualquer página para aceitar ou recusar de novo. Se você "
+             "recusar depois de ter aceitado, os cookies do Google Analytics são apagados. O seu navegador também pode "
+             "bloquear os cookies de todos os sites."),
+            ("Responsável",
+             "{author}, autor do xIRC. Para perguntar sobre os seus dados, ou para vê-los, corrigi-los ou apagá-los, "
+             "abra uma issue em <a href=\"{github}/issues\">github.com/x-bnc/xIRC</a>. Você também pode reclamar à "
+             "autoridade de proteção de dados."),
+        ],
+    },
+    "it": {
+        "consent_text": "Questo sito usa Google Analytics per contare le visite e sapere quali pagine vengono lette, ma "
+                        "solo se accetti. Salva dei cookie (_ga) nel tuo browser.",
+        "consent_accept": "Accetta", "consent_reject": "Rifiuta", "consent_more": "Privacy e cookie",
+        "consent_label": "Consenso ai cookie", "footer_cookies": "Cookie", "footer_privacy": "Privacy",
+        "privacy_title": "Privacy e cookie",
+        "privacy_lead": "Cosa registra questo sito della tua visita e come cambiare la tua scelta.",
+        "privacy_sections": [
+            ("Senza il tuo permesso, niente",
+             "Questo sito non ha account, moduli o commenti, e le sue pagine, i caratteri e le immagini arrivano dal "
+             "suo server. Come ogni server web, quello che lo ospita può tenere il normale registro degli accessi "
+             "(indirizzo, pagina e ora) perché il sito funzioni e resti sicuro."),
+            ("Google Analytics, solo se accetti",
+             "Se premi <strong>Accetta</strong>, il sito carica Google Analytics (Google Ireland Limited) con "
+             "l'identificativo <code>{ga}</code> per contare le visite: le pagine che vedi e per quanto tempo, il sito da cui "
+             "arrivi, il paese e la città approssimativi, e il tipo di dispositivo, sistema e browser. Google "
+             "Analytics 4 non conserva il tuo indirizzo IP completo. I dati servono solo a capire come viene usato il "
+             "sito: nessuna funzione pubblicitaria è attiva e nulla viene condiviso a scopo pubblicitario."),
+            ("Cookie",
+             "<code>_ga</code> e <code>_ga_{ga_short}</code>, di Google Analytics, distinguono le visite e durano fino "
+             "a due anni. Vengono salvati solo dopo che hai accettato. La tua scelta resta nella memoria locale del "
+             "browser (<code>xirc-consent</code>), non in un cookie."),
+            ("Cambiare idea",
+             "Premi <strong>Cookie</strong> in fondo a qualsiasi pagina per accettare o rifiutare di nuovo. Se rifiuti "
+             "dopo aver accettato, i cookie di Google Analytics vengono cancellati. Il browser può anche bloccare i "
+             "cookie di tutti i siti."),
+            ("Titolare",
+             "{author}, autore di xIRC. Per domande sui tuoi dati, o per vederli, correggerli o cancellarli, apri una "
+             "issue su <a href=\"{github}/issues\">github.com/x-bnc/xIRC</a>. Puoi anche presentare reclamo "
+             "all'autorità per la protezione dei dati (in Italia, il Garante privacy)."),
+        ],
+    },
+}
+for _lang, _texts in PRIVACY.items():
+    T[_lang].update(_texts)

@@ -29,7 +29,7 @@
 | `xirc.core.transport` | TCP/TLS connection (local address, IP family), line splitting, send control. | protocol |
 | `xirc.core.session` | One connection to one network: registration, CAP, SASL, STS, logins (NickServ, services bots, LoC, xBNC), user modes, waiting for the login before joining, state tracking, reconnection, keep-alive, turning traffic into events. | protocol, transport, state |
 | `xirc.core.state` | In-memory model of users and channels. | protocol |
-| `xirc.core.commands` | User commands and aliases (`/server` like mIRC included). | session |
+| `xirc.core.commands` | User commands and aliases (`/server host +port` included). | session |
 | `xirc.core.manager` | asyncio thread, the set of sessions, logs, thread-safe API. | core, config, storage |
 | `xirc.core.events` | Immutable events emitted by the core. | — |
 | `xirc.core.xbnc` | xBNC login format (`user/network@device`) and parsing of the lines the xBNC panel gives. | — |
@@ -42,7 +42,7 @@
 | `xirc.core.fish`, `fish_store` | FiSH encryption (Blowfish CBC/ECB, DH1080) and its keys in the secure store. | config |
 | `xirc.core.upload_services` | Uploads to HTTP services configured by the user. | filehost |
 | `xirc.core.update_keys` | Ed25519 public keys of the releases. | — |
-| `xirc.core.mscript` | mIRC-style scripting language (parser, interpreter, events, timers). | commands |
+| `xirc.core.mscript` | The scripting language (parser, interpreter, events, timers). | commands |
 | `xirc.core.certs` | Pinned certificate fingerprints (TOFU). | — |
 | `xirc.core.protection` | Per-channel flood protection. | state |
 | `xirc.core.updates` | Checking and verified download of updates. | — |

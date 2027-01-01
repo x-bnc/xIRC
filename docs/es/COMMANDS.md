@@ -61,8 +61,8 @@ Los comandos que xIRC no conoce se envían tal cual al servidor (por ejemplo `/s
 | `/raw` | `/raw LÍNEA` | Envía una línea tal cual al servidor | sí |
 | `/reconnect` | `/reconnect` | Reconecta la red actual | no |
 | `/reload` | `/reload nombre` | Vuelve a cargar un plugin | no |
-| `/script` | `/script reload \| list \| vars` | Gestiona los scripts estilo mIRC (Alt+R abre el editor) | no |
-| `/server` | `/server [-m] [servidor [+]puerto [contraseña]]` | Sin argumentos reconecta la red actual. Con servidor, conecta como en mIRC: + delante del puerto activa TLS, y una contraseña usuario/red@dispositivo:clave entra en esa red de xBNC | no |
+| `/script` | `/script reload \| list \| vars` | Gestiona tus scripts (Alt+R abre el editor) | no |
+| `/server` | `/server [-m] [servidor [+]puerto [contraseña]]` | Sin argumentos reconecta la red actual. Con servidor, conecta a él: + delante del puerto activa TLS, y una contraseña usuario/red@dispositivo:clave entra en esa red de xBNC | no |
 | `/setkey` | `/setkey [#canal\|nick] [cbc:\|ecb:]clave` | Activa el cifrado FiSH con una clave compartida (CBC si no indicas el modo) | no |
 | `/topic` | `/topic [#canal] [nuevo tema]` | Muestra o cambia el tema del canal | sí |
 | `/umode` | `/umode modos` | Cambia tus modos de usuario | sí |
@@ -112,7 +112,7 @@ Se pueden cambiar en *Preferencias → Alias* o con `/alias` y `/unalias`.
 
 Un alias puede ejecutar varios comandos separándolos con un salto de línea (en Preferencias se escribe como `\n`). La anidación de alias está limitada a 5 niveles.
 
-## Conectar con `/server`, como en mIRC
+## Conectar con `/server`
 
 | Línea | Qué hace |
 |---|---|

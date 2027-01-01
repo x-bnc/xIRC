@@ -995,24 +995,25 @@ class FeaturesMixin:
             return
         if info is None:
             if not silent:
-                QMessageBox.information(self, APP_NAME, _('Tienes la última versión ({version}).').format(version=__version__))
+                QMessageBox.information(self, APP_NAME, _('Tienes la última versión ({version}).').format(version="v" + __version__))
             return
-        from ..core.updates import can_self_update, public_keys, UpdateError as _UE
-        wheel = next((n for n in info.assets if n.endswith(".whl")), None)
+        from ..core.selfupdate import plan_for
+        from ..core.updates import public_keys, UpdateError as _UE
+        plan = plan_for(info.version, info.assets)      # the package this installation needs (Windows, macOS…)
         try:
             signed = bool(public_keys(self.prefs.update_public_key))
         except _UE:
             signed = False
         d = NotesDialog(self, _("Hay una nueva versión de xIRC: {new} (tienes {cur})").format(
-            new=info.version, cur=__version__), info.notes or _("Esta versión no incluye notas."),
+            new="v" + info.version.removeprefix("v"), cur="v" + __version__), info.notes or _("Esta versión no incluye notas."),
             _("La descarga se comprueba con SHA-256 y con la firma de los responsables de xIRC.") if signed else
             _("La descarga se comprueba con SHA-256. Esta instalación no tiene clave de firma configurada."))
-        install = d.add_button(_("Instalar ahora"), default=True) if wheel and can_self_update() else None
+        install = d.add_button(_("Instalar ahora"), default=True) if plan.kind != "manual" else None
         page = d.add_button(_("Ver la versión"))
         d.add_button(_("Más tarde"))
         d.exec()
         if install is not None and d.clicked is install:
-            self._install_update(info, wheel)
+            self._install_update(info, plan)
         elif d.clicked is page and info.url:
             QDesktopServices.openUrl(QUrl(info.url))
 
@@ -1026,24 +1027,81 @@ class FeaturesMixin:
             text = changelog_section(text, __version__) or text
         except OSError:
             text = _("No se encontró el registro de cambios.")
-        d = NotesDialog(self, _("Novedades de xIRC {v}").format(v=__version__), text, "")
+        d = NotesDialog(self, _("Novedades de xIRC {v}").format(v="v" + __version__), text, "")
         d.add_button(_("Cerrar"), default=True)
         d.exec()
 
-    def _install_update(self, info, wheel: str) -> None:
-        from ..core.updates import UpdateError, download_verified, install_wheel
+    def check_plugin_updates(self, silent: bool = True) -> None:
+        """Look in the plugin catalog (GitHub) for newer versions of the plugins you have. Those that ask for no
+        new permission are installed by themselves (Preferences → Advanced); the others wait for you."""
+        from concurrent.futures import ThreadPoolExecutor
+        from ..core.plugin_catalog import CatalogError, fetch_index, install, updates_for
+        host = self.manager.plugins
+        installed = {pid: (p.version, p.path) for pid, p in host.plugins.items()}
+        directory, url, auto = host.directory, self.prefs.plugin_catalog_url, self.prefs.plugin_auto_update
+        if not installed or directory is None:
+            if not silent:
+                self.status_text.setText(_("No tienes plugins del catálogo instalados"))
+            return
+
+        def work():
+            try:
+                ups = updates_for(fetch_index(url), installed)
+            except CatalogError as exc:
+                return [], [], str(exc)
+            done, waiting = [], []
+            for u in ups:
+                if auto and u.automatic:
+                    try:
+                        install(u.entry, directory)
+                        done.append(u)
+                        continue
+                    except CatalogError as exc:
+                        log.warning("plugin %s: %s", u.entry.id, exc)
+                waiting.append(u)
+            return done, waiting, ""
+
+        def finished(fut):
+            done, waiting, err = fut.result()
+            for u in done:
+                self.manager.plugin_call("reload", u.entry.id)
+            parts = []
+            if done:
+                parts.append(_("Plugins actualizados: {list}").format(
+                    list=", ".join(f"{u.entry.name} {u.entry.version}" for u in done)))
+            if waiting:
+                parts.append(_("Hay versiones nuevas de {list}: actualízalos en Herramientas → Plugins → Catálogo")
+                             .format(list=", ".join(u.entry.name for u in waiting)))
+            if err and not silent:
+                parts.append(_("No se pudo abrir el catálogo: {err}").format(err=err))
+            if not parts and not silent:
+                parts.append(_("Tus plugins están al día"))
+            if parts:
+                self.status_text.setText(" · ".join(parts))
+        fut = ThreadPoolExecutor(max_workers=1).submit(work)
+        fut.add_done_callback(lambda f: QTimer.singleShot(0, self, lambda: finished(f)))
+
+    def _install_update(self, info, plan) -> None:
+        """Download the package of this installation, check SHA-256 and the signature, and put it in place."""
+        from ..core.selfupdate import apply
+        from ..core.updates import UpdateError, download_verified
         self.status_text.setText(_("Descargando y verificando la actualización…"))
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            path = download_verified(info, wheel, self.paths.data / "updates", self.prefs.update_public_key)
-            install_wheel(path)
-        except UpdateError as exc:
+            folder = self.paths.data / "updates"
+            path = download_verified(info, plan.asset, folder, self.prefs.update_public_key)
+            message = apply(plan, path, folder / "work")
+        except (UpdateError, OSError) as exc:
             QApplication.restoreOverrideCursor()
+            self.status_text.setText(_("No se pudo instalar la actualización"))
             QMessageBox.warning(self, APP_NAME, str(exc))
             return
         QApplication.restoreOverrideCursor()
-        QMessageBox.information(self, APP_NAME, _("xIRC {v} se ha instalado ({how}). Se aplicará al reiniciar xIRC.").format(
-            v=info.version, how=_("firma verificada") if info.signed else _("suma SHA-256 verificada")))
+        QMessageBox.information(self, APP_NAME, _("xIRC {v} está listo ({how}). {next}").format(
+            v="v" + info.version.removeprefix("v"),
+            how=_("firma verificada") if info.signed else _("suma SHA-256 verificada"), next=message))
+        if plan.restart:
+            self.quit_app()          # the helper is waiting for xIRC to close
 
 
 class NotesDialog(QDialog):

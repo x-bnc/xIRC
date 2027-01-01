@@ -1,7 +1,7 @@
 # Homebrew cask for xIRC. Fill in sha256 for each release, then submit to a tap:
 #   brew tap x-bnc/tap && cp packaging/homebrew/xirc.rb $(brew --repo x-bnc/tap)/Casks/
 cask "xirc" do
-  version "1.0.0"
+  version "1.1.0"
   sha256 :no_check # replace with the .dmg SHA-256 of the release
 
   url "https://github.com/x-bnc/xIRC/releases/download/v#{version}/xIRC-#{version}.dmg"

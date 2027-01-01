@@ -95,8 +95,8 @@ PIP_PROGRESS=0; EXPECTED=1
 PIP="$PREFIX/venv/bin/python -m pip --disable-pip-version-check --no-color"
 INSTALL="install --progress-bar off"
 
-[ "$TTY" = 1 ] && t "Installing xIRC $(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$HERE/src/xirc/__init__.py" 2>/dev/null)" \
-                    "Instalando xIRC $(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$HERE/src/xirc/__init__.py" 2>/dev/null)"
+[ "$TTY" = 1 ] && t "Installing xIRC v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$HERE/src/xirc/__init__.py" 2>/dev/null)" \
+                    "Instalando xIRC v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$HERE/src/xirc/__init__.py" 2>/dev/null)"
 
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
   t "Error: $PYTHON not found. Install Python 3.10 or later." "Error: no se encuentra $PYTHON. Instala Python 3.10 o superior." >&2

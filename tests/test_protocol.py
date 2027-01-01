@@ -131,3 +131,15 @@ def test_line_reader_lone_cr_ends_line():
     r = LineReader()
     assert r.feed(b"PING :a\rPRIVMSG #c :hola\r") == [b"PING :a"]
     assert r.feed(b"\nX\r\n") == [b"PRIVMSG #c :hola", b"X"]     # CRLF split across chunks is one line end
+
+
+def test_isupport_follows_modern_irc_defaults():
+    from xirc.protocol.isupport import ISupport
+    i = ISupport()
+    assert i.is_channel("#a") and i.is_channel("&b")             # CHANTYPES not advertised: "#&"
+    assert i.targmax_for("JOIN") == 0 and i.targmax_for("PRIVMSG") == 1
+    i.update(["CHANTYPES=", "NICKLEN=9", "TARGMAX=PRIVMSG:3"])
+    assert not i.is_channel("#a")                                 # empty CHANTYPES: no channels at all
+    assert i.nicklen == 9 and i.targmax_for("PRIVMSG") == 3 and i.targmax_for("JOIN") == 1
+    i.update(["-CHANTYPES", "-NICKLEN", "-TARGMAX"])              # negation: back to the defaults
+    assert i.is_channel("#a") and i.nicklen == 30 and i.targmax == {}

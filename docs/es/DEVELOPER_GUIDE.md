@@ -56,7 +56,7 @@ python -m pytest tests/test_session.py -k sasl         # un subconjunto
 - `tests/test_ui.py` levanta la ventana completa en modo `offscreen` con el servidor simulado en otro hilo.
 - `tests/test_connect.py`: bots de servicios, Login on Connect, modos de usuario, espera al inicio de sesión
   antes de entrar en canales, contraseñas erróneas, dirección local, redes conocidas, líneas del panel de xBNC y
-  `/server` como en mIRC.
+  `/server servidor +puerto`.
 - `tests/test_xbnc.py`: formato de inicio de sesión de xBNC, inicios rechazados, modo de todas las redes,
   historial, marcas de leído.
 - `tests/test_fuzz.py`: fuzzing con Hypothesis de todos los analizadores (`XIRC_FUZZ_EXAMPLES=20000` para más
@@ -73,6 +73,12 @@ QT_QPA_PLATFORM=offscreen python scripts/ui_review.py /tmp/revision es   # o en
 Dibuja en PNG todos los menús (y submenús), las pestañas del editor de redes, el formulario de xBNC, el asistente
 y todas las pestañas de las preferencias, con los temas oscuro y claro. Revísalos después de cambiar la interfaz
 o el tema. `scripts/screenshots.py docs/images` genera las capturas del README.
+
+`tests/test_ui.py::test_no_window_squashes_its_fields` abre todos los diálogos con todas las *Más opciones*
+abiertas y en todas sus páginas, y falla si un campo, botón o casilla es más bajo de lo que necesita su texto o si
+una etiqueta de varias líneas queda cortada. Lo mantienen dos piezas: `theme.keep_height()` da a cada uno de esos
+controles la altura mínima de su texto, y un diálogo que puede crecer pone su contenido en `fit.FitScrollArea` y
+llama a `fit.fit_window()` cuando algo se abre.
 
 ## Añadir un comando
 
@@ -144,8 +150,9 @@ Los responsables publican con `xirc-admin` (herramienta aparte, no va en el .zip
 
 1. `xirc-admin publish` comprueba la carpeta y sube `main` y la etiqueta `vX.Y.Z`.
 2. `.github/workflows/release.yml` se ejecuta en este orden y se detiene en el primer fallo:
-   - `version`: la etiqueta coincide con `src/xirc/__init__.py` y `pyproject.toml`; el CHANGELOG tiene el
-     apartado.
+   - `version`: la etiqueta `vX.Y.Z` es válida y el CHANGELOG tiene su apartado. Después, cada trabajo de
+     construcción ejecuta `scripts/set_version.py` con la etiqueta, que escribe la versión en `src/xirc/__init__.py`
+     (el único sitio del que la lee el código; `pyproject.toml` la toma de ahí) y en los archivos de empaquetado.
    - `tests` (el reutilizable `tests.yml`): pruebas unitarias y de interfaz en Linux, Windows y macOS con Python
      3.10 y 3.13, pruebas contra servidores IRC reales, fuzzing y la prueba de carga.
    - `security` (el reutilizable `security.yml`): `pip-audit --strict` de las dependencias,
@@ -167,7 +174,7 @@ Los responsables publican con `xirc-admin` (herramienta aparte, no va en el .zip
 Cualquiera puede comprobar que un archivo descargado lo construyó GitHub a partir de este repositorio:
 
 ```sh
-gh attestation verify xIRC-1.0.0-setup.exe --repo x-bnc/xIRC
+gh attestation verify xIRC-<versión>-setup.exe --repo x-bnc/xIRC
 ```
 
 `xirc --self-test` arranca xIRC sin ventana (offscreen, perfil temporal) y comprueba sus recursos, las

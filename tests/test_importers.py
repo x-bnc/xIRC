@@ -22,7 +22,7 @@ C=MODE alice +x
 J=#xirc
 J=#private,thekey
 
-N=OtherNet
+N=SecondNet
 F=2
 S=irc.other.example
 """
@@ -66,10 +66,10 @@ def test_apply_keeps_what_you_have(tmp_path):
     secrets = SecretStore(use_keyring=False)
     r = importers.import_hexchat(tmp_path)
     added, skipped = importers.apply_import(r, cfg, secrets)
-    assert [n.name for n in added] == ["ExampleNet", "OtherNet"] and not skipped
+    assert [n.name for n in added] == ["ExampleNet", "SecondNet"] and not skipped
     assert secrets.get(added[0].id, "auth_password") == "s3cret-pass"
     again, skipped = importers.apply_import(importers.import_hexchat(tmp_path), cfg, secrets)
-    assert not again and skipped == ["ExampleNet", "OtherNet"]          # importing twice adds nothing
+    assert not again and skipped == ["ExampleNet", "SecondNet"]          # importing twice adds nothing
     cfg.aliases["j"] = "/join $*"
     r.aliases = {"j": "/join #$1", "new": "/echo hi"}
     importers.apply_import(r, cfg, secrets)

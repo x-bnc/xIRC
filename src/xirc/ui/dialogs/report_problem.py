@@ -27,7 +27,7 @@ def system_facts() -> str:
         qt = f"PySide6 {pyside} / Qt {qVersion()}"
     except Exception:  # pragma: no cover
         qt = "Qt ?"
-    return (f"xIRC {__version__}\n{qt}\nPython {platform.python_version()}\n"
+    return (f"xIRC v{__version__}\n{qt}\nPython {platform.python_version()}\n"
             f"System: {sysinfo.system_description()}")
 
 

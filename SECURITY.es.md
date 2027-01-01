@@ -42,6 +42,11 @@ Se confirmará la recepción en 7 días y se publicará una corrección y un avi
   cualquier registro, y hay un filtro adicional en el sistema de *logging*. El texto pegado desde el panel de
   xBNC se borra del formulario tras usarlo, y la vista previa de xBNC muestra siempre `YOUR_PASSWORD` en lugar
   de la contraseña.
+- Lo que envías a NickServ, Q, AuthServ, X y otros servicios con una contraseña (`IDENTIFY`, `AUTH`, `LOGIN`,
+  `SET PASSWORD`…) se muestra, se guarda en el historial y se escribe en los registros de texto como
+  `IDENTIFY ••••••`.
+- Un enlace `irc://` a un servidor que no tienes guardado pregunta antes de conectar: ese servidor vería tu
+  dirección IP y tu nick.
 - Tras un inicio de sesión rechazado (464, 465, bans, o cualquier `ERROR` de xBNC antes del registro) xIRC deja
   de reconectar, para que una contraseña errónea no se reintente hasta que bloqueen la cuenta o la dirección.
 - A los bots de servicios se les escribe por su dirección completa (`Q@CServe.quakenet.org`,
@@ -64,6 +69,8 @@ Se confirmará la recepción en 7 días y se publicará una corrección y un avi
 - Los nombres de archivo recibidos se sanean (sin rutas, `..`, caracteres de control ni nombres reservados de
   Windows) y nunca sobrescriben archivos existentes; solo se reanuda un archivo parcial si el usuario acepta.
 - Máximo de 20 ofertas pendientes y tiempos de espera en todas las conexiones.
+- Una oferta no puede apuntar a este equipo (salvo que el servidor IRC esté en él) ni a direcciones de enlace
+  local o reservadas, y una descarga nunca crece más allá del tamaño anunciado.
 
 **Plugins**
 - Solo se cargan desde la carpeta de plugins del usuario o desde una ruta que el usuario indique.
@@ -90,7 +97,11 @@ Se confirmará la recepción en 7 días y se publicará una corrección y un avi
   en el historial de lo escrito.
 - Actualizaciones: solo desde las versiones publicadas en GitHub por HTTPS; el paquete descargado se compara con
   `SHA256SUMS` y, si hay clave de firma configurada (`core/update_keys.py` o Preferencias), la firma Ed25519 de
-  `SHA256SUMS` debe ser válida. Nunca se instala sin confirmación.
+  `SHA256SUMS` debe ser válida. Nunca se instala sin confirmación. Los archivos comprimidos solo se descomprimen
+  si ningún archivo sale de su carpeta; la carpeta `xirc-data` de la edición portable nunca se sustituye; el
+  `.deb` se instala con la petición de contraseña del propio sistema (`pkexec`).
+- Actualizaciones de plugins: las mismas comprobaciones que al instalar (HTTPS, sha256, permisos declarados);
+  solo se instalan solas las versiones que no piden permisos nuevos.
 - Versiones: GitHub Actions construye todos los paquetes a partir del commit etiquetado, después de que hayan
   pasado las pruebas y las revisiones de seguridad (`pip-audit`, `bandit`, `gitleaks`), y cada uno se instala y
   se arranca (`xirc --self-test`) antes de publicar la versión. Mientras el repositorio sea público, GitHub firma
@@ -99,11 +110,13 @@ Se confirmará la recepción en 7 días y se publicará una corrección y un avi
 - Informe de errores: contiene versión, sistema y traza; no incluye mensajes, configuración ni contraseñas. Se
   muestra antes de copiarlo o enviarlo y nunca se envía solo.
 - Vistas previas de enlaces: por defecto se cargan solo al pulsar (cargar una URL revela tu IP al sitio). Tamaño
-  máximo de descarga configurable, solo `http`/`https`, y las imágenes se decodifican con límites.
+  máximo de descarga configurable, solo `http`/`https`, y las imágenes se decodifican con límites. Solo se
+  abren direcciones públicas, también tras una redirección: nunca este equipo, la red local ni otras direcciones
+  privadas.
 - Plugins: declaran la versión de la API y los permisos (`read`, `send`, `commands`, `server`, `timers`); una
   llamada sin permiso falla. Los plugins en Python no están aislados (tienen los permisos de tu usuario). Los de
   Lua no tienen acceso a archivos, procesos ni al interior de Python y se detienen tras 3 s de CPU; los de
   JavaScript no tienen acceso a archivos ni red, pero un bucle infinito en ellos bloquea xIRC.
 - Catálogo de plugins: HTTPS, tamaño limitado, sha256 obligatorio y permisos declarados idénticos a los del
   catálogo; la instalación siempre pide confirmación mostrando los permisos.
-- Scripts estilo mIRC: límite de pasos y de anidación, `$calc` sin evaluación de código, sin acceso a archivos.
+- Scripts: límite de pasos y de anidación, `$calc` sin evaluación de código, sin acceso a archivos.

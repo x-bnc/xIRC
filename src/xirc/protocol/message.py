@@ -127,7 +127,7 @@ class Message:
         if not parts:
             raise ProtocolError("missing command")
         command = parts[0].upper()
-        if not (command.isalpha() or (len(command) == 3 and command.isdigit())):
+        if not command.isascii() or not (command.isalpha() or (len(command) == 3 and command.isdigit())):
             raise ProtocolError(f"invalid command {command!r}")
         params = parts[1:]
         if trailing is not None:
@@ -184,9 +184,13 @@ class Message:
         raw = self.tags.get("time")
         if raw:
             try:
-                return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                t = datetime.fromisoformat(raw.replace("Z", "+00:00"))
             except ValueError:
                 pass
+            else:
+                # the spec requires UTC with "Z"; a time without a zone is taken as UTC so that it can be
+                # compared with every other time (a naive datetime would raise TypeError when sorting)
+                return t if t.tzinfo is not None else t.replace(tzinfo=timezone.utc)
         return datetime.now(timezone.utc)
 
 

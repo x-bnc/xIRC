@@ -1,4 +1,4 @@
-# Instalación de xIRC 1.0.0
+# Instalación de xIRC
 
 [English](INSTALL.md) · **Español**
 
@@ -21,12 +21,12 @@ GitHub Actions:
 
 | Archivo | Sistema | Cómo se instala |
 |---|---|---|
-| `xIRC-1.0.0-setup.exe` | Windows 10 y 11, 64 bits | Ábrelo y sigue el instalador |
-| `xIRC-1.0.0-windows-portable.zip` | Windows 10 y 11, 64 bits, sin instalar | Descomprímelo donde quieras (también en una memoria USB) y abre `xIRC\xirc.exe` |
-| `xIRC-1.0.0.dmg` | macOS en Apple Silicon (M1 o posterior) | Ábrelo y arrastra xIRC a *Aplicaciones* |
-| `xirc_1.0.0_amd64.deb` | Ubuntu 22.04 (x86_64) | `sudo apt install ./xirc_1.0.0_amd64.deb` |
-| `xirc-1.0.0-linux-x86_64.tar.gz` | Otras distribuciones Linux (x86_64) | `tar xzf xirc-1.0.0-linux-x86_64.tar.gz` y ejecuta `xirc/xirc` |
-| `xirc-1.0.0-py3-none-any.whl` | Cualquier sistema con Python 3.10+ | `pipx install ./xirc-1.0.0-py3-none-any.whl` |
+| `xIRC-<versión>-setup.exe` | Windows 10 y 11, 64 bits | Ábrelo y sigue el instalador |
+| `xIRC-<versión>-windows-portable.zip` | Windows 10 y 11, 64 bits, sin instalar | Descomprímelo donde quieras (también en una memoria USB) y abre `xIRC\xirc.exe` |
+| `xIRC-<versión>.dmg` | macOS en Apple Silicon (M1 o posterior) | Ábrelo y arrastra xIRC a *Aplicaciones* |
+| `xirc_<versión>_amd64.deb` | Ubuntu 22.04 (x86_64) | `sudo apt install ./xirc_<versión>_amd64.deb` |
+| `xirc-<versión>-linux-x86_64.tar.gz` | Otras distribuciones Linux (x86_64) | `tar xzf xirc-<versión>-linux-x86_64.tar.gz` y ejecuta `xirc/xirc` |
+| `xirc-<versión>-py3-none-any.whl` | Cualquier sistema con Python 3.10+ | `pipx install ./xirc-<versión>-py3-none-any.whl` |
 
 - El `.deb` usa el Python de Ubuntu 22.04: en otras versiones de Debian o Ubuntu usa el ejecutable de Linux o
   el instalador de usuario (abajo). El ejecutable necesita `libxcb-cursor0` y `libegl1`.
@@ -40,8 +40,18 @@ GitHub Actions:
 - Comprueba una descarga: `sha256sum -c SHA256SUMS --ignore-missing` (con el `SHA256SUMS` de la misma versión)
   y, con [GitHub CLI](https://cli.github.com), `gh attestation verify ARCHIVO --repo x-bnc/xIRC`, que demuestra
   que GitHub construyó el archivo a partir de este repositorio.
-- Actualizaciones: *Ayuda → Buscar actualizaciones*, o instala el paquete nuevo encima del anterior; se
-  conservan tus ajustes e historial.
+- Actualizaciones: xIRC te avisa cuando hay una versión nueva (lo mira unos segundos después de arrancar, y con
+  *Herramientas → Buscar actualizaciones…*). **Instalar ahora** descarga el paquete de tu sistema, lo comprueba y
+  lo instala:
+  - instalado con `install.sh`: la versión nueva se instala en el mismo sitio y se usa al volver a abrir xIRC;
+  - `.deb`: el sistema te pide tu contraseña e instala el paquete nuevo;
+  - ejecutable de Linux, edición portable de Windows y app de macOS: xIRC se cierra, se sustituyen sus archivos (la
+    carpeta `xirc-data` de la edición portable, con tu configuración, nunca se toca) y se abre la versión nueva;
+  - instalador de Windows: xIRC se cierra, el instalador se ejecuta con su ventana de progreso y xIRC vuelve a
+    abrirse.
+
+  Tu configuración, tus redes y tu historial se conservan siempre. También puedes instalar el paquete nuevo encima
+  del anterior.
 
 ## Requisitos comunes
 
@@ -64,15 +74,15 @@ Dependencias del sistema:
 Después:
 
 ```sh
-unzip xirc-1.0.0.zip
-cd xirc-1.0.0
+unzip xirc-<versión>.zip
+cd xirc-<versión>
 ./install.sh
 ```
 
 Muestra una sola barra de progreso con el paso en el que va:
 
 ```text
-Instalando xIRC 1.0.0
+Instalando xIRC v<versión>
 [█████████████████░░░░░░░░░░░░░]  58%  Instalando dependencias |
 ```
 
@@ -92,7 +102,8 @@ cuando la salida no es una terminal (un script, un registro), escribe una línea
 Variables opcionales: `XIRC_PREFIX`, `XIRC_BIN_DIR`, `PYTHON`, `XIRC_NO_DESKTOP_ICON`.
 
 Para actualizar a una versión nueva, descomprime el `.zip` nuevo y vuelve a ejecutar `./install.sh`: tu
-configuración, tus redes y tu historial se conservan. También puedes usar *Ayuda → Buscar actualizaciones*.
+configuración, tus redes y tu historial se conservan. También puedes usar *Herramientas → Buscar actualizaciones…* e
+**Instalar ahora**.
 
 Para desinstalar: `./uninstall.sh` conserva tu configuración, historial y registros para una instalación
 futura; `./uninstall.sh --purge` los borra también, junto con las contraseñas que xIRC guardó en el almacén de
@@ -132,11 +143,11 @@ sh scripts/build.sh            # ejecuta las pruebas y deja los artefactos en di
 
 | Destino | Comando | Resultado |
 |---|---|---|
-| Debian / Ubuntu | `sh packaging/debian/build-deb.sh` | `dist/xirc_1.0.0_<arch>.deb` (instala en `/opt/xirc`) |
+| Debian / Ubuntu | `sh packaging/debian/build-deb.sh` | `dist/xirc_<versión>_<arch>.deb` (instala en `/opt/xirc`) |
 | Fedora | `rpmbuild -bb packaging/fedora/xirc.spec --define "_sourcedir $PWD"` | RPM en `~/rpmbuild/RPMS` |
 | Arch | `cd packaging/arch && makepkg -si` | paquete nativo con `pyside6` del sistema |
 
-Instalar el `.deb`: `sudo apt install ./dist/xirc_1.0.0_amd64.deb`.
+Instalar el `.deb`: `sudo apt install ./dist/xirc_<versión>_amd64.deb`.
 
 Los paquetes `.deb` y `.rpm` incluyen un entorno virtual en `/opt/xirc` porque PySide6 6.x no está disponible
 como paquete en todas las versiones de Debian/Ubuntu/Fedora. Ese entorno usa el Python del sistema, así que
@@ -157,8 +168,8 @@ pyinstaller --noconfirm packaging/pyinstaller/xirc.spec
 ```
 
 - **Windows**: `scripts\build.ps1` genera `dist\xirc\xirc.exe` y, si tienes Inno Setup 6, el instalador
-  `dist\xIRC-1.0.0-setup.exe` (opcionalmente registra el manejador de enlaces `irc://`).
-- **macOS**: `sh packaging/macos/build-macos.sh` genera `dist/xIRC.app` y `dist/xIRC-1.0.0.dmg` (firmados y
+  `dist\xIRC-<versión>-setup.exe` (opcionalmente registra el manejador de enlaces `irc://`).
+- **macOS**: `sh packaging/macos/build-macos.sh` genera `dist/xIRC.app` y `dist/xIRC-<versión>.dmg` (firmados y
   notarizados si están definidas las variables de [Firma para Windows y macOS](#firma-para-windows-y-macos)).
 - **Linux**: `dist/xirc/xirc`.
 
@@ -175,7 +186,7 @@ PYTHONPATH=src python -m xirc                      # Windows: set PYTHONPATH=src
 ## Comprobar la instalación
 
 ```sh
-xirc --version                                     # debe mostrar: xIRC 1.0.0
+xirc --version                                     # debe mostrar: xIRC v<versión>
 pip install -r requirements-dev.txt
 QT_QPA_PLATFORM=offscreen python -m pytest -q      # todas las pruebas deben pasar
 ```

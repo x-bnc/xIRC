@@ -39,7 +39,7 @@ class PasteConnectionsDialog(QDialog):
     """Paste one or more panel lines; every row is checked before anything is added."""
 
     EXAMPLE = ("/server bnc.example.com +6697 alice/ExampleNet@xirc:password\n"
-               "/server bnc.example.com +6697 alice/OtherNet@xirc:password\n"
+               "/server bnc.example.com +6697 alice/SecondNet@xirc:password\n"
                "/server other.example.net +7000 bob/ThirdNet@xirc:another-password")
 
     def __init__(self, manager, parent=None):
@@ -313,7 +313,7 @@ class XbncAccountsDialog(QDialog):
         if n is None:
             return
         net, ok = QInputDialog.getText(self, _("Mis xBNC"), _("Red de xBNC para la nueva conexión (el nombre corto del "
-                                                             "panel, p. ej. OtherNet):"))
+                                                             "panel, p. ej. SecondNet):"))
         net = net.strip()
         if not ok or not net:
             return

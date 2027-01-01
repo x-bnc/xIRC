@@ -5,6 +5,7 @@ import threading
 import time
 
 import pytest
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -20,6 +21,7 @@ from xirc.config.secrets import SecretStore  # noqa: E402
 from xirc.config.settings import ConfigStore, NetworkConfig, ServerEntry  # noqa: E402
 from xirc.core.events import BufferKind, ConnState  # noqa: E402
 from xirc.core.manager import Manager  # noqa: E402
+from xirc.core.session import SERVER  # noqa: E402
 from xirc.ui import render as render_mod  # noqa: E402
 from xirc.ui.main_window import Bridge, MainWindow  # noqa: E402
 
@@ -374,13 +376,13 @@ def test_script_editor_and_wizard(env, tmp_path, monkeypatch):
     assert (w.bnc.user.text(), w.bnc.networks.text(), w.bnc.device.text()) == ("alice", "ExampleNet", "xirc")
     assert w.bnc.password.text() == "" and w.bnc.paste.text() == ""
     assert "alice/ExampleNet@xirc:YOUR_PASSWORD" in w.bnc.preview.text()
-    w.bnc.networks.setText("ExampleNet, OtherNet")
+    w.bnc.networks.setText("ExampleNet, SecondNet")
     w._finish()
     assert not w.result_networks and warnings   # no password yet: nothing created, the user is told
     w.bnc.password.setText("clave")
     w._finish()
     created = w.result_networks
-    assert [n.bnc_network for n in created] == ["ExampleNet", "OtherNet"]
+    assert [n.bnc_network for n in created] == ["ExampleNet", "SecondNet"]
     assert all(n.kind == "xbnc" and n.servers[0].port == 6697 and n.servers[0].tls for n in created)
     assert all(manager.secrets.get(n.id, "server_password") == "clave" for n in created)
     assert manager.config.first_run_done
@@ -568,7 +570,7 @@ def test_my_xbnc_panel(env, monkeypatch):
     win, manager, srv, net = env
     paste = PasteConnectionsDialog(manager, win)
     paste.text.setPlainText("/server bnc.example.com +6697 alice/ExampleNet@laptop:pw1\n"
-                            "/server bnc.example.com +6697 alice/OtherNet@laptop:pw1\n"
+                            "/server bnc.example.com +6697 alice/SecondNet@laptop:pw1\n"
                             "/server other.example.net +7000 bob/OFTC@laptop:pw2\n"
                             "/server bad.example.org +6697 eve@laptop:pw")
     ok = paste.buttons.button(QDialogButtonBox.Ok)
@@ -804,7 +806,7 @@ def test_import_from_hexchat_dialog(env, tmp_path):
     from xirc.ui.dialogs.import_other import ImportOtherDialog
     win, manager, srv, net = env
     (tmp_path / "servlist.conf").write_text("N=ExampleNet\nI=alice\nF=4\nS=irc.example.org/6697\nJ=#xirc\n\n"
-                                            "N=OtherNet\nI=alice\nS=irc.other.example/6667\n", encoding="utf-8")
+                                            "N=SecondNet\nI=alice\nS=irc.other.example/6667\n", encoding="utf-8")
     d = ImportOtherDialog(win)
     d.source.setCurrentIndex(0)
     d.folder.setText(str(tmp_path))
@@ -879,3 +881,246 @@ def test_xbnc_status_dialog_opens_and_keeps_the_token(env):
     assert "alice" in dlg.windowTitle() and dlg.url.text() == "https://bnc.example.com:8443/"
     assert dlg.token.text() == "xbnc_" + "A" * 43
     dlg.close()
+
+
+def test_start_page_and_hints(env, monkeypatch):
+    """With no conversation open xIRC shows the start page; a network window with nothing to do says what next."""
+    from xirc.ui.dialogs import join as join_mod
+    win, manager, srv, net = env
+    win.show_home()
+    assert win.center_stack.currentWidget() is win.home and win.current is None
+    assert not win.home.card_join.isEnabled()                 # nothing connected yet
+    assert net.id in win.home.rows and win.home.rows[net.id].text() == "Conectar"
+    win.home.rows[net.id].click()                             # the "Connect" button of the network
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    win.select_buffer(net.id, SERVER)
+    assert win.center_stack.currentWidget() is win.chat_page
+    assert win.hint_bar.isVisible() and "Entra en un canal" in win.hint_bar.label.text()
+    opened = []
+    monkeypatch.setattr(join_mod.JoinChannelDialog, "exec", lambda self: opened.append(self.nid) or 0)
+    win.hint_bar.primary.click()
+    assert opened == [net.id]
+    win._submit("/join #hint")
+    wait_until(lambda: (net.id, "#hint") in win.buffers and win.buffers[(net.id, "#hint")].joined)
+    win.select_buffer(net.id, SERVER)
+    assert not win.hint_bar.isVisible()                      # already in a channel: no hint
+    win.show_home()
+    assert win.home.card_join.isEnabled() and win.home.rows[net.id].text() == "Abrir"
+    win.home.rows[net.id].click()
+    assert win.current == (net.id, SERVER)
+    # the logo goes back to the start page
+    from PySide6.QtCore import QPoint
+    QTest.mouseClick(win.logo_label, Qt.LeftButton, pos=QPoint(5, 5))
+    assert win.center_stack.currentWidget() is win.home
+    assert all(not b.icon().isNull() for b in win.header_buttons.values())
+    assert win.header_buttons["join_channel"].toolButtonStyle() == Qt.ToolButtonTextBesideIcon
+    titles = [a.text().replace("&", "") for a in win.menuBar().actions()]
+    assert titles == ["xIRC", "Conversación", "Ver", "Herramientas", "xBNC", "Ayuda"]
+
+
+def test_join_channel_dialog(env):
+    from xirc.ui.dialogs.join import JoinChannelDialog, channel_name
+    assert channel_name("xirc") == "#xirc" and channel_name("&local") == "&local" and channel_name(" #a b") == "#a"
+    win, manager, srv, net = env
+    win.connect_network(net.id)
+    wait_until(lambda: win.net_state.get(net.id, {}).get("state") == ConnState.CONNECTED)
+    d = JoinChannelDialog(win, net.id)
+    d.channel.setText("nuevo")
+    d.always.setChecked(True)
+    d.has_key.setChecked(True)
+    d.key.setText("clave")
+    d._join()
+    wait_until(lambda: (net.id, "#nuevo") in win.buffers)
+    assert "#nuevo clave" in manager.config.network(net.id).autojoin
+    d = JoinChannelDialog(win, net.id)
+    names = [d.mine.item(i).data(Qt.UserRole) for i in range(d.mine.count())]
+    assert "#nuevo" in names                                 # your channels are offered
+    d.mine.itemClicked.emit(d.mine.item(names.index("#nuevo")))
+    assert d.channel.text() == "#nuevo"
+    d.reject()
+
+
+def test_wizard_custom_network_and_folded_options(env):
+    """Any server can be typed in the assistant; folded options open when the search finds them."""
+    from xirc.ui.dialogs.network_edit import NetworkEditDialog
+    from xirc.ui.dialogs.preferences import PreferencesDialog
+    from xirc.ui.dialogs.wizard import FirstRunWizard
+    win, manager, srv, net = env
+    w = FirstRunWizard(win, "irc")
+    assert w.opt_irc.isChecked() and not w.opt_bnc.isChecked() and w.stack.currentIndex() == 1
+    w.show()
+    assert w.opt_irc.isVisible() and w.opt_bnc.isVisible()    # both tabs are always there
+    w.opt_bnc.click()
+    assert w.stack.currentIndex() == 0 and not w.opt_irc.isChecked()
+    from PySide6.QtWidgets import QAbstractButton, QLabel, QLineEdit
+    texts = [x.text() for x in w.findChildren(QLabel) + w.findChildren(QAbstractButton)] + \
+        [x.toolTip() + x.placeholderText() for x in w.findChildren(QLineEdit)]
+    assert not any("mirc" in t.lower() for t in texts)       # no other client is named
+    assert not w.bnc.more.button.isChecked() and not w.bnc.device.isVisible()
+    w.opt_irc.click()
+    w.i_net.setCurrentIndex(w.i_net.count() - 1)          # "Other network (type its address)"
+    w.i_host.setText("irc.example.org")
+    w.i_tls.setChecked(False)
+    assert w.i_port.value() == 6667
+    w.i_nick.setText("alice")
+    w._finish()
+    n = w.result_network
+    assert n.name == "irc.example.org" and (n.servers[0].host, n.servers[0].port, n.servers[0].tls) == \
+        ("irc.example.org", 6667, False)
+    assert manager.config.networks[0] is n
+    w = FirstRunWizard(win, "irc")                  # the network can be typed: case does not matter
+    w.i_net.setEditText("rusnet")
+    w.i_nick.setText("alice")
+    w._finish()
+    assert w.result_network.name == "RusNet" and w.result_network.fallback_encoding == "koi8-r"
+    d = PreferencesDialog(win)
+    assert not d.appearance_more.body.isVisible()
+    assert "maria" in d.preview.toPlainText()
+    d.style.setCurrentIndex(d.style.findData("classic"))
+    assert "<@maria>" in d.preview.toPlainText()            # the preview follows the choices before saving
+    d.search.setText("vistas previas de enlaces")
+    assert d.appearance_more.button.isChecked()             # the search opened the folded options
+    d.reject()
+    e = NetworkEditDialog(net, manager.secrets, win)
+    assert not e.general_more.button.isChecked()
+    e.reject()
+
+
+def test_update_installs_the_package_of_this_system(env, monkeypatch):
+    """New release: the window offers "Install now" for the package of this installation, checks it and closes
+    xIRC so that the helper can finish (here: the Windows installer)."""
+    from concurrent.futures import Future
+    from xirc.core import selfupdate, updates
+    from xirc.ui import features
+    win, manager, srv, net = env
+    info = updates.ReleaseInfo("1.9.0", "v1.9.0", "notes", "https://github.com/x-bnc/xIRC/releases/tag/v1.9.0",
+                               False, {"xIRC-1.9.0-setup.exe": "https://example.org/s.exe", "SHA256SUMS": "x"})
+    monkeypatch.setattr(updates, "check_for_update", lambda repo, channel: info)
+    monkeypatch.setattr(selfupdate, "install_kind", lambda: "windows-installer")
+    seen = {}
+    monkeypatch.setattr(updates, "download_verified",
+                        lambda i, asset, folder, keys: seen.setdefault("asset", asset) and Path("/tmp/s.exe"))
+    monkeypatch.setattr(selfupdate, "apply", lambda plan, path, work: seen.setdefault("kind", plan.kind) and "bye")
+
+    def run(self):
+        seen["buttons"] = [b.text() for b in self.findChildren(features.QPushButton)]
+        self.clicked = next(b for b in self.findChildren(features.QPushButton) if b.text() == "Instalar ahora")
+        return 1
+    monkeypatch.setattr(features.NotesDialog, "exec", run)
+    monkeypatch.setattr(features.QMessageBox, "information", staticmethod(lambda *a, **k: None))
+    quits = []
+    monkeypatch.setattr(win, "quit_app", lambda: quits.append(1))
+
+    class Now:
+        def __init__(self, max_workers=1):
+            pass
+
+        def submit(self, fn):
+            f = Future()
+            f.set_result(fn())
+            return f
+
+        def shutdown(self, wait=True):
+            pass
+    import concurrent.futures
+    monkeypatch.setattr(concurrent.futures, "ThreadPoolExecutor", Now)
+    win.check_updates(silent=True)
+    wait_until(lambda: quits)
+    assert "Instalar ahora" in seen["buttons"]
+    assert seen["asset"] == "xIRC-1.9.0-setup.exe" and seen["kind"] == "windows-installer"
+
+
+def test_plugins_update_themselves_from_the_catalog(env, tmp_path):
+    import hashlib
+    import json
+    import threading
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    win, manager, srv, net = env
+    host = manager.plugins
+    host.directory = tmp_path / "plugins"
+    old = 'plugin = {name = "Dados", version = "1.0", permissions = {"commands"}}\nfunction setup(x) end\n'
+    new = 'plugin = {name = "Dados", version = "1.1", permissions = {"commands"}}\nfunction setup(x) end\n'
+    host.directory.mkdir(parents=True, exist_ok=True)
+    (host.directory / "dados.lua").write_text(old, encoding="utf-8")
+    manager.plugin_call("load", str(host.directory / "dados.lua"))
+    wait_until(lambda: "dados" in host.plugins)
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "dados.lua").write_text(new, encoding="utf-8")
+    (site / "index.json").write_text(json.dumps({"catalog": 1, "plugins": [
+        {"id": "dados", "version": "1.1", "language": "lua", "url": "dados.lua", "permissions": ["commands"],
+         "sha256": hashlib.sha256(new.encode()).hexdigest()}]}), encoding="utf-8")
+    http = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(site)))
+    http.RequestHandlerClass.log_message = lambda *a: None
+    threading.Thread(target=http.serve_forever, daemon=True).start()
+    try:
+        manager.prefs.plugin_catalog_url = f"http://127.0.0.1:{http.server_port}/index.json"
+        manager.prefs.plugin_auto_update = True
+        win.check_plugin_updates(silent=True)
+        wait_until(lambda: "Plugins actualizados" in win.status_text.text(), timeout=10)
+        assert (host.directory / "dados.lua").read_text(encoding="utf-8") == new
+        wait_until(lambda: host.plugins.get("dados") is not None and host.plugins["dados"].version == "1.1")
+    finally:
+        http.shutdown()
+
+
+def _squashed(dialog) -> list[str]:
+    """Visible fields, buttons and check boxes lower than their text needs, and wrapped labels cut short."""
+    from PySide6.QtWidgets import QLabel, QWidget
+    from xirc.ui.theme import FIELD_TYPES
+    out = []
+    for w in dialog.findChildren(QWidget):
+        if not w.isVisible() or w.objectName() in ("homeCard", "segment", "headerButton", "inputButton",
+                                                    "moreOptions"):
+            continue
+        if isinstance(w, FIELD_TYPES) and w.height() < w.sizeHint().height() - 1:
+            out.append(f"{type(w).__name__} {w.objectName() or getattr(w, 'text', lambda: '')()!r}: "
+                       f"{w.height()} < {w.sizeHint().height()}")
+        elif isinstance(w, QLabel) and w.wordWrap() and w.text() and w.height() < w.heightForWidth(w.width()) - 1:
+            out.append(f"QLabel {w.text()[:40]!r}: {w.height()} < {w.heightForWidth(w.width())}")
+    return out
+
+
+def test_no_window_squashes_its_fields(env):
+    """Every dialog, with every "More options" open and on every page: no field is lower than its text."""
+    from PySide6.QtWidgets import QTabWidget
+    from xirc.ui.dialogs.import_other import ImportOtherDialog
+    from xirc.ui.dialogs.join import JoinChannelDialog
+    from xirc.ui.dialogs.network_edit import NetworkEditDialog
+    from xirc.ui.dialogs.network_list import NetworkListDialog
+    from xirc.ui.dialogs.preferences import MoreOptions, PreferencesDialog
+    from xirc.ui.dialogs.report_problem import ReportProblemDialog
+    from xirc.ui.dialogs.wizard import FirstRunWizard
+    from xirc.ui.dialogs.xbnc_setup import XbncSetupDialog
+    win, manager, srv, net = env
+    makers = {
+        "wizard xbnc": lambda: FirstRunWizard(win, "xbnc"), "wizard irc": lambda: FirstRunWizard(win, "irc"),
+        "add xbnc": lambda: XbncSetupDialog(manager, win), "preferences": lambda: PreferencesDialog(win),
+        "network": lambda: NetworkEditDialog(net, manager.secrets, win), "join": lambda: JoinChannelDialog(win, net.id),
+        "networks": lambda: NetworkListDialog(win), "import": lambda: ImportOtherDialog(win),
+        "report": lambda: ReportProblemDialog(win),
+    }
+    problems = {}
+    for name, make in makers.items():
+        d = make()
+        d.show()
+        QTest.qWait(30)
+        for more in d.findChildren(MoreOptions):
+            more.set_open(True)
+        QTest.qWait(60)
+        tabs = [t for t in d.findChildren(QTabWidget)] or [None]
+        for t in tabs:
+            for i in range(t.count() if t is not None else 1):
+                if t is not None:
+                    t.setCurrentIndex(i)
+                    QTest.qWait(30)
+                for issue in _squashed(d):
+                    problems.setdefault(name, []).append(issue)
+        d.reject()
+    for tool in ("dcc", "urls", "notify", "plugins"):
+        w = win.show_tool(tool)
+        QTest.qWait(30)
+        problems.update({tool: _squashed(w)} if _squashed(w) else {})
+        w.close()
+    assert problems == {}, problems

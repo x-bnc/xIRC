@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import APP_NAME, AUTHOR_NICK, COPYRIGHT, LICENSE_NAME, __version__
+from . import APP_NAME, COPYRIGHT, LICENSE_NAME, __version__
 from .i18n import _
 
 
@@ -72,7 +72,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     # The command line is in English (the main language of the documentation): it is parsed before the
     # configuration, and therefore before the interface language, is known.
     p = argparse.ArgumentParser(prog="xirc", description=f"{APP_NAME} — the IRC client of xBNC")
-    p.add_argument("--version", action="version", version=f"{APP_NAME} {__version__} · Author: {AUTHOR_NICK} · {COPYRIGHT} · {LICENSE_NAME}")
+    p.add_argument("--version", action="version", version=f"{APP_NAME} v{__version__} · {COPYRIGHT} · {LICENSE_NAME}")
     p.add_argument("--portable", metavar="DIR", help="keep settings, history and logs in DIR")
     p.add_argument("--debug", action="store_true", help="detailed log (without passwords)")
     p.add_argument("--minimized", action="store_true", help="start minimized in the tray")
@@ -162,9 +162,9 @@ def self_test() -> int:
             import traceback
             problems.append(f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}")
     if problems:
-        print(f"{APP_NAME} {__version__} self-test FAILED:", *problems, sep="\n  ", file=sys.stderr)
+        print(f"{APP_NAME} v{__version__} self-test FAILED:", *problems, sep="\n  ", file=sys.stderr)
         return 1
-    print(f"{APP_NAME} {__version__} self-test OK")
+    print(f"{APP_NAME} v{__version__} self-test OK")
     return 0
 
 
@@ -302,9 +302,11 @@ def main(argv: list[str] | None = None) -> int:
     elif not config.first_run_done:
         QTimer.singleShot(150, window.show_wizard)
     elif not any(n.autoconnect for n in config.networks):
-        QTimer.singleShot(150, window.show_network_list)
+        QTimer.singleShot(150, window.show_home)      # the start page says how to connect
     if config.preferences.check_updates:
         QTimer.singleShot(8000, lambda: window.check_updates(silent=True))
+    if config.preferences.check_updates or config.preferences.plugin_auto_update:
+        QTimer.singleShot(15000, lambda: window.check_plugin_updates(silent=True))   # plugins from the catalog
     # after an update, once: what changed in this version (a new installation just remembers the version)
     if config.seen_version != __version__:
         if config.seen_version and config.first_run_done:

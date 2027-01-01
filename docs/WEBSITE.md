@@ -13,15 +13,16 @@ The wiki is not written on the website: `scripts/build_site.py` converts the doc
 (`README`, `INSTALL`, `FAQ`, `SECURITY`, `CHANGELOG`, `docs/…`, in English and Spanish) into pages with the
 website's design. A change to the documentation is a change to the wiki, reviewed and published with the code.
 
-The result is a static site (HTML, CSS, a little JavaScript and images): no database, no PHP, no CMS, no
-fonts from other sites, trackers or external requests. It works without JavaScript; with it, it adds the theme switch, the search,
+The result is a static site (HTML, CSS, a little JavaScript and images): no database, no PHP, no CMS and no
+fonts from other sites. The only outside request is Google Analytics, and only after the visitor accepts it
+(see [Analytics and privacy](#analytics-and-privacy)). It works without JavaScript; with it, it adds the theme switch, the search,
 the gallery and the animations.
 
 The generated website has the same layout as the other xBNC websites; its folder is uploaded as it is to the
 server's web root (with Apache, its `.htaccess` does the rest):
 
 ```
-.htaccess  404.html  css/  de/  es/  favicon.ico  fonts/  fr/  images/  index.html  it/  js/  pt/  robots.txt  sitemap.xml  site.webmanifest  wiki/
+.htaccess  404.html  css/  de/  es/  favicon.ico  fonts/  fr/  images/  index.html  it/  js/  privacy/  pt/  robots.txt  sitemap.xml  site.webmanifest  wiki/
 ```
 
 Every link is relative, so the website also works opened from the disk (`index.html` in a browser) to review it.
@@ -30,14 +31,14 @@ Opened that way the browser does not load the Inter font (it uses a system font)
 
 | Path | Content |
 |---|---|
-| `index.html`, `wiki/` | English: the landing page and the wiki |
-| `es/` | Spanish: `es/index.html` and `es/wiki/` |
-| `fr/`, `de/`, `pt/`, `it/` | The landing page in French, German, Brazilian Portuguese and Italian (they link to the English wiki and say so) |
+| `index.html`, `wiki/`, `privacy/` | English: the landing page, the wiki and the privacy page |
+| `es/` | Spanish: `es/index.html`, `es/wiki/` and `es/privacidad/` |
+| `fr/`, `de/`, `pt/`, `it/` | The landing page and the privacy page in French, German, Brazilian Portuguese and Italian (they link to the English wiki and say so) |
 | `css/`, `js/` | The style, the theme colors and the script (with a hash in their names), and the search indexes |
 | `images/` | Logos, screenshots in each language, icons and share images |
 | `fonts/` | The Inter font (WOFF2) and its license, `OFL.txt` |
 | `404.html`, `favicon.ico`, `robots.txt`, `sitemap.xml`, `site.webmanifest` | Error page, icon, search engines and web manifest |
-| `.htaccess` | Apache: HTTPS, security headers, cache, compression and the 404 page (from `website/server/htaccess`) |
+| `.htaccess` | Apache: HTTPS, 301 redirects, security headers, cache, compression and the 404 page (from `website/server/htaccess`) |
 
 ## What it has
 
@@ -56,8 +57,62 @@ Opened that way the browser does not load the Inter font (it uses a system font)
 - SEO: a title, description and canonical address on every page, Open Graph and Twitter cards with an image,
   structured data (`SoftwareApplication`, `TechArticle`, `BreadcrumbList`), `sitemap.xml` with both languages,
   `robots.txt` and a `404.html` page, and a share image for each language.
+- Friendly addresses: every page is a folder (`/wiki/networks/`, `/es/wiki/networks/`, `/es/privacidad/`), and
+  `sitemap.xml` lists every one of them with its versions in the other languages. Old or guessed addresses get a
+  permanent redirect (301), see [Redirects](#redirects).
 - Speed: WebP images with their sizes, CSS and JavaScript with a hash in their names (cached for a year), gzip.
 - Typography: Inter, served from the website itself (Latin characters only, about 140 KB for four weights).
+
+## Analytics and privacy
+
+The website counts visits with Google Analytics 4 (ID `G-WDKLSYZQ2M`, `GA_ID` in `website/content.py`), but
+only with the visitor's permission:
+
+- Every page has a banner with **Accept** and **Reject** and a link to the privacy page. Until the visitor
+  presses **Accept**, nothing is loaded from Google and no cookie is stored. Without JavaScript, the banner is not
+  shown and nothing is loaded.
+- The choice is kept in the browser's local storage (`xirc-consent`). **Cookies** at the bottom of every page
+  opens the banner again; rejecting after accepting deletes the `_ga` cookies.
+- `js/site.js` loads `gtag.js` with Google Consent Mode v2: everything denied by default and only
+  `analytics_storage` granted after **Accept**. Google signals and ad personalization are turned off.
+- The privacy page (`/privacy/`, `/es/privacidad/`, `/fr/confidentialite/`, `/de/datenschutz/`,
+  `/pt/privacidade/`, `/it/privacy/`) says what is measured, the cookies and how long they last, how to change
+  the choice and who is responsible. Its texts are in `PRIVACY` in `website/content.py`.
+- The Content-Security-Policy in `website/server/` allows `https://www.googletagmanager.com` for the script and
+  `https://*.google-analytics.com`, `https://*.analytics.google.com` and `https://*.googletagmanager.com` for the
+  measurements, and nothing else from outside. `--check` fails if a server file does not allow them.
+
+To stop using Analytics, set `GA_ID = ""`: the banner and the script are no longer added to the pages.
+
+## Redirects
+
+The redirects are written in one place, `redirect_rules()` in `scripts/build_site.py`, and copied into the three
+server files between the `>>> 301 redirects` and `<<< 301 redirects` lines:
+`website/server/htaccess`, `irc.xbnc.org-apache.conf` and `irc.xbnc.org.conf` (nginx). After changing a rule
+or adding a wiki page, run:
+
+```sh
+python scripts/build_site.py --server-confs
+```
+
+`--check` fails if a server file has other rules than the generator. Every redirect is permanent (301):
+
+| From | To |
+|---|---|
+| `/index.html`, `/wiki/index.html`… | The folder itself: `/`, `/wiki/`… |
+| `/wiki/networks.html` (any old `.html` name that does not exist) | `/wiki/networks/` |
+| `/en/`, `/en/…` | `/`, `/…` (English is at the root) |
+| `/wiki/es/…` | `/es/wiki/…` |
+| The names of the documents in the repository: `/docs/NETWORKS.md`, `/NETWORKS.md`, `/docs/es/NETWORKS.md`, `/README.es.md`… | Their wiki page: `/wiki/networks/`, `/es/wiki/networks/`, `/es/wiki/overview/`… |
+| `/download`, `/es/descargas`, `/fr/telechargement`… | The download section of the landing page in that language |
+| `/docs`, `/es/docs` | The wiki |
+| `/cookies`, `/es/cookies`, `/es/privacy`… | The privacy page in that language |
+| `/changelog` | `/wiki/changelog/` |
+| `/github`, `/source` | The repository on GitHub |
+
+With Apache and `.htaccess`, rewriting needs `AllowOverride All` and `Options +SymLinksIfOwnerMatch` (or
+`FollowSymLinks`) in the website's folder. The Apache virtual host in `irc.xbnc.org-apache.conf` has the rules
+itself, so it keeps `AllowOverride None`.
 
 ## Building it on your computer
 
@@ -169,4 +224,6 @@ exception when Pillow publishes a fix.
 ## After the launch
 
 - Add the website to Google Search Console and Bing Webmaster Tools and send them `https://irc.xbnc.org/sitemap.xml`.
+- In Google Analytics (property of `G-WDKLSYZQ2M`), keep **Google signals** and the advertising links turned off and
+  set the data retention you want (*Admin → Data collection and modification → Data retention*).
 - Check the headers with `curl -sI https://irc.xbnc.org/` and the speed with PageSpeed Insights.

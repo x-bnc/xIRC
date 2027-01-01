@@ -14,7 +14,7 @@ trustme = pytest.importorskip("trustme")
 TOKEN = "xbnc_" + "A" * 43
 DASHBOARD = {"version": "1.1.12", "uptime_seconds": 93784, "networks_connected": 1, "networks": [
     {"name": "ExampleNet", "state": "connected", "nick": "alice", "channels": 4, "clients": 2, "last_error": None},
-    {"name": "OtherNet", "state": "disconnected", "nick": "alice", "channels": 0, "clients": 0,
+    {"name": "SecondNet", "state": "disconnected", "nick": "alice", "channels": 0, "clients": 0,
      "last_error": "Connection refused"}]}
 
 
@@ -55,7 +55,7 @@ def test_reads_the_account_state(panel):
     url, ctx, seen = panel
     st = xbnc.panel_status(url, TOKEN, context=ctx)
     assert st.version == "1.1.12" and st.uptime_seconds == 93784
-    assert [n.name for n in st.networks] == ["ExampleNet", "OtherNet"]
+    assert [n.name for n in st.networks] == ["ExampleNet", "SecondNet"]
     assert st.networks[0].clients == 2 and st.networks[1].last_error == "Connection refused"
     assert seen == [("/api/v1/dashboard", "Bearer " + TOKEN)]
 

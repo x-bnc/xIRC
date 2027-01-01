@@ -1,7 +1,7 @@
 # RPM para Fedora 39+. Instala xIRC en un entorno virtual aislado en /opt/xirc.
 # Compilar:  sh scripts/build.sh  &&  rpmbuild -bb packaging/fedora/xirc.spec --define "_sourcedir $PWD"
 Name:           xirc
-Version:        1.0.0
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Cliente IRC moderno y multiplataforma
 License:        GPL-3.0-or-later
@@ -38,5 +38,8 @@ install -m644 %{_sourcedir}/packaging/linux/xirc.desktop %{buildroot}%{_datadir}
 %{_datadir}/icons/hicolor/*/apps/xirc.png
 
 %changelog
+* Thu Dec 31 2026 xIRC contributors - 1.1.0-1
+- Interfaz más amigable: página de inicio, avisos, diálogo para entrar en canales y preferencias más sencillas
+
 * Fri Dec 18 2026 xIRC contributors - 1.0.0-1
 - Primera versión estable

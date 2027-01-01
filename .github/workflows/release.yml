@@ -1,6 +1,7 @@
 name: Release
-# Builds a release from a vX.Y.Z tag. Nothing is published unless every step passes:
-#   1. the version in the code matches the tag;
+# Builds a release from a vX.Y.Z tag, which sets the version of every file (scripts/set_version.py).
+# Nothing is published unless every step passes:
+#   1. every file takes the version of the tag, and CHANGELOG.md has notes for it;
 #   2. every test (tests.yml) and every security check (security.yml) passes;
 #   3. each package is built on its own system by GitHub, installed and started (xirc --self-test);
 #   4. GitHub signs a build provenance attestation for every file (public repositories, or Enterprise Cloud);
@@ -25,13 +26,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: v
-        name: The tag matches the version in the code
+        name: The version comes from the tag
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          code="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/xirc/__init__.py)"
-          proj="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
-          echo "tag=$tag code=$code pyproject=$proj"
-          [ "$tag" = "$code" ] && [ "$tag" = "$proj" ] || { echo "::error::Tag v$tag does not match the code ($code / $proj)"; exit 1; }
+          python3 scripts/set_version.py "$GITHUB_REF_NAME"     # validates the tag (vX.Y.Z)
           grep -q "^## \[$tag\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $tag"; exit 1; }
           echo "version=$tag" >> "$GITHUB_OUTPUT"
 
@@ -58,6 +56,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Every file says the version of the tag
+        run: python scripts/set_version.py "${{ github.ref_name }}"
       - run: python -m pip install -r requirements-dev.txt
 
       # ---------------------------------------------------------------- Linux
@@ -72,7 +72,7 @@ jobs:
         run: |
           python -m venv /tmp/wheel-test
           /tmp/wheel-test/bin/pip install dist/xirc-"$VERSION"-py3-none-any.whl
-          case "$(/tmp/wheel-test/bin/xirc --version)" in "xIRC $VERSION "*) ;; *) echo "::error::wrong --version"; exit 1 ;; esac
+          case "$(/tmp/wheel-test/bin/xirc --version)" in "xIRC v$VERSION "*) ;; *) echo "::error::wrong --version"; exit 1 ;; esac
           /tmp/wheel-test/bin/xirc --self-test
       - name: Linux — .deb (with the system Python, so its dependency exists on the target system)
         if: runner.os == 'Linux'
@@ -81,7 +81,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y ./dist/xirc_"$VERSION"_*.deb
-          case "$(xirc --version)" in "xIRC $VERSION "*) ;; *) echo "::error::wrong --version"; exit 1 ;; esac
+          case "$(xirc --version)" in "xIRC v$VERSION "*) ;; *) echo "::error::wrong --version"; exit 1 ;; esac
           xirc --self-test
           sudo apt-get remove -y xirc
       - name: Linux — standalone executable
@@ -209,8 +209,8 @@ jobs:
       - name: Draft release (not visible until xirc-admin verifies and publishes it)
         run: |
           {
-            echo "## xIRC $VERSION"
+            echo "## xIRC v$VERSION"
             echo
             awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {f=1; next} f && /^## \[/ {exit} f' CHANGELOG.md
           } > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "xIRC $VERSION" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "xIRC v$VERSION" --notes-file notes.md

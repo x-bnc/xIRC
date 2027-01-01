@@ -229,7 +229,7 @@ def import_mirc(folder: Path | None = None) -> ImportResult:
                     name, body = m.group(1).lower(), m.group(2).strip()
                     if "{" in body or "}" in body:
                         # a block of mIRC script: that belongs in a script file, not in an alias
-                        result.skipped.append(_("alias /{name}: es un bloque de script de mIRC").format(name=name))
+                        result.skipped.append(_("alias /{name}: es un bloque de script; pégalo en el editor de scripts (Alt+R)").format(name=name))
                         continue
                     # mIRC: "#" alone is the current channel ($chan in xIRC); " | " separates commands
                     body = re.sub(r"(?<![\w#$])#(?![\w$#])", "$chan", body)

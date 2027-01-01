@@ -19,6 +19,55 @@ from ..actions import ACTIONS, shortcut_for
 from ...i18n import _
 
 
+class MoreOptions(QWidget):
+    """A link-like switch, "More options", that shows or hides the less used options of a page. The window
+    grows (or scrolls) to show what opens, so nothing is squashed."""
+
+    def __init__(self, title: str, body: QWidget, parent=None):
+        super().__init__(parent)
+        from PySide6.QtWidgets import QToolButton
+        self.title = title
+        self.body = body
+        self.button = QToolButton()
+        self.button.setObjectName("moreOptions")
+        self.button.setCheckable(True)
+        self.button.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.button.toggled.connect(self.set_open)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 6, 0, 0)
+        lay.addWidget(self.button)
+        lay.addWidget(body)
+        self.set_open(False)
+
+    def set_open(self, on: bool) -> None:
+        self.button.blockSignals(True)
+        self.button.setChecked(on)
+        self.button.blockSignals(False)
+        self.button.setText(("▾ " if on else "▸ ") + self.title)
+        self.button.setAccessibleName(self.title)
+        self.body.setVisible(on)
+        self.updateGeometry()
+        if self.isVisible():
+            from PySide6.QtCore import QTimer
+            from ..fit import fit_window
+            QTimer.singleShot(0, lambda: (fit_window(self), on and self._show_body()))
+
+    def _show_body(self) -> None:
+        """Scroll the page so that what just opened can be seen."""
+        parent = self.parentWidget()
+        while parent is not None and not isinstance(parent, QScrollArea):
+            parent = parent.parentWidget()
+        if parent is not None:
+            parent.ensureWidgetVisible(self.body, 0, 0)
+
+
+def page_intro(text: str) -> QLabel:
+    lbl = QLabel(text)
+    lbl.setObjectName("pageIntro")
+    lbl.setWordWrap(True)
+    return lbl
+
+
 class PreferencesDialog(QDialog):
     def __init__(self, window):
         super().__init__(window)
@@ -31,14 +80,16 @@ class PreferencesDialog(QDialog):
         self.resize(min(1080, screen.width() - 40) if screen else 1080, min(700, screen.height() - 60) if screen else 700)
         tabs = QTabWidget()
         # sections in four groups; every page scrolls, so the window fits small screens
+        # grouped by what people want to do; the less used options of a page are folded under "More options"
         groups = (
-            (_("General"), ((self._appearance, _("Apariencia")), (self._chat, _("Conversación")),
-                            (self._notifications, _("Notificaciones")))),
+            (_("Lo básico"), ((self._appearance, _("Apariencia")), (self._chat, _("Conversación")),
+                              (self._notifications, _("Notificaciones")))),
             (_("Mensajes y archivos"), ((self._logging, _("Registro")), (self._dcc, _("Archivos")),
                                         (self._spelling, _("Ortografía")))),
-            (_("Personalización"), ((self._shortcuts, _("Atajos")), (self._aliases, _("Alias")),
-                                    (self._ignores, _("Ignorados")), (self._identities, _("Identidades")))),
-            (_("Seguridad y avanzado"), ((self._security, _("Seguridad")), (self._advanced, _("Avanzado")))),
+            (_("Personalizar"), ((self._shortcuts, _("Atajos")), (self._aliases, _("Alias")),
+                                 (self._ignores, _("Ignorados")), (self._identities, _("Identidades")))),
+            (_("Privacidad y seguridad"), ((self._security, _("Seguridad")),)),
+            (_("Para expertos"), ((self._advanced, _("Avanzado")),)),
         )
         from PySide6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem
         tabs.tabBar().hide()
@@ -143,6 +194,11 @@ class PreferencesDialog(QDialog):
             self.nav.item(row).setHidden(not hits)
             for w in hits:
                 if w is not None:
+                    parent = w.parentWidget()
+                    while parent is not None:
+                        if isinstance(parent, MoreOptions) and w is not parent.button:
+                            parent.set_open(True)
+                        parent = parent.parentWidget()
                     w.setProperty("searchMatch", True)
                     w.style().unpolish(w)
                     w.style().polish(w)
@@ -289,45 +345,107 @@ class PreferencesDialog(QDialog):
             b.clicked.connect(lambda _u=False, bb=b, s=sym: self._pick_prefix(bb, s))
             prow.addWidget(b)
         self._prefix_values = dict(p.prefix_colors)
+        # the options most people look for, with a preview; everything else under "More options"
+        f.addRow(page_intro(_("Cómo se ve xIRC. Los cambios se ven en la vista previa y se aplican al guardar.")))
         f.addRow(_("Tema:"), theme_row)
-        f.addRow("", self.accent_default)
-        f.addRow(_("Color de acento:"), self.accent)
         f.addRow(_("Idioma de la interfaz:"), self.language)
-        f.addRow(_("Escala de la interfaz:"), self.scale)
-        f.addRow("", self.compact)
         f.addRow(_("Estilo de los mensajes:"), self.style)
-        f.addRow("", self.avatars)
-        f.addRow(_("Tu foto de perfil:"), self.avatar_url)
-        f.addRow("", self.collapse)
-        f.addRow(_("Presentación del servidor:"), self.motd)
-        f.addRow(_("Vistas previas de enlaces:"), self.previews)
-        f.addRow("", self.image_previews)
-        f.addRow("", self.preview_known)
-        f.addRow("", self.send_typing)
-        f.addRow("", self.show_typing)
-        f.addRow("", self.emoji)
         f.addRow(_("Fuente del chat:"), self.font)
         f.addRow("", self.font_default)
         f.addRow("", self.chat_mono)
         f.addRow(_("Tamaño del chat:"), self.font_size)
-        f.addRow(_("Tamaño de la interfaz:"), self.ui_font_size)
         f.addRow("", self.timestamps)
-        f.addRow(_("Formato de hora:"), self.ts_format)
-        f.addRow(_("Vista previa:"), self.ts_preview)
-        f.addRow(_("Cabecera de los mensajes agrupados:"), self.header_format)
-        f.addRow(_("Formato del nick (estilo clásico):"), self.nick_format)
-        f.addRow("", self.colored_nicks)
-        f.addRow("", self.show_prefix)
-        f.addRow("", self.irc_colors)
-        f.addRow(_("Colores por privilegio:"), prow)
+        from PySide6.QtWidgets import QTextBrowser
+        self.preview = QTextBrowser()
+        self.preview.setObjectName("stylePreview")
+        self.preview.setAccessibleName(_("Vista previa del chat"))
+        self.preview.setFixedHeight(170)
+        self.preview.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        f.addRow(_("Vista previa:"), self.preview)
+        more = QWidget()
+        f2 = QFormLayout(more)
+        f2.setContentsMargins(0, 0, 0, 0)
+        f2.addRow("", self.accent_default)
+        f2.addRow(_("Color de acento:"), self.accent)
+        f2.addRow(_("Escala de la interfaz:"), self.scale)
+        f2.addRow(_("Tamaño de la interfaz:"), self.ui_font_size)
+        f2.addRow("", self.compact)
+        f2.addRow("", self.avatars)
+        f2.addRow(_("Tu foto de perfil:"), self.avatar_url)
+        f2.addRow("", self.collapse)
+        f2.addRow(_("Presentación del servidor:"), self.motd)
+        f2.addRow(_("Vistas previas de enlaces:"), self.previews)
+        f2.addRow("", self.image_previews)
+        f2.addRow("", self.preview_known)
+        f2.addRow("", self.send_typing)
+        f2.addRow("", self.show_typing)
+        f2.addRow("", self.emoji)
+        f2.addRow(_("Formato de hora:"), self.ts_format)
+        f2.addRow(_("Hora de ejemplo:"), self.ts_preview)
+        f2.addRow(_("Cabecera de los mensajes agrupados:"), self.header_format)
+        f2.addRow(_("Formato del nick (estilo clásico):"), self.nick_format)
+        f2.addRow("", self.colored_nicks)
+        f2.addRow("", self.show_prefix)
+        f2.addRow("", self.irc_colors)
+        f2.addRow(_("Colores por privilegio:"), prow)
+        self.appearance_more = MoreOptions(_("Más opciones de apariencia"), more)
+        f.addRow(self.appearance_more)
         note = QLabel(_("El idioma y la escala se aplican al reiniciar xIRC."))
         note.setObjectName("muted")
         f.addRow(note)
+        for wdg in (self.theme, self.style, self.font, self.language):
+            wdg.currentIndexChanged.connect(self._update_preview)
+        for wdg in (self.font_default, self.chat_mono, self.timestamps, self.accent_default, self.colored_nicks,
+                    self.avatars, self.show_prefix):
+            wdg.toggled.connect(self._update_preview)
+        self.font_size.valueChanged.connect(self._update_preview)
+        for wdg in (self.ts_format, self.header_format, self.nick_format):
+            wdg.textChanged.connect(self._update_preview)
+        self._update_preview()
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setWidget(w)
         return scroll
+
+    def _update_preview(self, *_args) -> None:
+        """A few lines of chat with the theme, style, font and formats chosen on this page (not yet saved)."""
+        import dataclasses
+        from datetime import datetime as _dt
+        from ..render import render_line
+        from ..theme import colors_for
+        p = dataclasses.replace(
+            self.p, theme=self.theme.currentData() or self.p.theme, message_style=self.style.currentData() or "compact",
+            show_timestamps=self.timestamps.isChecked(), timestamp_format=self.ts_format.text() or "%H:%M",
+            header_format=self.header_format.text() if "{nick}" in self.header_format.text() else self.p.header_format,
+            nick_format=self.nick_format.text() if "{nick}" in self.nick_format.text() else self.p.nick_format,
+            colored_nicks=self.colored_nicks.isChecked(), show_mode_prefix=self.show_prefix.isChecked(),
+            show_avatars=False)
+        c = colors_for(p.theme, "" if self.accent_default.isChecked() else self.accent.text())
+        now = _dt.now().astimezone()
+        lines = [("join", _("{nick} ha entrado en {channel}").format(nick="maria", channel="#xirc"), "maria", "", False),
+                 ("privmsg", _("¡Hola! ¿Qué tal la versión nueva?"), "maria", "@", False),
+                 ("privmsg", _("Muy bien, se entiende todo a la primera."), "alice", "", True),
+                 ("action", _("prepara café"), "pablo", "+", False)]
+        html = "".join(render_line(kind=k, text=t, nick=n, prefix=pre, time=now, self_msg=me, highlight=False,
+                                   history=False, prefs=p, colors=c,
+                                   grouped=i > 0 and lines[i - 1][2] == n and k == lines[i - 1][0])
+                       for i, (k, t, n, pre, me) in enumerate(lines))
+        if self.font_default.isChecked():
+            from PySide6.QtGui import QFontDatabase
+            font = QFontDatabase.systemFont(QFontDatabase.FixedFont if self.chat_mono.isChecked()
+                                            else QFontDatabase.GeneralFont)
+        else:
+            font = QFont(self.font.currentFont())
+        font.setPointSize(self.font_size.value())
+        self.preview.setFont(font)
+        self.preview.document().setDefaultFont(font)
+        self.preview.setStyleSheet(f"QTextBrowser#stylePreview {{ background: {c.base}; color: {c.text}; "
+                                   f"border: 1px solid {c.border}; border-radius: 10px; padding: 6px; }}")
+        self.preview.setHtml(html)
+        self.preview.document().setTextWidth(max(300, self.preview.viewport().width()))
+        height = int(self.preview.document().size().height()) + 18      # every line visible, whatever the style
+        self.preview.setFixedHeight(max(120, min(300, height)))
 
     def _sync_theme(self) -> None:
         from ..theme import all_themes, theme_label
@@ -507,6 +625,9 @@ class PreferencesDialog(QDialog):
         self.tab_suffix = QLineEdit(p.tab_completion_suffix)
         self.url_grabber = self._check(_("Capturar las URL que aparecen en las conversaciones"), p.url_grabber)
         self.quit_msg = QLineEdit(p.quit_message)
+        from ...config.settings import default_quit_message
+        self.quit_msg.setPlaceholderText(default_quit_message())
+        self.quit_msg.setToolTip(_("Vacío: xIRC dice su versión y su web al salir"))
         self.part_msg = QLineEdit(p.part_message)
         self.away_msg = QLineEdit(p.away_message)
         f.addRow("", self.hide_joinpart)
@@ -714,6 +835,10 @@ class PreferencesDialog(QDialog):
                                             p.plugins_autoload)
         self.catalog_url = QLineEdit(p.plugin_catalog_url)
         f.addRow(_("Catálogo de plugins:"), self.catalog_url)
+        self.plugin_auto = self._check(_("Actualizar solos los plugins del catálogo al iniciar"), p.plugin_auto_update)
+        self.plugin_auto.setToolTip(_("Solo si la versión nueva no pide permisos nuevos; si los pide, xIRC te avisa "
+                                      "y decides tú en Herramientas → Plugins → Catálogo."))
+        f.addRow("", self.plugin_auto)
         f.addRow("", self.ctcp_version)
         f.addRow("", self.ctcp_system)
         f.addRow("", self.plugins_autoload)
@@ -881,6 +1006,7 @@ class PreferencesDialog(QDialog):
         p.spell_check = self.spell_on.isChecked()
         p.spell_languages = langs or p.spell_languages
         p.plugin_catalog_url = self.catalog_url.text().strip() or p.plugin_catalog_url
+        p.plugin_auto_update = self.plugin_auto.isChecked()
         p.plugins_autoload = self.plugins_autoload.isChecked()
         p.flood_rate = self.flood_rate.value()
         self.cfg.aliases.clear()

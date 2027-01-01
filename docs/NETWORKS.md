@@ -27,7 +27,7 @@ them when it reconnects.
   end with the IRC server.
 
 The same can be typed: `/server irc.example.org +6697` (the `+` means TLS) connects to a saved network with
-that server, or creates one with your nick, as in mIRC.
+that server, or creates one with your nick.
 
 ## Logging in
 
@@ -79,26 +79,90 @@ connect again.
 
 ## Known networks
 
-*Network list → Known network…* and the first-start assistant offer these networks with their settings already
-filled in. The data was checked against each network's own pages in December 2026; networks change, so if a
-server stops working, check the network's website.
+*Network list → Known network…* and the connection assistant offer these 75 networks, in alphabetical order, with
+their settings already filled in. The best known ones (Libera.Chat, OFTC, Undernet, QuakeNet, DALnet, Rizon, EFnet,
+IRCnet, EsperNet, Snoonet, hackint, GameSurge, tilde.chat and IRC-Hispano) were checked against each network's
+own pages in December 2026; the others come from a widely used list of IRC networks, with TLS where that list
+turns it on. Networks change: if a server stops working, check the network's website. Where a network still
+sends text in an older encoding, xIRC reads it with the one given in *Notes*.
 
 | Network | Server | Port | TLS | Login | Notes |
 |---|---|---|---|---|---|
-| Libera.Chat | irc.libera.chat | 6697 | yes | SASL PLAIN | |
-| OFTC | irc.oftc.net | 6697 | yes | NickServ | |
-| Undernet | irc.undernet.org | 6667 | no | Login on Connect (X) | Undernet's server list offers ports 6660–6669 and 7000 and does not mention TLS. User modes `+x` |
-| QuakeNet | irc.quakenet.org | 6667 | no | Q (`AUTH account password`) | QuakeNet has no TLS. User modes `+x` |
-| DALnet | irc.dal.net | 6697 | yes | NickServ | |
-| Rizon | irc.rizon.net | 6697 | yes | NickServ | |
+| 2600net | irc.2600.net | 6667 | no | — |  |
+| AfterNET | irc.afternet.org | 6697 | yes | SASL PLAIN |  |
+| Aitvaras | irc.data.lt | 6668 | yes | — | More servers: irc.omicron.lt, irc.vub.lt |
+| Anthrochat | irc.anthrochat.net | 6697 | yes | — |  |
+| ARCNet | arcnet-irc.org | 6667 | no | — |  |
+| AustNet | irc.austnet.org | 6667 | no | — |  |
+| AzzurraNet | irc.azzurra.org | 6667 | no | — |  |
+| Canternet | irc.canternet.org | 6697 | yes | SASL PLAIN |  |
+| Chat4all | irc.chat4all.org | 6697 | yes | — |  |
+| ChatJunkies | irc.chatjunkies.org | 6667 | no | — |  |
+| chatpat | irc.unibg.net | 6667 | no | NickServ | Text in Cyrillic (Windows-1251). More servers: irc.chatpat.bg |
+| ChatSpike | irc.chatspike.net | 6667 | no | SASL PLAIN |  |
+| DaIRC | irc.dairc.net | 6667 | no | — |  |
+| DALnet | irc.dal.net | 6697 | yes | NickServ |  |
+| Dark-Tou-Net | irc.d-t-net.de | 6667 | no | — |  |
+| DarkMyst | irc.darkmyst.org | 6697 | yes | SASL PLAIN |  |
+| darkscience | irc.darkscience.net | 6697 | yes | SASL PLAIN | More servers: irc.drk.sc, irc.darkscience.ws |
+| DigitalIRC | irc.digitalirc.org | 6697 | yes | SASL PLAIN |  |
+| DosersNET | irc.dosers.net | 6697 | yes | SASL PLAIN |  |
 | EFnet | irc.efnet.org | 6667 | no | — | EFnet lists 6697 for SSL, but its servers have used self-signed certificates: you can switch to 6697 with TLS and confirm the fingerprint |
-| IRCnet | irc.ircnet.com | 6667 | no | — | No account services |
-| EsperNet | irc.esper.net | 6697 | yes | NickServ | |
-| Snoonet | irc.snoonet.org | 6697 | yes | NickServ | |
-| hackint | irc.hackint.org | 6697 | yes | SASL PLAIN | |
+| EnterTheGame | irc.enterthegame.com | 6667 | no | — |  |
+| EntropyNet | irc.entropynet.net | 6697 | yes | SASL PLAIN |  |
+| EsperNet | irc.esper.net | 6697 | yes | NickServ |  |
+| EUIrc | irc.euirc.net | 6667 | no | — |  |
+| EuropNet | irc.europnet.org | 6667 | no | — |  |
+| FDFNet | irc.fdfnet.net | 6667 | no | — |  |
 | GameSurge | irc.gamesurge.net | 6667 | no | AuthServ (`AUTH account password`) | User modes `+x` |
-| tilde.chat | irc.tilde.chat | 6697 | yes | SASL PLAIN | |
-| IRC-Hispano | irc.irc-hispano.org | 6667 | no | NickServ | |
+| GeekShed | irc.geekshed.net | 6697 | yes | — |  |
+| German-Elite | irc.german-elite.net | 6667 | no | — | Text in Western European (Windows-1252) |
+| GIMPNet | irc.gimp.org | 6667 | no | — | More servers: irc.gnome.org |
+| GlobalGamers | irc.globalgamers.net | 6660 | yes | — |  |
+| hackint | irc.hackint.org | 6697 | yes | SASL PLAIN |  |
+| Hashmark | irc.hashmark.net | 6667 | no | — |  |
+| ICQ-Chat | irc.icq-chat.com | 6697 | yes | SASL PLAIN |  |
+| Interlinked | irc.interlinked.me | 6697 | yes | SASL PLAIN |  |
+| IRC-Hispano | irc.irc-hispano.org | 6667 | no | NickServ |  |
+| Irc-Nerds | irc.irc-nerds.net | 6697 | yes | SASL PLAIN |  |
+| IRC4Fun | irc.irc4fun.net | 6697 | yes | SASL PLAIN |  |
+| IRCnet | irc.ircnet.com | 6667 | no | — | No account services |
+| IRCtoo | irc.irctoo.net | 6667 | no | — |  |
+| Keyboard-Failure | irc.kbfail.net | 6667 | no | — |  |
+| Libera.Chat | irc.libera.chat | 6697 | yes | SASL PLAIN |  |
+| LibertaCasa | irc.liberta.casa | 6697 | yes | SASL PLAIN |  |
+| LibraIRC | irc.librairc.net | 6667 | no | — |  |
+| LinkNet | irc.link-net.org | 7000 | yes | — |  |
+| MindForge | irc.mindforge.org | 6667 | no | SASL PLAIN |  |
+| MIXXnet | irc.mixxnet.net | 6667 | no | — |  |
+| Oceanius | irc.oceanius.com | 6667 | no | SASL PLAIN |  |
+| OFTC | irc.oftc.net | 6697 | yes | NickServ |  |
+| OtherNet | irc.othernet.org | 6667 | no | — |  |
+| OzOrg | irc.oz.org | 6667 | no | — |  |
+| PIK | irc.krstarica.com | 6667 | no | — |  |
+| pirc.pl | irc.pirc.pl | 6697 | yes | — |  |
+| PTNet | irc.ptnet.org | 6667 | no | — | More servers: uevora.ptnet.org, claranet.ptnet.org, sonaquela.ptnet.org, uc.ptnet.org, ipg.ptnet.org |
+| QuakeNet | irc.quakenet.org | 6667 | no | Q (`AUTH account password`) | QuakeNet has no TLS. User modes `+x` |
+| Rizon | irc.rizon.net | 6697 | yes | NickServ |  |
+| RusNet | irc.tomsk.net | 6667 | no | — | Text in Cyrillic (KOI8-R). More servers: irc.run.net, irc.ru, irc.lucky.net |
+| Serenity-IRC | irc.serenity-irc.net | 6667 | no | — |  |
+| SimosNap | irc.simosnap.com | 6697 | yes | SASL PLAIN |  |
+| SlashNET | irc.slashnet.org | 6667 | no | — |  |
+| Snoonet | irc.snoonet.org | 6697 | yes | NickServ |  |
+| Sohbet.Net | irc.sohbet.net | 6667 | no | — | Text in Turkish (Windows-1254) |
+| SorceryNet | irc.sorcery.net | 6667 | no | SASL PLAIN |  |
+| SpotChat | irc.spotchat.org | 6697 | yes | SASL PLAIN |  |
+| Station51 | irc.station51.net | 6667 | no | — |  |
+| StormBit | irc.stormbit.net | 6697 | yes | SASL PLAIN |  |
+| SwiftIRC | irc.swiftirc.net | 6667 | no | — |  |
+| synIRC | irc.synirc.net | 6667 | no | — |  |
+| TechNet | irc.technet.chat | 6697 | yes | SASL PLAIN |  |
+| Techtronix | irc.techtronix.net | 6697 | yes | SASL PLAIN |  |
+| tilde.chat | irc.tilde.chat | 6697 | yes | SASL PLAIN |  |
+| TripSit | irc.tripsit.me | 6697 | yes | SASL PLAIN | More servers: newirc.tripsit.me, coconut.tripsit.me, innsbruck.tripsit.me |
+| TURLINet | irc.servx.org | 6697 | yes | — | More servers: i.valware.uk |
+| Undernet | irc.undernet.org | 6667 | no | Login on Connect (X) | Undernet's server list offers ports 6660–6669 and 7000 and does not mention TLS. User modes `+x` |
+| Xertion | irc.xertion.org | 6697 | yes | SASL PLAIN |  |
 
 The login method of a known network is suggested in *Authentication*; it is only used once you choose it and
 write your password. Nick registration from the assistant is offered only on networks with NickServ; on the

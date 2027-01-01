@@ -13,7 +13,7 @@ e indica qué punto era.
 
 ## Windows 10 y 11
 
-Instalador (`xIRC-1.0.0-setup.exe`):
+Instalador (`xIRC-<versión>-setup.exe`):
 
 - [ ] Mientras la versión no esté firmada, SmartScreen muestra «Windows protegió su PC»; *Más información →
       Ejecutar de todas formas* abre el instalador. Cuando el certificado esté en los secretos de GitHub
@@ -32,7 +32,7 @@ Instalador (`xIRC-1.0.0-setup.exe`):
 - [ ] *Configuración → Aplicaciones → xIRC → Desinstalar* pregunta si borrar tu configuración, historial,
       registros y contraseñas, y hace lo que respondas.
 
-Edición portable (`xIRC-1.0.0-windows-portable.zip`):
+Edición portable (`xIRC-<versión>-windows-portable.zip`):
 
 - [ ] Descomprímela en una memoria USB y abre `xIRC\xirc.exe`: arranca sin instalar nada.
 - [ ] Al añadir una red aparece una carpeta `xirc-data` junto a `xirc.exe`, y `%APPDATA%\xirc` no existe.
@@ -77,6 +77,25 @@ NVDA en Windows, VoiceOver en macOS y Orca en Linux.
       opciones de la página en orden.
 - [ ] Con el tema Alto contraste, el foco siempre se ve.
 
+## Actualizar desde la versión anterior
+
+La actualización se comprueba automáticamente (`tests/test_selfupdate.py` y `tests/test_ui.py`), pero sustituir
+un programa en marcha solo se puede probar en cada sistema. Con la versión anterior instalada, publica la nueva
+como versión de prueba, elige *Preferencias → Seguridad → Canal de actualizaciones → Beta* y usa *Herramientas →
+Buscar actualizaciones…*:
+
+- [ ] Instalador de Windows: **Instalar ahora** cierra xIRC, el instalador muestra su progreso y xIRC vuelve a
+      abrirse con la versión nueva (*Ayuda → Acerca de xIRC*); las redes y el historial siguen ahí.
+- [ ] Edición portable de Windows: xIRC se cierra y vuelve a abrirse con la versión nueva; la carpeta `xirc-data`
+      junto a `xirc.exe` no cambia.
+- [ ] macOS: xIRC se cierra, se sustituye `/Applications/xIRC.app` y vuelve a abrirse; Gatekeeper no protesta si
+      la versión está firmada y notarizada.
+- [ ] `.deb`: el sistema pide tu contraseña, se instala el paquete y xIRC pide reiniciar.
+- [ ] Ejecutable de Linux (`.tar.gz`): xIRC se cierra y vuelve a abrirse con la versión nueva.
+- [ ] Plugins: con un plugin del catálogo instalado y una versión más nueva en el catálogo, la barra de estado dice
+      *Plugins actualizados* unos segundos después de abrir xIRC; una versión con permisos nuevos espera en
+      *Plugins → Catálogo…*.
+
 ## Tu xBNC
 
 Con tu propio xBNC, varios servidores o usuarios y varias redes. Usa tus cuentas reales, pero no pegues sus
@@ -91,7 +110,7 @@ direcciones ni contraseñas en una incidencia.
       mensaje y sin duplicados; la ventana sigue respondiendo mientras llega.
 - [ ] Leer un canal en un dispositivo lo marca como leído en otro conectado a la misma cuenta.
 - [ ] Con el módulo CTCP de xBNC desactivado (cuando está activado, xBNC responde él mismo a VERSION),
-      `/ctcp <tu nick> VERSION` desde otro cliente responde `xIRC 1.0.0 · <tu sistema> via xBNC <versión> -
+      `/ctcp <tu nick> VERSION` desde otro cliente responde `xIRC v<versión> · <tu sistema> via xBNC <versión> -
       https://xbnc.org`.
 - [ ] Al reiniciar xBNC, xIRC se reconecta solo y entra en los mismos canales.
 - [ ] Una contraseña equivocada: xIRC muestra la explicación de xBNC en la ventana del servidor y deja de

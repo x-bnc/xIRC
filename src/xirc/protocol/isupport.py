@@ -75,6 +75,8 @@ class ISupport:
             "MODES": ("modes_per_line",),
             "MONITOR": ("monitor",),
             "STATUSMSG": ("statusmsg",),
+            "NICKLEN": ("nicklen",),
+            "TARGMAX": ("targmax",),
         }
         for attr in mapping.get(key, ()):
             setattr(self, attr, getattr(defaults, attr))
@@ -130,7 +132,8 @@ class ISupport:
 
     def is_channel(self, target: str) -> bool:
         t = target.lstrip(self.statusmsg) if self.statusmsg else target
-        return bool(t) and t[0] in (self.chantypes or "#&")
+        # an empty CHANTYPES means the network has no channels (Modern IRC); not advertised = "#&" (the default)
+        return bool(t) and bool(self.chantypes) and t[0] in self.chantypes
 
     def symbol_for_mode(self, mode: str) -> str | None:
         i = self.prefix_modes.find(mode)
@@ -157,6 +160,8 @@ class ISupport:
         cmd = command.upper()
         if cmd in self.targmax:
             return self.targmax[cmd]
+        if "TARGMAX" not in self.tokens and cmd in ("JOIN", "PART"):
+            return 0          # without TARGMAX, JOIN and PART take several channels (Modern IRC)
         return 1
 
 

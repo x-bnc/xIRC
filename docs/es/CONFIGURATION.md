@@ -65,6 +65,7 @@ Las contraseñas **no** están en este archivo (ver [SECURITY.md](../../SECURITY
 | `upload_services` | lista | `[]` | Servicios de subida: `name`, `url` (https), `field`, `response` (`text`, `location`, `json:clave`), `header`; el token va al almacén seguro |
 | `fish_auto_keyx` | bool | true | Responder a los intercambios de claves FiSH (DH1080) que inicien otros |
 | `plugin_catalog_url` | URL | catálogo de x-bnc/xirc-plugins | Índice del catálogo de plugins |
+| `plugin_auto_update` | bool | true | Actualizar al iniciar los plugins del catálogo cuando la versión nueva no pide permisos nuevos |
 | `update_public_key` | base64 | `""` | Clave pública Ed25519 adicional para verificar actualizaciones |
 | `font_family` | texto | `""` | Fuente del chat (vacío = la del sistema) |
 | `chat_monospace` | bool | true | Sin `font_family`: la fuente monoespaciada del sistema, la misma de los MOTD y el arte ASCII, para todo el chat (desactivado: la fuente de la interfaz) |
@@ -97,9 +98,9 @@ Las contraseñas **no** están en este archivo (ver [SECURITY.md](../../SECURITY
 | `open_query_on_message` | bool | true | Abrir ventana al recibir un privado |
 | `focus_new_query` | bool | false | Cambiar a esa ventana |
 | `tab_completion_suffix` | texto | `": "` | Se añade al completar un nick al principio de la línea |
-| `quit_message` / `part_message` / `away_message` | texto | `xIRC` / `""` / «Ausente» en el idioma de la interfaz | Mensajes por defecto |
+| `quit_message` / `part_message` / `away_message` | texto | `""` (vacío: `xIRC <versión> - https://irc.xbnc.org`) / `""` / «Ausente» en el idioma de la interfaz | Mensajes por defecto |
 | `ctcp_version_reply` | bool | true | Responder a CTCP VERSION |
-| `ctcp_version_system` | bool | true | Incluir el sistema operativo en esa respuesta: `xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64)` |
+| `ctcp_version_system` | bool | true | Incluir el sistema operativo en esa respuesta: `xIRC v<versión> · Ubuntu 24.04 (Linux 6.8, x86_64)` |
 | `show_userlist` / `show_networks` / `show_topic` / `show_menubar` | bool | true | Paneles visibles |
 | `shortcuts` | objeto acción→tecla | `{}` | Atajos personalizados (ver tabla de acciones) |
 | `url_grabber` | bool | true | Capturar URL en la ventana *Capturador de URL* |
@@ -119,7 +120,9 @@ Las contraseñas **no** están en este archivo (ver [SECURITY.md](../../SECURITY
 
 | Id | Acción | Por defecto |
 |---|---|---|
+| `home` | Inicio (página de inicio) | Alt+Inicio (Alt+Home) |
 | `network_list` | Lista de redes | Ctrl+S |
+| `join_channel` | Entrar en un canal | Ctrl+J |
 | `channel_list` | Lista de canales | Ctrl+Shift+L |
 | `preferences` | Preferencias | Ctrl+, |
 | `next_buffer` / `prev_buffer` | Ventana siguiente / anterior | Ctrl+PgDown / Ctrl+PgUp |

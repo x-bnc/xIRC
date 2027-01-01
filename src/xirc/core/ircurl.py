@@ -41,6 +41,8 @@ def parse_irc_url(url: str) -> IrcUrl:
     for q in parts.query.split("&"):
         if q.startswith("key="):
             key = unquote(q[4:])
+            if any(c in key for c in " ,\r\n\0"):
+                raise ValueError(_("Clave de canal no válida en la URL"))
     # irc://host/#chan is parsed by urlsplit as an empty path plus a fragment
     if not chans and parts.fragment:
         frag = unquote(parts.fragment)

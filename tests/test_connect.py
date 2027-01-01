@@ -134,7 +134,13 @@ def test_presets_are_valid_and_tls_only_where_checked():
     for p in NETWORK_PRESETS:
         n = network_from_preset(p, nick="ana", auth_method=p.auth if p.auth not in ("service", "undernet_loc") else "none")
         n.validate()
-        assert (p.port == 6697) == p.tls, p.name
+        assert p.tls == (p.port != 6667), p.name              # plain IRC only on 6667, TLS on every other port
+    names = [p.name for p in NETWORK_PRESETS]
+    assert names == sorted(names, key=str.casefold) and len(names) >= 75    # alphabetical, the usual networks
+    for name in ("AfterNET", "GIMPNet", "SwiftIRC", "Xertion", "IRC-Hispano"):
+        assert preset(name) is not None
+    rus = network_from_preset(preset("RusNet"))
+    assert rus.fallback_encoding == "koi8-r" and len(rus.servers) == 4  # Cyrillic text, every server of the network
     assert not preset("Undernet").tls and not preset("QuakeNet").tls
     assert preset("Libera.Chat").tls and preset("DALnet").tls
 
@@ -171,8 +177,8 @@ def test_bnc_login_and_added_modes():
 @pytest.mark.parametrize("text,expected", [
     ("/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD",
      ("bnc.example.com", 6697, True, "alice", "ExampleNet", "xirc", "")),
-    ("/server -m bnc.example.org 6667 ana/OtherNet@pc:pw:con:dos-puntos",
-     ("bnc.example.org", 6667, False, "ana", "OtherNet", "pc", "pw:con:dos-puntos")),
+    ("/server -m bnc.example.org 6667 ana/SecondNet@pc:pw:con:dos-puntos",
+     ("bnc.example.org", 6667, False, "ana", "SecondNet", "pc", "pw:con:dos-puntos")),
     ("alice/ExampleNet@xirc:your password", ("", 0, None, "alice", "ExampleNet", "xirc", "")),
     ("alice@laptop/example:s3cr3t", ("", 0, None, "alice", "example", "laptop", "s3cr3t")),
     ("bnc.example.org:6697 alice/example:pw", ("bnc.example.org", 6697, None, "alice", "example", "", "pw")),
@@ -189,7 +195,7 @@ def test_parse_xbnc_errors_and_helpers():
         xbnc.parse_connect_line("solo-un-usuario")
     with pytest.raises(ValueError):
         xbnc.parse_connect_line("/server host")
-    assert xbnc.split_networks("ExampleNet, OtherNet  examplenet;ThirdNet") == ["ExampleNet", "OtherNet", "ThirdNet"]
+    assert xbnc.split_networks("ExampleNet, SecondNet  examplenet;ThirdNet") == ["ExampleNet", "SecondNet", "ThirdNet"]
     assert xbnc.mirc_line("bnc.example.com", 6697, True, "alice", "ExampleNet", "xirc") == \
         "/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD"
     # the same parser as xBNC itself (crates/xbncd/src/auth.rs)
@@ -203,7 +209,7 @@ async def test_server_command_like_mirc(tmp_path):
     from xirc.config.secrets import SecretStore
     from xirc.config.settings import Config, ConfigStore
     from xirc.core.manager import Manager
-    bnc = await FakeServer(caps={"server-time": ""}, xbnc_accounts={"alice": ("pw", ["ExampleNet", "OtherNet"])}).start()
+    bnc = await FakeServer(caps={"server-time": ""}, xbnc_accounts={"alice": ("pw", ["ExampleNet", "SecondNet"])}).start()
     cfg = Config(networks=[NetworkConfig(name="Local", servers=[ServerEntry("127.0.0.1", 1, False)], nick="ana",
                                          reconnect=False)])
     mgr = Manager(cfg, ConfigStore(tmp_path / "cfg"), SecretStore(use_keyring=False), queue.Queue().put, None, None,
@@ -271,3 +277,13 @@ async def test_unencrypted_warning_once_per_network():
     assert len(warnings) == 1
     await s.disconnect()
     await srv.stop()
+
+
+def test_quit_message_says_version_and_site():
+    from xirc import __version__
+    from xirc.config.settings import config_from_dict, default_quit_message
+    assert default_quit_message() == f"xIRC v{__version__} - https://irc.xbnc.org"
+    cfg = config_from_dict({"version": 2, "preferences": {"quit_message": "xIRC"}})
+    assert cfg.preferences.quit_message == ""                 # the 1.0.0 default becomes the automatic one
+    cfg = config_from_dict({"version": 2, "preferences": {"quit_message": "hasta luego"}})
+    assert cfg.preferences.quit_message == "hasta luego"      # your own message stays

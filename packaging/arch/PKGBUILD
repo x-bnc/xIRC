@@ -2,7 +2,7 @@
 # Usa los paquetes nativos de Arch (pyside6, python-platformdirs, python-keyring).
 # Compilar desde esta carpeta:  makepkg -si   (con el tarball de fuentes en dist/)
 pkgname=xirc
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Cliente IRC moderno y multiplataforma (IRCv3, TLS, SASL)"
 arch=('any')

@@ -116,7 +116,7 @@ and escaped values (`\x20`).
   (`:nick!user@host`), preferably at spaces and without cutting UTF-8 characters.
 - Supported CTCP: `ACTION`, `VERSION`, `PING`, `TIME`, `CLIENTINFO`, `SOURCE`. At most 4 replies every 10
   seconds. Unknown CTCPs are shown but not answered.
-- mIRC formatting: `\x02` bold, `\x03` color (0–98, 99 = default), `\x04` hexadecimal color, `\x0f` reset,
+- IRC text formatting: `\x02` bold, `\x03` color (0–98, 99 = default), `\x04` hexadecimal color, `\x0f` reset,
   `\x11` monospace, `\x16` reverse, `\x1d` italic, `\x1e` strikethrough, `\x1f` underline.
 - Encoding: UTF-8; invalid lines are decoded with the network's fallback encoding.
 - End of line: CRLF; a lone CR or LF also ends the line (as servers do), so a CR can never stay inside a
@@ -195,11 +195,11 @@ the reply is built (on Linux the distribution from `/etc/os-release` and the ker
 its version and build, so Windows 11 is not called 10; on macOS its version; and the architecture). It says
 nothing that identifies you (no host or user name).
 
-- **Straight to a server**: `xIRC <version> · <system> - https://irc.xbnc.org`, for example
-  `xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org` or
-  `xIRC 1.0.0 · Windows 11 (build 26100, x86_64) - https://irc.xbnc.org`.
+- **Straight to a server**: `xIRC v<version> · <system> - https://irc.xbnc.org`, for example
+  `xIRC v<version> · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org` or
+  `xIRC v<version> · Windows 11 (build 26100, x86_64) - https://irc.xbnc.org`.
 - **Through xBNC**: xBNC's version and address instead of xIRC's:
-  `xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64) via xBNC 1.1.12 - https://xbnc.org`. xIRC knows it is behind
+  `xIRC v<version> · Ubuntu 24.04 (Linux 6.8, x86_64) via xBNC 1.1.12 - https://xbnc.org`. xIRC knows it is behind
   xBNC from the entry (an xBNC entry) or from xBNC's own messages (`*status!xbnc@…`), so an entry added by hand
   is recognized too; xBNC's version and address are the ones xBNC announces when xIRC attaches
   (`xBNC v1.1.12 - https://xbnc.org`), so nothing about xBNC is written into xIRC.

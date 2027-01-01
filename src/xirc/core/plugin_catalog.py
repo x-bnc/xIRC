@@ -143,4 +143,30 @@ def install(entry: CatalogEntry, directory: Path) -> Path:
     return dest
 
 
+def version_key(v: str) -> tuple:
+    """'1.10' > '1.9'; text parts are ignored (plugins use simple numbers)."""
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")) or (0,)
+
+
+@dataclass
+class PluginUpdate:
+    entry: CatalogEntry
+    installed: str          # the version you have
+    automatic: bool         # True: it asks for no permission the installed version did not have
+
+
+def updates_for(entries: list[CatalogEntry], installed: dict[str, tuple[str, Path]]) -> list[PluginUpdate]:
+    """The plugins of the catalog that you have in an older version. *installed*: id -> (version, file).
+    An update that asks for new permissions is never automatic: you see what it asks for and decide."""
+    out = []
+    for e in entries:
+        have = installed.get(e.id)
+        if have is None or version_key(e.version) <= version_key(have[0]):
+            continue
+        old = declared_permissions(have[1]) if have[1].exists() else None
+        auto = old is not None and set(e.permissions) <= set(old)
+        out.append(PluginUpdate(e, have[0], auto))
+    return out
+
+
 import urllib.parse  # noqa: E402  (used by parse_index)

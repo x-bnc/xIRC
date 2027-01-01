@@ -209,3 +209,25 @@ def test_bundled_catalog_is_valid():
         f = root / e.file
         assert hashlib.sha256(f.read_bytes()).hexdigest() == e.sha256, f"regenera index.json ({e.file})"
         assert sorted(declared_permissions(f)) == sorted(e.permissions)
+
+
+def test_plugin_updates_are_found_and_new_permissions_wait(tmp_path):
+    """A newer version in the catalog is an update; it is automatic only without new permissions."""
+    from xirc.core.plugin_catalog import CatalogEntry, updates_for, version_key
+    assert version_key("1.10") > version_key("1.9") and version_key("2") > version_key("1.9.9")
+    old = tmp_path / "dados.lua"
+    old.write_text('plugin = {permissions = {"commands", "send"}}\nfunction setup(x) end\n', encoding="utf-8")
+
+    def entry(pid, version, perms):
+        return CatalogEntry(id=pid, name=pid.capitalize(), version=version, description="", author="",
+                            language="lua", file=pid + ".lua", url="https://example.org/" + pid + ".lua",
+                            sha256="0" * 64, permissions=perms)
+    entries = [entry("dados", "1.2", ["commands"]), entry("eco", "2.0", ["commands", "server"]),
+               entry("igual", "1.0", ["commands"]), entry("viejo", "0.9", ["commands"])]
+    eco = tmp_path / "eco.lua"
+    eco.write_text('plugin = {permissions = {"commands"}}\nfunction setup(x) end\n', encoding="utf-8")
+    ups = {u.entry.id: u for u in updates_for(entries, {"dados": ("1.1", old), "eco": ("1.0", eco),
+                                                          "igual": ("1.0", old), "viejo": ("1.0", old)})}
+    assert set(ups) == {"dados", "eco"}                 # same or older version in the catalog: nothing to do
+    assert ups["dados"].automatic and ups["dados"].installed == "1.1"
+    assert not ups["eco"].automatic                     # it asks for "server": you decide

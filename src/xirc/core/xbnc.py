@@ -119,7 +119,7 @@ def valid_name(value: str) -> bool:
 
 
 def split_networks(text: str) -> list[str]:
-    """"ExampleNet, OtherNet  ThirdNet" -> ["ExampleNet", "OtherNet", "ThirdNet"] (order kept, duplicates removed)."""
+    """"ExampleNet, SecondNet  ThirdNet" -> ["ExampleNet", "SecondNet", "ThirdNet"] (order kept, duplicates removed)."""
     seen: set[str] = set()
     out = []
     for n in re.split(r"[\s,;]+", text.strip()):

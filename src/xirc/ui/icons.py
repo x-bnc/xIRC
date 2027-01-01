@@ -10,6 +10,8 @@ _PATHS = {
     "networks": '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/>'
                 '<path d="M7 7.5h.01M7 16.5h.01"/>',
     # hash: channel list
+    "home": '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h4.5v-6h4v6h4.5V9.5"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
     "channels": '<path d="M9 3 7 21M17 3l-2 18M4 8.5h17M3 15.5h17"/>',
     "panel_left": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
     "panel_right": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/>',

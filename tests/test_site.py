@@ -36,12 +36,13 @@ def test_builds_without_broken_links_anchors_or_texts(site):
 def test_layout_is_the_one_of_the_xbnc_websites(site):
     top = sorted(p.name + ("/" if p.is_dir() else "") for p in site.out.iterdir())
     assert top == [".htaccess", "404.html", "css/", "de/", "es/", "favicon.ico", "fonts/", "fr/", "images/", "index.html", "it/",
-                   "js/", "pt/", "robots.txt", "site.webmanifest", "sitemap.xml", "wiki/"]
+                   "js/", "privacy/", "pt/", "robots.txt", "site.webmanifest", "sitemap.xml", "wiki/"]
     assert sorted(p.name for p in (site.out / "fonts").iterdir()) == [
         "OFL.txt", "inter-400.woff2", "inter-600.woff2", "inter-700.woff2", "inter-800.woff2"]
     assert (site.out / "es/index.html").exists() and (site.out / "es/wiki/index.html").exists()
-    for lang in ("fr", "de", "pt", "it"):     # the landing page only: they use the English wiki
-        assert sorted(p.name for p in (site.out / lang).iterdir()) == ["index.html"], lang
+    for lang, privacy in (("fr", "confidentialite"), ("de", "datenschutz"), ("pt", "privacidade"), ("it", "privacy")):
+        # the landing page and the privacy page only: they use the English wiki
+        assert sorted(p.name for p in (site.out / lang).iterdir()) == sorted(["index.html", privacy]), lang
     assert sorted(p.name for p in (site.out / "js").iterdir() if p.name.startswith("search")) == ["search-en.js", "search-es.js"]
 
 
@@ -125,6 +126,56 @@ def test_content_security_policy_allows_only_the_theme_script(site):
         text = conf.read_text(encoding="utf-8")
         if "Content-Security-Policy" in text:
             assert build_site.THEME_JS_HASH in text and "default-src 'none'" in text, conf
+
+
+@needs_generator
+def test_google_analytics_only_after_consent(site):
+    """G-WDKLSYZQ2M is loaded by site.js after "Accept"; no page loads anything from Google by itself."""
+    js = next((site.out / "js").glob("site.*.js")).read_text(encoding="utf-8")
+    assert "googletagmanager.com/gtag/js" in js and 'store("xirc-consent")' in js
+    assert 'analytics_storage: "denied"' in js and "allow_ad_personalization_signals: false" in js
+    for page in site.out.rglob("*.html"):
+        html = page.read_text(encoding="utf-8")
+        assert 'data-ga="G-WDKLSYZQ2M"' in html, page
+        assert html.count('class="consent"') == 1 and "data-consent-open" in html, page
+        assert not re.search(r"<script[^>]+googletagmanager", html), page  # only site.js adds the script
+    for conf in (ROOT / "website/server").iterdir():
+        text = conf.read_text(encoding="utf-8")
+        if "Content-Security-Policy" in text:
+            for host in ("https://www.googletagmanager.com", "https://*.google-analytics.com",
+                         "https://*.analytics.google.com"):
+                assert host in text, (conf, host)
+
+
+@needs_generator
+def test_privacy_page_in_every_language(site):
+    sitemap = (site.out / "sitemap.xml").read_text(encoding="utf-8")
+    for lang, url in (("en", "/privacy/"), ("es", "/es/privacidad/"), ("fr", "/fr/confidentialite/"),
+                      ("de", "/de/datenschutz/"), ("pt", "/pt/privacidade/"), ("it", "/it/privacy/")):
+        html = (site.out / url.lstrip("/") / "index.html").read_text(encoding="utf-8")
+        assert "G-WDKLSYZQ2M" in html and "_ga_WDKLSYZQ2M" in html and "xirc-consent" in html, lang
+        assert "Luis P. (y2k)" in html and "github.com/x-bnc/xIRC/issues" in html, lang
+        assert f"<loc>https://irc.xbnc.org{url}</loc>" in sitemap, lang
+        landing = (site.out / ("" if lang == "en" else lang) / "index.html").read_text(encoding="utf-8")
+        assert re.search(r'href="[^"]*' + url.strip("/").split("/")[-1] + '/"', landing), lang  # footer link
+
+
+@needs_generator
+def test_301_redirects_are_the_same_in_every_server_file(site):
+    assert build_site.sync_server_confs(write=False) == []
+    rules = build_site.redirect_rules()
+    targets = {t for _p, t, _n in rules}
+    for url in ("/", "/wiki/networks/", "/es/wiki/networks/", "/privacy/", "/es/privacidad/", "/#download",
+                "/wiki/changelog/"):
+        assert url in targets, url
+    for _p, target, _n in rules:                       # every target exists on the website
+        if target.startswith("/") and "$" not in target:
+            assert (site.out / target.split("#")[0].lstrip("/") / "index.html").exists(), target
+    ht = (site.out / ".htaccess").read_text(encoding="utf-8")
+    assert "RewriteRule ^(?:wiki/)?(?:docs/)?NETWORKS\\.md$ /wiki/networks/ [R=301,L,NE,NC]" in ht
+    nginx = (ROOT / "website/server/irc.xbnc.org.conf").read_text(encoding="utf-8")
+    assert 'rewrite "(?i)^/(?:wiki/)?(?:docs/)?NETWORKS\\.md$" /wiki/networks/ permanent;' in nginx
+    assert 'location ~ "^/(css|js)/' in nginx         # a regex with { } must be quoted in nginx
 
 
 @needs_generator

@@ -36,7 +36,7 @@ def build_report(exc_type, exc, tb) -> str:
             idx = path.rfind("xirc")
             line = line[:start] + path[idx:] + line[end:]
         cleaned.append(line)
-    return (f"xIRC {__version__}\n{qt}\nPython {platform.python_version()} ({platform.python_implementation()})\n"
+    return (f"xIRC v{__version__}\n{qt}\nPython {platform.python_version()} ({platform.python_implementation()})\n"
             f"System: {platform.system()} {platform.release()} {platform.machine()}\n\n" + "".join(cleaned))
 
 

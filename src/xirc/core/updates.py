@@ -169,5 +169,6 @@ def install_wheel(wheel: Path) -> None:
 
 
 def can_self_update() -> bool:
-    """True for pip/venv installs (install.sh); frozen builds update through their installer."""
-    return not getattr(sys, "frozen", False) and sys.prefix != sys.base_prefix
+    """True when this installation can install a release by itself (see selfupdate.py for each kind)."""
+    from .selfupdate import install_kind
+    return install_kind() != "manual"

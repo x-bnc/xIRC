@@ -29,7 +29,7 @@ async def connected(rec):
 # ------------------------------------------------------------------ session level
 async def test_xbnc_password_format_matches_the_panel():
     """xBNC panel: server password ``user/network@device:password`` (like ``/server host +6697 alice/ExampleNet@xirc:pw``)."""
-    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"alice": ("s3creto", ["ExampleNet", "OtherNet"])}).start()
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"alice": ("s3creto", ["ExampleNet", "SecondNet"])}).start()
     s, rec = make_session(srv.port, kind="xbnc", bnc_user="alice", bnc_device="xirc", bnc_network="ExampleNet",
                           has_server_password=True, secrets={"server_password": "s3creto"}, autojoin=["#chat"])
     s.start()
@@ -46,12 +46,12 @@ async def test_xbnc_password_format_matches_the_panel():
 
 
 async def test_xbnc_single_network_account_without_network():
-    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"ana": ("pw", ["OtherNet"])}).start()
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"ana": ("pw", ["SecondNet"])}).start()
     s, rec = make_session(srv.port, kind="xbnc", bnc_user="ana", has_server_password=True,
                           secrets={"server_password": "pw"})
     s.start()
     await connected(rec)
-    assert srv.client.password.startswith("ana@xirc-") and srv.client.xbnc_network == "OtherNet"
+    assert srv.client.password.startswith("ana@xirc-") and srv.client.xbnc_network == "SecondNet"
     await s.disconnect()
     await srv.stop()
 
@@ -63,7 +63,7 @@ async def test_xbnc_single_network_account_without_network():
 ])
 async def test_xbnc_login_errors_are_shown_and_not_retried(cfg, pw, expected):
     """A refused login stops reconnection: xBNC blocks addresses after failed attempts."""
-    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"alice": ("pw", ["ExampleNet", "OtherNet"])}).start()
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"alice": ("pw", ["ExampleNet", "SecondNet"])}).start()
     s, rec = make_session(srv.port, kind="xbnc", bnc_user="alice", has_server_password=True,
                           secrets={"server_password": pw}, **cfg)
     s.start()
@@ -79,8 +79,8 @@ async def test_xbnc_login_errors_are_shown_and_not_retried(cfg, pw, expected):
 
 async def test_xbnc_control_connection_lists_networks():
     """Opt-in "all networks in one connection" mode (soju.im/bouncer-networks)."""
-    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"ana": ("pw", ["OtherNet", "ThirdNet red"])},
-                           bnc_networks={"1": "name=OtherNet;host=irc.example.org;state=connected",
+    srv = await FakeServer(caps=XBNC_CAPS, xbnc_accounts={"ana": ("pw", ["SecondNet", "ThirdNet red"])},
+                           bnc_networks={"1": "name=SecondNet;host=irc.example.org;state=connected",
                                          "2": r"name=ThirdNet\sred;host=irc.example.net"}).start()
     s, rec = make_session(srv.port, kind="xbnc", bnc_user="ana", bnc_all_networks=True, has_server_password=True,
                           secrets={"server_password": "pw"})
@@ -91,7 +91,7 @@ async def test_xbnc_control_connection_lists_networks():
     await srv.wait_for("BOUNCER LISTNETWORKS")
     await rec.wait(lambda e: isinstance(e, ev.BouncerNetwork) and e.netid == "2")
     nets = {e.netid: e.attrs for e in rec.of(ev.BouncerNetwork)}
-    assert nets["1"]["name"] == "OtherNet" and nets["2"]["name"] == "ThirdNet red"
+    assert nets["1"]["name"] == "SecondNet" and nets["2"]["name"] == "ThirdNet red"
     assert srv.count("JOIN") == 0   # the control connection never joins channels
     await s.disconnect()
     await srv.stop()
@@ -253,7 +253,7 @@ def test_fingerprint_normalisation():
 
 # ------------------------------------------------------------- manager level
 async def test_manager_creates_and_binds_xbnc_networks(tmp_path):
-    srv = await FakeServer(caps=XBNC_CAPS, bnc_networks={"10": "name=OtherNet;host=irc.example.org"}).start()
+    srv = await FakeServer(caps=XBNC_CAPS, bnc_networks={"10": "name=SecondNet;host=irc.example.org"}).start()
     cfg = Config(networks=[NetworkConfig(name="Mi xBNC", kind="xbnc", servers=[ServerEntry("127.0.0.1", srv.port, False)],
                                          bnc_user="ana", bnc_all_networks=True, has_server_password=True, nick="ana", reconnect=False)])
     acct = cfg.networks[0]
@@ -269,7 +269,7 @@ async def test_manager_creates_and_binds_xbnc_networks(tmp_path):
         while time.monotonic() < deadline and not any(c.bound == "10" for c in srv.clients):
             await asyncio.sleep(0.05)
         child = next(n for n in cfg.networks if n.bnc_parent == acct.id)
-        assert child.bnc_netid == "10" and child.name == "OtherNet"
+        assert child.bnc_netid == "10" and child.name == "SecondNet"
         bound = next(c for c in srv.clients if c.bound == "10")
         assert bound.password.startswith("ana@") and bound.password.endswith(":pw")
         # a network added on the bouncer appears automatically (bouncer-networks-notify)
@@ -377,7 +377,7 @@ def test_several_connections_at_once():
     rows = xb.parse_connect_lines("""
         # my xBNC servers
         /server bnc.example.com +6697 alice/ExampleNet@laptop:pw1
-        /server bnc.example.com +6697 alice/OtherNet@laptop:pw1
+        /server bnc.example.com +6697 alice/SecondNet@laptop:pw1
         /server other.example.net 7000 bob/Rizon@laptop:pw:with:colons
         /server third.example.org bob/EFnet@pc:pw3
         /server bad.example.org +6697 eve@laptop:pw
@@ -407,7 +407,7 @@ def test_manager_keeps_every_account_and_its_password(tmp_path):
                   data_dir=tmp_path / "data")
     lines = [line for _no, line, _e in xb.parse_connect_lines(
         "/server bnc.example.com +6697 alice/ExampleNet@laptop:pw1\n"
-        "/server bnc.example.com +6697 alice/OtherNet@laptop:pw1\n"
+        "/server bnc.example.com +6697 alice/SecondNet@laptop:pw1\n"
         "/server other.example.net +7000 bob/ExampleNet@laptop:pw2\n"
         "/server third.example.org +6697 carol/ThirdNet@laptop:pw3\n")]
     created, updated = mgr.add_xbnc_connections(lines, "ana")
@@ -416,7 +416,7 @@ def test_manager_keeps_every_account_and_its_password(tmp_path):
     assert len(set(n.lower() for n in names + ["ExampleNet (xBNC)"])) == 5        # no two entries with the same name
     assert names[0] == "ExampleNet (bnc.example.com)" and names[2] == "ExampleNet (other.example.net)"
     accounts = dict(mgr.xbnc_accounts())
-    assert [n.bnc_network for n in accounts[("bnc.example.com", "alice")]] == ["ExampleNet", "OtherNet"]
+    assert [n.bnc_network for n in accounts[("bnc.example.com", "alice")]] == ["ExampleNet", "SecondNet"]
     assert set(accounts) == {("bnc.example.com", "alice"), ("other.example.net", "bob"), ("third.example.org", "carol")}
     assert all(n.kind == "xbnc" and n.nick == "ana" and n.has_server_password for n in created)
     assert mgr.secrets.get(created[2].id, "server_password") == "pw2"
@@ -428,6 +428,6 @@ def test_manager_keeps_every_account_and_its_password(tmp_path):
     assert mgr.secrets.get(created[0].id, "server_password") == "new"
     # the password of a user is changed once for all its networks, and only for that account
     changed = mgr.set_xbnc_account_password("bnc.example.com", "alice", "s3cret")
-    assert {n.bnc_network for n in changed} == {"ExampleNet", "OtherNet"}
+    assert {n.bnc_network for n in changed} == {"ExampleNet", "SecondNet"}
     assert mgr.secrets.get(created[1].id, "server_password") == "s3cret"
     assert mgr.secrets.get(created[2].id, "server_password") == "pw2"

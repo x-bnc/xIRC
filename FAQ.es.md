@@ -3,7 +3,7 @@
 [English](FAQ.md) · **Español**
 
 **¿Cómo conecto xIRC a mi xBNC?**
-En el panel de xBNC abre *Redes → tu red → Conecta tu cliente IRC* y copia la línea de mIRC (por ejemplo
+En el panel de xBNC abre *Redes → tu red → Conecta tu cliente IRC* y copia la línea `/server` (por ejemplo
 `/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD`). En xIRC, *xBNC → Mis xBNC → Pegar líneas…*: pégala
 (o una línea por conexión, todas las que tengas) con tu contraseña y pulsa *Añadir*. O escribe directamente esa línea
 `/server` con tu contraseña en cualquier ventana de xIRC. Detalles en [docs/es/XBNC.md](docs/es/XBNC.md).
@@ -21,8 +21,17 @@ conectar.
 Después de `./install.sh` tienes xIRC en el menú de aplicaciones y un icono en el escritorio (doble clic). En
 GNOME, si el icono del escritorio no se abre: clic derecho → *Permitir lanzar*.
 
+**¿Cómo actualizo xIRC?**
+xIRC te avisa cuando hay una versión nueva; pulsa **Instalar ahora**. Descarga el paquete de tu sistema (instalador
+o edición portable de Windows, app de macOS, `.deb`, ejecutable de Linux o `install.sh`), comprueba su SHA-256 y la
+firma de los responsables, y lo instala. Tu configuración y tu historial se conservan. Los plugins del catálogo
+también se actualizan solos, salvo que una versión nueva pida permisos nuevos. Detalles en
+[INSTALL.es.md](INSTALL.es.md).
+
 **¿Cómo me conecto a una red?**
-Abre *xIRC → Lista de redes* (Ctrl+S), elige la red y pulsa *Conectar*. *Red conocida…* añade una red con la
+En la página de inicio (el logo, o *xIRC → Inicio*), pulsa *Conectarme a una red IRC*: elige una red de la
+lista, u *Otra red* para escribir su dirección, escribe tu nick y pulsa *Conectar*. Tus redes guardadas también
+están en la página de inicio y en *xIRC → Lista de redes* (Ctrl+S), cada una con su botón *Conectar*. *Red conocida…* añade una red con la
 configuración comprobada (la lista está en [Redes](docs/es/NETWORKS.md)). Para cualquier otra red pulsa
 *Añadir* e indica servidor y puerto (TLS suele ser el 6697), o escribe `/server irc.example.org +6697`.
 
@@ -61,22 +70,22 @@ Clic derecho sobre el canal en el panel izquierdo → *Ocultar entradas/salidas*
 Clic derecho sobre el canal → *Silenciar notificaciones*.
 
 **¿Cómo creo un comando propio?**
-`/alias saludo /me saluda a $1` y luego `/saludo pepe`. Para alias con bloques, condiciones y eventos como en
-mIRC, abre el editor de scripts (Alt+R). Ver [docs/es/SCRIPTING.md](docs/es/SCRIPTING.md).
+`/alias saludo /me saluda a $1` y luego `/saludo pepe`. Para alias con bloques, condiciones y eventos, abre el
+editor de scripts (Alt+R). Ver [docs/es/SCRIPTING.md](docs/es/SCRIPTING.md).
 
 **¿Cómo ignoro a alguien?**
 `/ignore nick` (o con máscara y tipos: `/ignore *!*@host.example msg ctcp`). Se lista con `/ignore` y se quita
 con `/unignore`.
 
 **¿Puedo usar xIRC desde una memoria USB?**
-Sí. En Windows, la edición portable (`xIRC-1.0.0-windows-portable.zip`) funciona sin instalar y lo guarda todo en
+Sí. En Windows, la edición portable (`xIRC-<versión>-windows-portable.zip`) funciona sin instalar y lo guarda todo en
 la carpeta `xirc-data` junto a ella. En cualquier sistema, `xirc --portable carpeta` guarda configuración y
 registros en esa carpeta.
 
-**Uso HexChat o mIRC. ¿Tengo que volver a escribir mis redes?**
-No: *xIRC → Importar de HexChat o mIRC…* lee el `servlist.conf` de HexChat o el `servers.ini` de mIRC y trae las
+**Uso otro cliente IRC. ¿Tengo que volver a escribir mis redes?**
+No: *xIRC → Importar de otro cliente IRC…* lee su lista de redes (`servlist.conf` o `servers.ini`) y trae las
 redes que marques, con sus servidores, nicks, canales de entrada automática e identificaciones (las contraseñas
-van al llavero del sistema), además de los alias de una línea de mIRC. Las redes que ya tienes en xIRC se marcan
+van al llavero del sistema), además de sus alias de una línea. Las redes que ya tienes en xIRC se marcan
 y no se tocan.
 
 **¿Dónde están los mensajes que me mencionan?**
@@ -90,7 +99,7 @@ registros de texto* en Preferencias (*Ayuda → Abrir carpeta de registros*).
 
 **¿Cómo envío un archivo?**
 Clic derecho sobre el nick → *Enviar archivo (DCC)…*, suelta el archivo en la ventana privada o usa
-`/dcc send nick ruta`. El progreso aparece en *Ventana → Transferencias DCC* (Ctrl+Shift+D).
+`/dcc send nick ruta`. El progreso aparece en *Herramientas → Transferencias DCC* (Ctrl+Shift+D).
 
 **Las transferencias DCC no conectan.**
 Si estás detrás de un router, activa *Preferencias → DCC → DCC pasivo*, o redirige un rango de puertos en el
@@ -101,8 +110,8 @@ recibir conexiones.
 Sí: *Editar red → Conexión y proxy*, tipo SOCKS5, `127.0.0.1` puerto `9050` para Tor. El nombre del servidor
 lo resuelve el proxy.
 
-**¿Hay scripts como en mIRC o HexChat?**
-Sí, de dos tipos: scripts estilo mIRC ([docs/es/SCRIPTING.md](docs/es/SCRIPTING.md)) y plugins en Python, Lua
+**¿Puedo escribir scripts?**
+Sí, de dos tipos: scripts en el lenguaje de xIRC ([docs/es/SCRIPTING.md](docs/es/SCRIPTING.md)) y plugins en Python, Lua
 y JavaScript ([docs/es/PLUGINS.md](docs/es/PLUGINS.md)).
 
 **Prefiero el aspecto clásico, una línea por mensaje con la hora y letra de terminal.**
@@ -115,7 +124,7 @@ fuente del sistema* y elige cualquiera instalada; *Cabecera de los mensajes agru
 `[ nick ] - 13:19`.
 
 **¿Cómo cambio el color o el tema?**
-*Ver → Tema de colores*, o *Herramientas → Temas* (Ctrl+Shift+Y) para crear el tuyo y exportarlo.
+*Ver → Tema de colores*, o *Ver → Temas* (Ctrl+Shift+Y) para crear el tuyo y exportarlo.
 
 **¿Cómo cambio el idioma?**
 *Preferencias → Apariencia → Idioma de la interfaz* (inglés, español, francés, alemán, portugués o italiano)
@@ -123,8 +132,8 @@ y reinicia xIRC. En el primer arranque xIRC usa el
 idioma del sistema.
 
 **¿Se cifran los mensajes de extremo a extremo?**
-Si quieres, sí: con FiSH (`/setkey #canal clave` o `/keyx nick`), compatible con mIRC, HexChat, WeeChat, irssi
-y el `*crypt` de xBNC. Lee antes qué protege y qué no en [docs/es/ENCRYPTION.md](docs/es/ENCRYPTION.md).
+Si quieres, sí: con FiSH (`/setkey #canal clave` o `/keyx nick`), compatible con el FiSH de
+otros clientes IRC y el `*crypt` de xBNC. Lee antes qué protege y qué no en [docs/es/ENCRYPTION.md](docs/es/ENCRYPTION.md).
 
 **¿Puedo proteger el historial guardado en mi equipo?**
 Sí: activa el bloqueo con contraseña y *Cifrar el historial* en *Preferencias → Seguridad*.

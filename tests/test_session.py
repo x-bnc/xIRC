@@ -211,8 +211,8 @@ async def test_highlight_and_ctcp_reply():
     reply = await srv.wait_for("NOTICE op :\x01VERSION")
     from xirc import WEBSITE, __version__
     from xirc.core import sysinfo
-    # straight to a server: "xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org"
-    assert f"xIRC {__version__} · {sysinfo.system_description()} - {WEBSITE}\x01" in reply
+    # straight to a server: "xIRC v1.1.0 · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org"
+    assert f"xIRC v{__version__} · {sysinfo.system_description()} - {WEBSITE}\x01" in reply
     hl = [l.text for l in rec.lines("privmsg") if l.highlight]
     assert hl == ["hola tester, qué tal", "me gusta XIRC"]
     await _shutdown(s, srv)
@@ -452,4 +452,28 @@ async def test_rejoin_with_channel_key_after_reconnect():
     srv.received.clear()
     await srv.drop()
     await srv.wait_for("JOIN #secret clave", timeout=10)
+    await _shutdown(s, srv)
+
+
+async def test_default_quit_message_has_version_and_site():
+    from xirc import __version__
+    srv = await FakeServer().start()
+    s, rec = make_session(srv.port)
+    s.start()
+    await connected(rec)
+    await s.disconnect()                                       # no message: the automatic one
+    line = await srv.wait_for("QUIT")
+    assert line == f"QUIT :xIRC v{__version__} - https://irc.xbnc.org"
+    await srv.stop()
+
+
+async def test_password_to_nickserv_is_not_shown_or_stored():
+    srv = await FakeServer().start()
+    s, rec = make_session(srv.port)
+    s.start()
+    await connected(rec)
+    s.say("NickServ", "IDENTIFY alice hunter2")
+    await srv.wait_for("PRIVMSG NickServ :IDENTIFY alice hunter2")    # the server gets the real text
+    line = await rec.wait(lambda e: isinstance(e, ev.ChatLine) and e.self_msg and "IDENTIFY" in e.text)
+    assert "hunter2" not in line.text and line.text == "IDENTIFY ••••••"   # the window and the history do not
     await _shutdown(s, srv)

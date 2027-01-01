@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QInputDia
                                QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QSystemTrayIcon,
                                QToolBar, QToolButton, QVBoxLayout, QWidget, QCheckBox, QSizePolicy)
 
-from .. import APP_NAME, AUTHOR_NICK, COPYRIGHT, __version__
+from .. import APP_NAME, COPYRIGHT, __version__
 from ..config.paths import Paths
 from ..config.settings import ChannelPrefs, ConfigStore
 from ..core import events as ev
@@ -81,11 +81,10 @@ def about_html() -> str:
     """The About window: what xIRC is, its author, and the copyright and license."""
     gpl = "<a href='https://www.gnu.org/licenses/gpl-3.0.html'>GPL&#8209;3.0&#8209;or&#8209;later</a>"
     return (
-        f"<h3>{APP_NAME} {__version__}</h3>"
+        f"<h3>{APP_NAME} v{__version__}</h3>"
         + "<p>" + _("Cliente IRC moderno, multiplataforma y de código abierto, hecho para {xbnc}.").format(
             xbnc=f"<a href='{XBNC_WEBSITE}'>xBNC</a>") + "</p>"
-        + "<p><b>" + _("Autor:") + f"</b> {AUTHOR_NICK}<br>"
-        + f"{COPYRIGHT} · " + _("Software libre con licencia {license}").format(license=gpl) + "</p>"
+        + f"<p>{COPYRIGHT} · " + _("Software libre con licencia {license}").format(license=gpl) + "</p>"
         + f"<p><a href='{_SITE}'>{_SITE.removeprefix('https://')}</a> · "
         + "<a href='https://github.com/x-bnc/xIRC'>github.com/x-bnc/xIRC</a></p>")
 
@@ -197,7 +196,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.addToolBar(Qt.TopToolBarArea, header)
         self.logo_label = QLabel()
         self.logo_label.setAccessibleName(_("xIRC"))
-        self.logo_label.setToolTip(f"xIRC {__version__}")
+        self.logo_label.setToolTip(f"xIRC v{__version__}")
         self.net_label = QLabel(_("Sin conexión"))
         self.net_label.setObjectName("netLabel")
         self.state_pill = QLabel(_(STATE_TEXT[ConnState.DISCONNECTED]))
@@ -208,32 +207,40 @@ class MainWindow(FeaturesMixin, QMainWindow):
         gap = QWidget()
         gap.setFixedWidth(10)
         header.addWidget(gap)
-        header.addWidget(self.net_label)
-        header.addWidget(self.state_pill)
-        header.addWidget(self.tls_label)
+        # toolbar widgets are shown and hidden through their actions
+        self._net_actions = [header.addWidget(self.net_label), header.addWidget(self.state_pill),
+                             header.addWidget(self.tls_label)]
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         header.addWidget(spacer)
         self.header_buttons: dict[str, QToolButton] = {}
-        self._header_icons = {"network_list": "networks", "channel_list": "channels",
-                              "toggle_networks": "panel_left", "toggle_topic": "topic",
+        self._header_icons = {"home": "home", "network_list": "networks", "join_channel": "plus",
+                              "channel_list": "channels", "toggle_networks": "panel_left", "toggle_topic": "topic",
                               "toggle_userlist": "users", "preferences": "settings"}
-        for aid, text, checkable in (("network_list", _("Redes"), False), ("channel_list", _("Lista de canales"), False),
-                                     ("toggle_networks", _("Mostrar/ocultar el panel de redes"), True),
-                                     ("toggle_topic", _("Mostrar/ocultar el tema del canal"), True),
-                                     ("toggle_userlist", _("Mostrar/ocultar la lista de usuarios"), True),
-                                     ("preferences", _("Preferencias"), False)):
+        # the main actions say what they do; showing or hiding the side panels stays icon-only
+        for aid, text, checkable, labeled in (
+                ("home", _("Inicio"), False, False),
+                ("network_list", _("Redes"), False, True),
+                ("join_channel", _("Entrar en un canal"), False, True),
+                ("toggle_networks", _("Mostrar/ocultar el panel de redes"), True, False),
+                ("toggle_topic", _("Mostrar/ocultar el tema del canal"), True, False),
+                ("toggle_userlist", _("Mostrar/ocultar la lista de usuarios"), True, False),
+                ("preferences", _("Preferencias"), False, True)):
             b = QToolButton()
             b.setObjectName("headerButton")
             b.setText(text)
             b.setToolTip(text)
-            b.setToolButtonStyle(Qt.ToolButtonIconOnly)
+            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if labeled else Qt.ToolButtonIconOnly)
+            b.setProperty("labeled", labeled)
             b.setIconSize(ICON_SIZE)
             b.setCheckable(checkable)
             b.setAccessibleName(text)
             b.clicked.connect(lambda _u=False, a=aid: self._trigger(a))
             header.addWidget(b)
             self.header_buttons[aid] = b
+        self.logo_label.setCursor(Qt.PointingHandCursor)
+        self.logo_label.setToolTip(_("Inicio") + f" · xIRC v{__version__}")
+        self.logo_label.installEventFilter(self)
 
         # panels
         self.tree = NetworkTree()
@@ -316,6 +323,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
         cb.addWidget(self.topic, 1)
         self.chan_bar = chan_bar
 
+        from .home import HintBar
         center = QWidget()
         center.setObjectName("chatPane")
         center.setAttribute(Qt.WA_StyledBackground, True)
@@ -329,6 +337,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
         body.addWidget(self.search_bar)
         body.addWidget(self.chat, 1)
         body.addWidget(self.reply_banner)
+        self.hint_bar = HintBar()
+        body.addWidget(self.hint_bar)
         body.addWidget(self.composer)
         cl.addLayout(body, 1)
 
@@ -348,7 +358,21 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
         self.splitter = QSplitter(Qt.Horizontal)
         self.splitter.addWidget(left)
-        self.splitter.addWidget(center)
+        from PySide6.QtWidgets import QStackedWidget
+        from .home import HomePage
+        self.home = HomePage()
+        self.home.add_network.connect(lambda: self.show_wizard("irc"))
+        self.home.add_xbnc.connect(lambda: self.show_wizard("xbnc"))
+        self.home.join_channel.connect(self._join_dialog)
+        self.home.import_other.connect(self.show_import_other)
+        self.home.connect_network.connect(self.connect_network)
+        self.home.open_network.connect(self._open_network)
+        self.home.edit_network.connect(self._edit_network)
+        self.center_stack = QStackedWidget()
+        self.center_stack.addWidget(self.home)
+        self.center_stack.addWidget(center)
+        self.chat_page = center
+        self.splitter.addWidget(self.center_stack)
         self.splitter.addWidget(right)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setSizes([220, 760, 200])
@@ -376,33 +400,46 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
     def _build_menus(self) -> None:
         mb = self.menuBar()
+        # six menus: xIRC, Conversación, Ver, Herramientas, xBNC and Ayuda
         m_file = mb.addMenu(_("&xIRC"))
+        self._add_action(m_file, "home", self.show_home)
+        a = m_file.addAction(_("Añadir una red…"))
+        a.triggered.connect(lambda: self.show_wizard("irc"))
         self._add_action(m_file, "network_list", self.show_network_list)
-        a = m_file.addAction(_("Asistente de conexión…"))
-        a.triggered.connect(self.show_wizard)
         m_file.addSeparator()
-        other = m_file.addAction(_("Importar de HexChat o mIRC…"))
+        other = m_file.addAction(_("Importar de otro cliente IRC…"))
         other.triggered.connect(self.show_import_other)
         imp = m_file.addAction(_("Importar configuración…"))
         imp.triggered.connect(self._import_config)
         exp = m_file.addAction(_("Exportar configuración…"))
         exp.triggered.connect(self._export_config)
         m_file.addSeparator()
+        self._add_action(m_file, "preferences", self.show_preferences)
         self._add_action(m_file, "quit", self.quit_app)
 
-        m_server = mb.addMenu(_("&Servidor"))
-        a = m_server.addAction(_("Conectar"))
+        m_conv = mb.addMenu(_("&Conversación"))
+        self._add_action(m_conv, "join_channel", self._join_dialog)
+        self._add_action(m_conv, "channel_list", self.show_channel_list)
+        self.fav_menu = m_conv.addMenu(_("Favoritos"))
+        self.fav_menu.aboutToShow.connect(self._fill_favorites)
+        m_conv.addSeparator()
+        a = m_conv.addAction(_("Conectar"))
         a.triggered.connect(lambda: self.current and self.connect_network(self.current[0]))
-        a = m_server.addAction(_("Reconectar"))
+        a = m_conv.addAction(_("Reconectar"))
         a.triggered.connect(lambda: self.current and self.manager.reconnect(self.current[0]))
-        a = m_server.addAction(_("Desconectar"))
+        a = m_conv.addAction(_("Desconectar"))
         a.triggered.connect(lambda: self.current and self.manager.disconnect(self.current[0]))
-        m_server.addSeparator()
-        a = m_server.addAction(_("Entrar en un canal…"))
-        a.triggered.connect(self._join_dialog)
-        self._add_action(m_server, "channel_list", self.show_channel_list)
-        a = m_server.addAction(_("Marcar como ausente / volver"))
+        a = m_conv.addAction(_("Marcar como ausente / volver"))
         a.triggered.connect(self._toggle_away)
+        m_conv.addSeparator()
+        self._add_action(m_conv, "prev_buffer", lambda: self._cycle(-1))
+        self._add_action(m_conv, "next_buffer", lambda: self._cycle(1))
+        self._add_action(m_conv, "next_unread", self._next_unread)
+        self._add_action(m_conv, "focus_input", lambda: self.input.setFocus())
+        m_conv.addSeparator()
+        self._add_action(m_conv, "search", self.show_search)
+        self._add_action(m_conv, "clear", self._clear_current)
+        self._add_action(m_conv, "close_buffer", self._close_current)
 
         m_view = mb.addMenu(_("&Ver"))
         for aid in ("toggle_menubar", "toggle_networks", "toggle_topic", "toggle_userlist"):
@@ -415,35 +452,25 @@ class MainWindow(FeaturesMixin, QMainWindow):
         self.theme_menu = theme_menu = m_view.addMenu(_("Tema de colores"))
         theme_menu.aboutToShow.connect(self._fill_theme_menu)
         self._fill_theme_menu()
-        m_view.addSeparator()
-        self._add_action(m_view, "search", self.show_search)
-        self._add_action(m_view, "clear", self._clear_current)
-        self._add_action(m_view, "preferences", self.show_preferences)
-
-        m_win = mb.addMenu(_("Ve&ntana"))
-        self._add_action(m_win, "prev_buffer", lambda: self._cycle(-1))
-        self._add_action(m_win, "next_buffer", lambda: self._cycle(1))
-        self._add_action(m_win, "next_unread", self._next_unread)
-        self._add_action(m_win, "close_buffer", self._close_current)
-        self._add_action(m_win, "focus_input", lambda: self.input.setFocus())
-        m_win.addSeparator()
-        self._add_action(m_win, "dcc_window", lambda: self.show_tool("dcc"))
-        self._add_action(m_win, "url_grabber", lambda: self.show_tool("urls"))
-        self._add_action(m_win, "notify_list", lambda: self.show_tool("notify"))
-        self._add_action(m_win, "plugins", lambda: self.show_tool("plugins"))
+        self._add_action(m_view, "themes", self.show_themes)
 
         m_tools = mb.addMenu(_("&Herramientas"))
         self._add_action(m_tools, "palette", self.show_palette)
         self._add_action(m_tools, "history_search", lambda: self.show_history_search())
         self._add_action(m_tools, "mentions", self.show_mentions)
-        self._add_action(m_tools, "script_editor", self.show_script_editor)
+        m_tools.addSeparator()
+        self._add_action(m_tools, "dcc_window", lambda: self.show_tool("dcc"))
+        self._add_action(m_tools, "url_grabber", lambda: self.show_tool("urls"))
+        self._add_action(m_tools, "notify_list", lambda: self.show_tool("notify"))
         self._add_action(m_tools, "channel_ops", self.show_channel_ops)
         self._add_action(m_tools, "detach", self.detach_current)
         m_tools.addSeparator()
-        self._add_action(m_tools, "themes", self.show_themes)
+        self._add_action(m_tools, "script_editor", self.show_script_editor)
+        self._add_action(m_tools, "plugins", lambda: self.show_tool("plugins"))
+        m_tools.addSeparator()
         self._add_action(m_tools, "lock", self.lock_now)
         a = m_tools.addAction(_("Buscar actualizaciones…"))
-        a.triggered.connect(lambda: self.check_updates(False))
+        a.triggered.connect(lambda: (self.check_updates(False), self.check_plugin_updates(False)))   # xIRC and plugins
 
         m_bnc = mb.addMenu(_("x&BNC"))
         self._add_action(m_bnc, "xbnc_accounts", self.show_xbnc_accounts)
@@ -461,9 +488,6 @@ class MainWindow(FeaturesMixin, QMainWindow):
         a.triggered.connect(self._xbnc_panel)
         a = m_bnc.addAction(_("Wiki de xBNC"))
         a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(XBNC_WEBSITE + "/wiki/")))
-
-        self.fav_menu = mb.addMenu(_("&Favoritos"))
-        self.fav_menu.aboutToShow.connect(self._fill_favorites)
 
         m_help = mb.addMenu(_("A&yuda"))
         a = m_help.addAction(_("Comandos"))
@@ -581,6 +605,9 @@ class MainWindow(FeaturesMixin, QMainWindow):
             b.setText("")
 
     def eventFilter(self, obj, event) -> bool:
+        if obj is getattr(self, "logo_label", None) and event.type() == QEvent.MouseButtonRelease:
+            self.show_home()
+            return True
         if obj is self.input and event.type() in (QEvent.FocusIn, QEvent.FocusOut):
             self.composer.setProperty("focused", event.type() == QEvent.FocusIn)
             self.composer.style().unpolish(self.composer)
@@ -861,8 +888,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 nxt = remaining[min(max(0, idx - 1), len(remaining) - 1)]
                 self.select_buffer(*nxt)
             else:
-                self.chat.setDocument(QTextDocument(self))
-                self._update_header()
+                self.show_home()
 
     def select_buffer(self, nid: str, key: str) -> None:
         buf = self.buffers.get((nid, key))
@@ -874,6 +900,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
             if self.reply_to:
                 self._cancel_reply()
         self.current = (nid, key)
+        self.center_stack.setCurrentWidget(self.chat_page)
         if buf.stale:
             buf.stale = False
             self._rerender_all(buf)
@@ -924,6 +951,10 @@ class MainWindow(FeaturesMixin, QMainWindow):
 
     # ======================================================= header/info
     def _update_header(self) -> None:
+        self._update_hint()
+        self._refresh_home()
+        for act in self._net_actions:
+            act.setVisible(bool(self.current))      # the start page has no network to describe
         if not self.current:
             self.net_label.setText(_("Sin conexión"))
             self._set_pill(ConnState.DISCONNECTED)
@@ -936,7 +967,8 @@ class MainWindow(FeaturesMixin, QMainWindow):
         state = st.get("state", ConnState.DISCONNECTED)
         buf = self.buffers.get(self.current)
         net_display = st.get("network_name") or self.manager.network_name(nid)
-        self.net_label.setText(net_display + (f" · {st['server']}" if st.get("server") else ""))
+        self.net_label.setText(net_display)          # the server is in the channel bar and the tooltip
+        self.net_label.setToolTip(st.get("server", ""))
         self._set_pill(state)
         self.tls_label.setText("🔒 TLS" if st.get("secure") else (_("⚠ sin cifrar") if state == ConnState.CONNECTED else ""))
         fp = st.get("fingerprint", "") if st.get("secure") else ""
@@ -1211,7 +1243,7 @@ class MainWindow(FeaturesMixin, QMainWindow):
                 menu.addAction(_("Reconectar"), lambda: self.manager.reconnect(nid))
                 menu.addAction(_("Desconectar"), lambda: self.manager.disconnect(nid))
             menu.addAction(_("Lista de canales…"), lambda: self._open_channel_list(nid, request=True))
-            menu.addAction(_("Entrar en un canal…"), self._join_dialog)
+            menu.addAction(_("Entrar en un canal…"), lambda: self._join_dialog(nid))
             menu.addAction(_("Editar red…"), lambda: self._edit_network(nid))
             menu.addSeparator()
             folded = nid in self.tree.folded
@@ -1398,9 +1430,10 @@ class MainWindow(FeaturesMixin, QMainWindow):
             if d.added:
                 self.show_network_list()
 
-    def show_wizard(self) -> None:
+    def show_wizard(self, start: str = "") -> None:
+        """The connection assistant; start = "irc" or "xbnc" opens it on that choice."""
         from .dialogs.wizard import FirstRunWizard
-        w = FirstRunWizard(self)
+        w = FirstRunWizard(self, start)
         ok = w.exec()
         if not self.manager.config.first_run_done:
             self.manager.config.first_run_done = True
@@ -1408,6 +1441,63 @@ class MainWindow(FeaturesMixin, QMainWindow):
         if ok:
             for n in w.result_networks:
                 self.connect_network(n.id)
+        self._refresh_home()
+
+    # ------------------------------------------------------------ start page and hints
+    def show_home(self) -> None:
+        """Show the start page in the middle (also when the last conversation is closed)."""
+        if self.current:
+            buf = self.buffers.get(self.current)
+            if buf is not None:
+                buf.marker_pending = True
+        self.current = None
+        self.tree.blockSignals(True)
+        self.tree.setCurrentItem(None)
+        self.tree.clearSelection()
+        self.tree.blockSignals(False)
+        self.chat.setDocument(QTextDocument(self))
+        self.center_stack.setCurrentWidget(self.home)
+        self.home.card_network.setFocus()            # the first thing to do, ready for Enter or Space
+        self.status_text.setText(_("Inicio"))
+        self._show_users(None)
+        self._update_header()
+
+    def _refresh_home(self) -> None:
+        if self.center_stack.currentWidget() is not self.home:
+            return
+        nets = [(n.id, n.name, n.kind) for n in self.manager.config.networks]
+        states = {nid: st.get("state", ConnState.DISCONNECTED) for nid, st in self.net_state.items()}
+        nick = next((st.get("nick") for st in self.net_state.values() if st.get("nick")), "") or \
+            (self.manager.config.networks[0].nick if self.manager.config.networks else "")
+        self.home.refresh(nets, states, nick if self.manager.config.networks else "",
+                          any(s == ConnState.CONNECTED for s in states.values()))
+
+    def _open_network(self, nid: str) -> None:
+        if (nid, SERVER) in self.buffers:
+            self.select_buffer(nid, SERVER)
+        else:
+            self.connect_network(nid)
+
+    def _update_hint(self) -> None:
+        """A line above the writing field when a network window has nothing else to do in it."""
+        buf = self.buffers.get(self.current) if self.current else None
+        if buf is None or buf.kind != BufferKind.SERVER:
+            self.hint_bar.hide()
+            return
+        nid = self.current[0]
+        state = self.net_state.get(nid, {}).get("state", ConnState.DISCONNECTED)
+        name = self.manager.network_name(nid)
+        in_channel = any(k[0] == nid and b.kind == BufferKind.CHANNEL and b.joined for k, b in self.buffers.items())
+        if state == ConnState.CONNECTED and not in_channel:
+            self.hint_bar.show_hint(_("Ya estás conectado a {name}. Entra en un canal para empezar a hablar.")
+                                    .format(name=name), _("Entrar en un canal"), lambda: self._join_dialog(nid),
+                                    _("Ver la lista de canales"), lambda: self._open_channel_list(nid, request=True))
+        elif state == ConnState.DISCONNECTED and self.manager.config.network(nid) is not None:
+            self.hint_bar.show_hint(_("No estás conectado a {name}.").format(name=name), _("Conectar"),
+                                    lambda: self.connect_network(nid), _("Editar la red"),
+                                    lambda: self._edit_network(nid))
+        else:
+            self.hint_bar.hide()
 
     def _open_query_from_list(self, nick: str) -> None:
         if self.current:
@@ -1557,12 +1647,16 @@ class MainWindow(FeaturesMixin, QMainWindow):
             self.manager.save_config()
             self.network_renamed(nid)
 
-    def _join_dialog(self) -> None:
-        if not self.current:
+    def _join_dialog(self, nid: str = "") -> None:
+        """Ask which channel to join: on NID, the current network, or the first connected one."""
+        from .dialogs.join import JoinChannelDialog
+        nid = nid or (self.current[0] if self.current else "")
+        if not nid or not self.is_connected(nid):
+            nid = next((n for n, st in self.net_state.items() if st.get("state") == ConnState.CONNECTED), nid)
+        if not nid or not self.is_connected(nid):
+            QMessageBox.information(self, APP_NAME, _("Para entrar en un canal, primero conéctate a una red."))
             return
-        chan, ok = QInputDialog.getText(self, APP_NAME, _("Canal (y clave opcional):"), text="#")
-        if ok and chan.strip() and chan.strip() != "#":
-            self.manager.execute(self.current[0], self.current[1], f"/join {chan.strip()}")
+        JoinChannelDialog(self, nid).exec()
 
     def _toggle_away(self) -> None:
         if not self.current:
@@ -1624,6 +1718,11 @@ class MainWindow(FeaturesMixin, QMainWindow):
         net = next((n for n in self.manager.config.networks
                     if any(s.host.lower() == u.host for s in n.servers)), None)
         if net is None:
+            # a link can point anywhere: a server you have not saved sees your IP address and nick, so ask first
+            if QMessageBox.question(self, APP_NAME, _("¿Conectar a {host}? No es ninguna de tus redes: ese servidor "
+                                                     "verá tu dirección IP y tu nick.").format(host=u.host)) \
+                    != QMessageBox.Yes:
+                return
             base = self.manager.config.networks[0] if self.manager.config.networks else None
             net = NetworkConfig(name=u.host, servers=[ServerEntry(u.host, u.port, u.tls)],
                                 nick=base.nick if base else "xirc_user")

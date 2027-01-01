@@ -66,6 +66,7 @@ Passwords are **not** in this file (see [SECURITY.md](../SECURITY.md)).
 | `upload_services` | list | `[]` | Upload services: `name`, `url` (https), `field`, `response` (`text`, `location`, `json:key`), `header`; the token goes to the secure store |
 | `fish_auto_keyx` | bool | true | Answer FiSH key exchanges (DH1080) started by others |
 | `plugin_catalog_url` | URL | catalog of x-bnc/xirc-plugins | Index of the plugin catalog |
+| `plugin_auto_update` | bool | true | Update the catalog plugins at start when the new version asks for no new permission |
 | `font_family` | text | `""` | Chat font (empty = the system's) |
 | `chat_monospace` | bool | true | Without `font_family`: the system's monospaced font, the same one MOTDs and ASCII art use, for the whole chat (off: the interface font) |
 | `font_size` | integer (pt) | 12 | Chat size: messages, server lines and the MOTD all use it |
@@ -97,9 +98,9 @@ Passwords are **not** in this file (see [SECURITY.md](../SECURITY.md)).
 | `open_query_on_message` | bool | true | Open a window when a private message arrives |
 | `focus_new_query` | bool | false | Switch to that window |
 | `tab_completion_suffix` | text | `": "` | Added when completing a nick at the start of the line |
-| `quit_message` / `part_message` / `away_message` | text | `xIRC` / `""` / "Away" in the interface language | Default messages |
+| `quit_message` / `part_message` / `away_message` | text | `""` (empty: `xIRC <version> - https://irc.xbnc.org`) / `""` / "Away" in the interface language | Default messages |
 | `ctcp_version_reply` | bool | true | Answer CTCP VERSION |
-| `ctcp_version_system` | bool | true | Include the operating system in that reply: `xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64)` |
+| `ctcp_version_system` | bool | true | Include the operating system in that reply: `xIRC v<version> · Ubuntu 24.04 (Linux 6.8, x86_64)` |
 | `show_userlist` / `show_networks` / `show_topic` / `show_menubar` | bool | true | Visible panels |
 | `shortcuts` | object action→key | `{}` | Custom shortcuts (see the table of actions) |
 | `url_grabber` | bool | true | Collect URLs in the *URL grabber* window |
@@ -119,7 +120,9 @@ Passwords are **not** in this file (see [SECURITY.md](../SECURITY.md)).
 
 | Id | Action | Default |
 |---|---|---|
+| `home` | Home (start page) | Alt+Home |
 | `network_list` | Network list | Ctrl+S |
+| `join_channel` | Join a channel | Ctrl+J |
 | `channel_list` | Channel list | Ctrl+Shift+L |
 | `preferences` | Preferences | Ctrl+, |
 | `next_buffer` / `prev_buffer` | Next / previous window | Ctrl+PgDown / Ctrl+PgUp |

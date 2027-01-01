@@ -17,7 +17,7 @@ class ImportOtherDialog(QDialog):
         self.win = window
         self.result_data: importers.ImportResult | None = None
         self.added: list = []
-        self.setWindowTitle(_("Importar de HexChat o mIRC"))
+        self.setWindowTitle(_("Importar de otro cliente IRC"))
         self.setMinimumSize(600, 420)
         self.source = QComboBox()
         self.source.addItem("HexChat", "hexchat")

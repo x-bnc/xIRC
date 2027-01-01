@@ -12,8 +12,8 @@ xIRC encrypts at three different levels. It is worth knowing what each one prote
 
 ## End-to-end encrypted messages (FiSH)
 
-FiSH is the most widespread message encryption system on IRC. xIRC is compatible with mIRC FiSH, HexChat
-(FiSHLiM), WeeChat (fish.py), irssi FiSH and xBNC's `*crypt` module.
+FiSH is the most widespread message encryption system on IRC. xIRC uses the same message format and key exchange
+(DH1080) as the FiSH of other IRC clients, and xBNC's `*crypt` module.
 
 ### With a shared key (channels and private chats)
 
@@ -64,7 +64,7 @@ Advanced*: `fish_auto_keyx`) and shows you the fingerprint too.
 
 Compatibility with other clients was checked against the specification (`+OK *` / `+OK` format, FiSH's
 alphabet, DH1080 with the standard 1080-bit prime, verified as a safe prime) and with automatic round-trip
-tests; it has not yet been tried in a real conversation with mIRC or HexChat.
+tests; it has not yet been tried in a real conversation with another client.
 
 ## Encrypted history on disk
 

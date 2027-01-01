@@ -5,6 +5,81 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/).
 
+## [1.1.0] — 2026-12-31
+
+A friendlier interface: xIRC now says what you can do at each step.
+
+### Added
+- **Start page.** With no conversation open, the middle of the window offers what to do next: connect to an IRC
+  network, use your xBNC, join a channel or bring your networks from another client. It also lists your networks,
+  each with a button to connect or open it. The logo and **Home** (`Alt+Home`) bring it back.
+- **Hints in the network window.** Once connected and with no channel joined, a line above the writing field
+  offers **Join a channel** and **See the channel list**; when the network is disconnected it offers **Connect**
+  and **Edit the network**.
+- **Join a channel** dialog (`Ctrl+J`): type the name (the `#` is added for you), pick one of your channels, add
+  its password and choose to join it every time you connect. **Search the channel list…** opens the list.
+- **Any server in the assistant:** "Other network (type its address)" takes a server, a port and TLS.
+- **Live preview** in Preferences → Appearance: the theme, message style, font, size and formats are shown on a
+  few lines of chat before you save.
+- **Updates for every system.** **Install now** downloads the package of your installation (Windows installer or
+  portable edition, macOS app, `.deb`, Linux executable or `install.sh`), checks its SHA-256 and the maintainers'
+  signature, and installs it; when needed, xIRC closes and opens the new version by itself. Your settings and
+  history are kept.
+- **Plugins update themselves from the catalog on GitHub**: a new version that asks for no new permission is
+  installed and reloaded at start; one that asks for more waits for you, and **Update all** in the catalog shows
+  what each one will be able to do (*Preferences → Advanced*).
+- **75 known networks, in alphabetical order**, in the assistant and in *Network list → Known network…*: the
+  networks most IRC clients offer, with their servers, TLS and login, and the right text encoding for the networks
+  that still use an older one (Cyrillic, Turkish…).
+- **Website:** visit statistics with Google Analytics, only after the visitor accepts them in a banner (Consent
+  Mode v2, no advertising features), a privacy page in the six languages, and a **Cookies** link to change the
+  choice. Old and short addresses (`/index.html`, `.html` names, `/en/`, `/docs/NETWORKS.md`, `/download`,
+  `/changelog`…) get a permanent (301) redirect to the friendly address of the page, with the same rules for
+  `.htaccess`, Apache and nginx (`scripts/build_site.py --server-confs`). The sitemap includes the privacy pages.
+
+### Changed
+- The top bar names its main buttons: **Networks**, **Join a channel** and **Preferences**, with **Home** first.
+- Six menus instead of eight: **xIRC**, **Conversation**, **View**, **Tools**, **xBNC** and **Help**. The old
+  Server, Window and Favorites menus are now part of Conversation and Tools.
+- Preferences are grouped by task (The basics, Messages and files, Customize, Privacy and security, For experts).
+  Appearance shows the options most people look for; the rest are under **More appearance options**, and the
+  search opens them when it finds an option there.
+- In **Edit network**, the identity, alternative nicks, user name and real name are under **More options**.
+- When no network connects at start, xIRC shows the start page instead of opening the network list.
+- The connection window has two big tabs, **IRC network** and **My xBNC**, always visible; it opens on the one chosen
+  on the start page and fills in your nick.
+- The xBNC form shows only server, port, user, password, networks and nick, plus a shortcut to paste the panel's
+  `/server` line; the device, the web panel, all networks in one connection and the preview are under **More options**.
+- *Import from another IRC client…* is the new name of the import window, and neither the app nor the
+  documentation compares xIRC with other clients any more.
+- **The version is written in one place** and the release tag decides it: `scripts/set_version.py` puts `vX.Y.Z`
+  in the code and the packaging files, and everything else (the app, the packages, the website, the screenshots)
+  takes it from there. The app shows it as `xIRC v1.1.0`, also in the quit message and the CTCP VERSION reply.
+
+### Fixed
+- Fields, drop-down lists, buttons and check boxes never get lower than their text needs, so what is written in
+  them is never cut; a window grows when **More options** opens, and scrolls when the screen is too small. A test
+  opens every window, with every option visible, and checks it.
+- The quit message is `xIRC v1.1.0 - https://irc.xbnc.org` unless you write your own (*Preferences →
+  Conversation*); the old default `xIRC` becomes the new one.
+- A `server-time` without a time zone no longer breaks the order of the messages (it is read as UTC).
+- A network that announces `CHANTYPES=` (no channels) is understood, and removing `NICKLEN` or `TARGMAX` brings
+  back their defaults; without `TARGMAX`, `JOIN` and `PART` take several channels, as Modern IRC says.
+- Pasting text with Windows line breaks (CR LF) or a lone CR sends each line instead of refusing the message.
+- CTCP `SOURCE` answers with the address of the source code.
+
+### Security
+- Your password to NickServ, Q, AuthServ or X (`IDENTIFY`, `AUTH`, `LOGIN`, `SET PASSWORD`…) is never shown in the
+  window, stored in the history or written to the text logs: they show `IDENTIFY ••••••`.
+- An `irc://` link to a server you have not saved asks before connecting, because that server sees your IP address
+  and nick.
+- Link previews only open public addresses: never this computer, the local network or other private addresses,
+  also after a redirect.
+- A DCC offer cannot make xIRC connect to this computer (unless the IRC server runs on it) or to link-local or
+  reserved addresses, and a download never grows past the announced size.
+- A nick with direction controls (U+202E…) can no longer reverse the rest of the line.
+- Every line sent is checked once more for CR, LF and NUL, so no text can become a second command.
+
 ## [1.0.0] — 2026-12-23
 
 First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
@@ -13,7 +88,7 @@ First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
 - Made for xBNC: paste the lines of your panel and every network appears, with shared history and read markers.
 - Modern IRC on any network: IRCv3, SASL and the usual services, always-verified TLS and every Modern IRC numeric.
 - Comfortable every day: compact grouped messages, a mentions view, full-text history search, a command palette.
-- Yours to shape: mIRC-style scripting, plugins in Python, Lua and JavaScript, 10 themes and 6 languages.
+- Yours to shape: a scripting language, plugins in Python, Lua and JavaScript, 10 themes and 6 languages.
 - Secure and private by default: passwords in the system's keychain, an optional lock and encrypted history, FiSH.
 
 ### Visual identity
@@ -32,11 +107,11 @@ First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
 
 ### xBNC
 - Connects exactly as the xBNC panel says: one entry per network and the server password
-  `user/network@device:password` (the same line mIRC uses, e.g.
+  `user/network@device:password` (the panel's `/server` line, e.g.
   `/server bnc.example.com +6697 alice/ExampleNet@xirc:password`).
 - xBNC form (first-start assistant, *My xBNC* and Network list): paste the panel's line and the server,
   port, TLS, user, network and device are filled in; several networks create one entry each; a preview of the
-  server password and of the equivalent mIRC line.
+  server password and of the `/server` line.
 - *xBNC → My xBNC* (Ctrl+Shift+B): every xBNC connection grouped by account (a user on a server) — several
   servers, users and networks —; paste many `/server` lines at once, each one checked first; one password per
   account; entries never share a name.
@@ -62,7 +137,7 @@ First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
   channels, with a time limit.
 - A list of known networks with checked settings ([Networks](docs/NETWORKS.md)), with TLS only where the
   certificate is valid.
-- `/server host [+]port [password]` as in mIRC: connects to a saved network or creates a new one.
+- `/server host [+]port [password]`: connects to a saved network or creates a new one.
 - Local source address; a wrong server password (464) and bans (465) stop reconnection.
 - Every numeric of the Modern IRC document (modern.ircdocs.horse) handled and tested one by one; errors go to the
   window of the channel or conversation they are about.
@@ -97,8 +172,8 @@ First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
 - Command palette (Ctrl+P), detachable windows, F6 to move between panels.
 - *Tools → Mentions* (Ctrl+Shift+H) lists every message that mentions you; the mentions count in the status bar
   opens it too.
-- *xIRC → Import from HexChat or mIRC…*: networks, servers, nicks, autojoin channels and logins from
-  HexChat's `servlist.conf` or mIRC's `servers.ini`, and mIRC's one-line aliases; passwords go to the keychain.
+- Import from another IRC client: networks, servers, nicks, autojoin channels and logins from its
+  network list (`servlist.conf` or `servers.ini`), and its one-line aliases; passwords go to the keychain.
 - Preferences grouped in four sections, with a search box that finds any option (it ignores accents and case).
 - The status bar counts the users of the channel; the warning about an unencrypted connection appears once per
   network and session.
@@ -107,7 +182,7 @@ First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
   per-channel flood protection.
 
 ### Scripting and plugins
-- mIRC-style scripting language: aliases, events, `if/while`, persistent variables, timers and more than 60
+- Scripting language: aliases, events, `if/while`, persistent variables, timers and more than 60
   identifiers; editor with highlighting (Alt+R); `/script`.
 - Plugins in Python, Lua and JavaScript with the same versioned API and declared permissions; Lua and JavaScript
   without access to files or the network. Five example plugins.
@@ -115,7 +190,7 @@ First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
 
 ### Security and maintenance
 - xIRC lock with a password (scrypt) and optional encrypted history on disk (AES-256-GCM).
-- End-to-end message encryption with FiSH (CBC/ECB and DH1080), compatible with mIRC, HexChat, WeeChat, irssi and
+- End-to-end message encryption with FiSH (CBC/ECB and DH1080), compatible with the FiSH of other IRC clients and
   xBNC's `*crypt`: `/setkey`, `/delkey`, `/key`, `/keyx`.
 - Update check (stable/beta) on GitHub with release notes; installation verified with SHA256SUMS and an Ed25519
   signature; *Help → What's new in this version*, also shown once after an update.
@@ -183,4 +258,5 @@ First stable release of xIRC, the IRC client of [xBNC](https://xbnc.org).
 - Fixed: `requirements.txt` pinned versions that would not install with Python 3.10 (Ubuntu 22.04).
 - Fixed: the signing script computed the SHA-256 sums before signing the Windows and macOS executables.
 
+[1.1.0]: #110--2026-12-31
 [1.0.0]: #100--2026-12-23

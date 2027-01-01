@@ -28,8 +28,8 @@ def test_about_and_version_name_the_author(capsys):
     from xirc import app
     from xirc.ui.main_window import about_html
     html = about_html()
-    # "Author: y2k" once, and the full name only in the copyright line
-    assert "Autor:</b> y2k" in html and html.count(AUTHOR) == 1 and COPYRIGHT in html
+    # the author once, in the copyright line
+    assert html.count(AUTHOR) == 1 and COPYRIGHT in html and "Autor:" not in html
     assert "GPL&#8209;3.0&#8209;or&#8209;later" in html and "suyos" not in html
     with pytest.raises(SystemExit):
         app.main(["--version"])

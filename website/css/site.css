@@ -619,3 +619,19 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 .th-input { margin: auto 0 0; height: 18px; border-radius: 6px; background: var(--th-s); border: 1px solid var(--th-a); }
 .theme-card figcaption { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 15px; }
 .theme-card figcaption span { color: var(--muted); }
+
+/* ------------------------------------------------------------------ consent banner and privacy page */
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.linklike:hover, .linklike:focus-visible { color: var(--accent); }
+.consent { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; max-width: 760px; margin: 0 auto;
+  display: flex; gap: 16px; align-items: center; padding: 16px 18px; background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow); }
+.consent[hidden] { display: none; }
+.consent p { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; }
+.consent p a { color: var(--accent); text-decoration: underline; }
+.consent-actions { display: flex; gap: 10px; flex-shrink: 0; }
+@media (max-width: 640px) { .consent { flex-direction: column; align-items: stretch; } .consent-actions .btn { flex: 1; } }
+.privacy h1 { margin-top: 48px; }
+.privacy .privacy-sec { margin-top: 28px; }
+.privacy .privacy-sec h2 { font-size: 20px; margin-bottom: 8px; }
+.privacy code { font-size: .92em; white-space: nowrap; }

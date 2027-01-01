@@ -1,4 +1,4 @@
-# Installing xIRC 1.0.0
+# Installing xIRC
 
 **English** · [Español](INSTALL.es.md)
 
@@ -21,12 +21,12 @@ Actions:
 
 | File | System | How to install |
 |---|---|---|
-| `xIRC-1.0.0-setup.exe` | Windows 10 and 11, 64-bit | Open it and follow the installer |
-| `xIRC-1.0.0-windows-portable.zip` | Windows 10 and 11, 64-bit, without installing | Unzip it anywhere (a USB stick too) and open `xIRC\xirc.exe` |
-| `xIRC-1.0.0.dmg` | macOS on Apple Silicon (M1 or later) | Open it and drag xIRC to *Applications* |
-| `xirc_1.0.0_amd64.deb` | Ubuntu 22.04 (x86_64) | `sudo apt install ./xirc_1.0.0_amd64.deb` |
-| `xirc-1.0.0-linux-x86_64.tar.gz` | Other Linux distributions (x86_64) | `tar xzf xirc-1.0.0-linux-x86_64.tar.gz` and run `xirc/xirc` |
-| `xirc-1.0.0-py3-none-any.whl` | Any system with Python 3.10+ | `pipx install ./xirc-1.0.0-py3-none-any.whl` |
+| `xIRC-<version>-setup.exe` | Windows 10 and 11, 64-bit | Open it and follow the installer |
+| `xIRC-<version>-windows-portable.zip` | Windows 10 and 11, 64-bit, without installing | Unzip it anywhere (a USB stick too) and open `xIRC\xirc.exe` |
+| `xIRC-<version>.dmg` | macOS on Apple Silicon (M1 or later) | Open it and drag xIRC to *Applications* |
+| `xirc_<version>_amd64.deb` | Ubuntu 22.04 (x86_64) | `sudo apt install ./xirc_<version>_amd64.deb` |
+| `xirc-<version>-linux-x86_64.tar.gz` | Other Linux distributions (x86_64) | `tar xzf xirc-<version>-linux-x86_64.tar.gz` and run `xirc/xirc` |
+| `xirc-<version>-py3-none-any.whl` | Any system with Python 3.10+ | `pipx install ./xirc-<version>-py3-none-any.whl` |
 
 - The `.deb` uses the Python of Ubuntu 22.04: on other Debian or Ubuntu versions use the Linux executable or
   the user installer (below). The executable needs `libxcb-cursor0` and `libegl1`.
@@ -39,8 +39,15 @@ Actions:
 - Check a download: `sha256sum -c SHA256SUMS --ignore-missing` (with `SHA256SUMS` from the same release) and,
   with the [GitHub CLI](https://cli.github.com), `gh attestation verify FILE --repo x-bnc/xIRC`, which proves
   that GitHub built the file from this repository.
-- Updates: *Help → Check for updates*, or install the new package over the old one; your settings and history
-  are kept.
+- Updates: xIRC tells you when there is a new release (it checks a few seconds after it starts, and with *Tools →
+  Check for updates…*). **Install now** downloads the package of your system, checks it and installs it:
+  - installed with `install.sh`: the new version is installed in the same place and starts next time;
+  - `.deb`: the system asks for your password and installs the new package;
+  - Linux executable, Windows portable edition and macOS app: xIRC closes, its files are replaced (the portable
+    `xirc-data` folder with your settings is never touched) and the new version opens;
+  - Windows installer: xIRC closes, the installer runs with its progress window and xIRC opens again.
+
+  Your settings, networks and history are always kept. You can also install the new package over the old one.
 
 ## Common requirements
 
@@ -63,15 +70,15 @@ System dependencies:
 Then:
 
 ```sh
-unzip xirc-1.0.0.zip
-cd xirc-1.0.0
+unzip xirc-<version>.zip
+cd xirc-<version>
 ./install.sh
 ```
 
 It shows a single progress bar with the step it is on:
 
 ```text
-Installing xIRC 1.0.0
+Installing xIRC v<version>
 [█████████████████░░░░░░░░░░░░░]  58%  Installing dependencies |
 ```
 
@@ -92,7 +99,7 @@ output is not a terminal (a script, a log), it prints one line per step.
 Optional variables: `XIRC_PREFIX`, `XIRC_BIN_DIR`, `PYTHON`, `XIRC_NO_DESKTOP_ICON`.
 
 To update to a new version, unzip the new `.zip` and run `./install.sh` again: your settings, networks and
-history are kept. You can also use *Help → Check for updates*.
+history are kept. You can also use *Tools → Check for updates…* and **Install now**.
 
 To uninstall: `./uninstall.sh` keeps your settings, history and logs for a future installation;
 `./uninstall.sh --purge` also deletes them, and the passwords xIRC saved in the system's password store. It
@@ -133,11 +140,11 @@ sh scripts/build.sh            # runs the tests and leaves the artifacts in dist
 
 | Target | Command | Result |
 |---|---|---|
-| Debian / Ubuntu | `sh packaging/debian/build-deb.sh` | `dist/xirc_1.0.0_<arch>.deb` (installs into `/opt/xirc`) |
+| Debian / Ubuntu | `sh packaging/debian/build-deb.sh` | `dist/xirc_<version>_<arch>.deb` (installs into `/opt/xirc`) |
 | Fedora | `rpmbuild -bb packaging/fedora/xirc.spec --define "_sourcedir $PWD"` | RPM in `~/rpmbuild/RPMS` |
 | Arch | `cd packaging/arch && makepkg -si` | native package with the system's `pyside6` |
 
-Installing the `.deb`: `sudo apt install ./dist/xirc_1.0.0_amd64.deb`.
+Installing the `.deb`: `sudo apt install ./dist/xirc_<version>_amd64.deb`.
 
 The `.deb` and `.rpm` packages include a virtual environment in `/opt/xirc` because PySide6 6.x is not packaged
 in every Debian/Ubuntu/Fedora version. That environment uses the system's Python, so **build the package on the
@@ -158,8 +165,8 @@ pyinstaller --noconfirm packaging/pyinstaller/xirc.spec
 ```
 
 - **Windows**: `scripts\build.ps1` makes `dist\xirc\xirc.exe` and, if you have Inno Setup 6, the installer
-  `dist\xIRC-1.0.0-setup.exe` (it can register the `irc://` link handler).
-- **macOS**: `sh packaging/macos/build-macos.sh` makes `dist/xIRC.app` and `dist/xIRC-1.0.0.dmg` (signed and
+  `dist\xIRC-<version>-setup.exe` (it can register the `irc://` link handler).
+- **macOS**: `sh packaging/macos/build-macos.sh` makes `dist/xIRC.app` and `dist/xIRC-<version>.dmg` (signed and
   notarized if the variables of [Signing for Windows and macOS](#signing-for-windows-and-macos) are set).
 - **Linux**: `dist/xirc/xirc`.
 
@@ -176,7 +183,7 @@ PYTHONPATH=src python -m xirc                      # Windows: set PYTHONPATH=src
 ## Checking the installation
 
 ```sh
-xirc --version                                     # must show: xIRC 1.0.0
+xirc --version                                     # must show: xIRC v<version>
 pip install -r requirements-dev.txt
 QT_QPA_PLATFORM=offscreen python -m pytest -q      # every test must pass
 ```

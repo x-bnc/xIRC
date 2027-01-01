@@ -17,7 +17,9 @@ class ActionDef:
 
 
 ACTIONS: list[ActionDef] = [
+    ActionDef("home", N_("Inicio"), "Alt+Home"),
     ActionDef("network_list", N_("Lista de redes"), "Ctrl+S"),
+    ActionDef("join_channel", N_("Entrar en un canal"), "Ctrl+J"),
     ActionDef("channel_list", N_("Lista de canales"), "Ctrl+Shift+L"),
     ActionDef("preferences", N_("Preferencias"), "Ctrl+,"),
     ActionDef("next_buffer", N_("Ventana siguiente"), "Ctrl+PgDown"),

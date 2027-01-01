@@ -161,6 +161,29 @@ def decode_ip(value: str) -> str:
     return str(ip)
 
 
+def peer_address(value: str, local_server: bool = False) -> str:
+    """The address a DCC offer asks xIRC to connect to. Never this computer itself (127.0.0.1, ::1) or a
+    link-local or reserved address: otherwise an offer could make xIRC talk to services that only listen
+    locally. Addresses of the local network are allowed (DCC between two computers at home), and this computer
+    too when the IRC server itself runs on it (local_server)."""
+    ip = ipaddress.ip_address(decode_ip(value))
+    if (ip.is_loopback and not local_server) or ip.is_link_local or ip.is_reserved:
+        raise DccError(_("la oferta apunta a una dirección de este equipo o reservada ({ip})").format(ip=ip))
+    return str(ip)
+
+
+def _local_server(session) -> bool:
+    """True when the IRC server (or bouncer) of this session is this computer."""
+    conn = getattr(session, "conn", None)
+    host = getattr(getattr(conn, "params", None), "host", "") or ""
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def encode_ip(ip: str) -> str:
     addr = ipaddress.ip_address(ip)
     return str(int(addr)) if addr.version == 4 else str(addr)
@@ -290,7 +313,7 @@ class DccManager:
         if port and token:
             for t in self.transfers.values():
                 if t.kind == "send" and t.passive and t.token == token and t.state == "waiting":
-                    t.peer_host, t.peer_port = decode_ip(ip), port
+                    t.peer_host, t.peer_port = peer_address(ip, _local_server(session)), port
                     t.accept_event.set()
                     return
         if self._pending() >= MAX_PENDING_OFFERS:
@@ -299,11 +322,11 @@ class DccManager:
         if passive and not token:
             raise DccError(_("oferta pasiva sin token"))
         t = self._new(network_id=session.id, nick=nick, kind="recv", filename=sanitize_filename(name), size=size,
-                      peer_host="" if passive else decode_ip(ip), peer_port=port, token=token, passive=passive)
+                      peer_host="" if passive else peer_address(ip, _local_server(session)), peer_port=port, token=token, passive=passive)
         t._remote_name = name  # type: ignore[attr-defined]
         self._emit(t)
         human = _human(size)
-        self._say(t, _('{nick} quiere enviarte «{filename}» ({human}). Acepta en Ventana → Transferencias DCC o con /dcc get {nick}').format(nick=nick, filename=t.filename, human=human), kind="invite")
+        self._say(t, _('{nick} quiere enviarte «{filename}» ({human}). Acepta en Herramientas → Transferencias DCC o con /dcc get {nick}').format(nick=nick, filename=t.filename, human=human), kind="invite")
         if self.prefs.dcc_auto_accept:
             self.accept(t.id)
 
@@ -315,16 +338,16 @@ class DccManager:
         if port and token:
             for t in self.transfers.values():
                 if t.kind == "chat" and t.passive and t.token == token and t.state == "waiting":
-                    t.peer_host, t.peer_port = decode_ip(ip), port
+                    t.peer_host, t.peer_port = peer_address(ip, _local_server(session)), port
                     t.accept_event.set()
                     return
         if self._pending() >= MAX_PENDING_OFFERS:
             raise DccError(_("demasiadas ofertas pendientes"))
         passive = port == 0
         t = self._new(network_id=session.id, nick=nick, kind="chat", filename="chat",
-                      peer_host="" if passive else decode_ip(ip), peer_port=port, token=token, passive=passive)
+                      peer_host="" if passive else peer_address(ip, _local_server(session)), peer_port=port, token=token, passive=passive)
         self._emit(t)
-        self._say(t, _('{nick} te ofrece un chat DCC. Acepta en Ventana → Transferencias DCC o con /dcc chat {nick}').format(nick=nick),
+        self._say(t, _('{nick} te ofrece un chat DCC. Acepta en Herramientas → Transferencias DCC o con /dcc chat {nick}').format(nick=nick),
                   kind="invite")
 
     def _on_resume(self, session: "Session", nick: str, p: list[str]) -> None:
@@ -491,6 +514,8 @@ class DccManager:
                     data = await asyncio.wait_for(reader.read(CHUNK), 120)
                     if not data:
                         break
+                    if t.size:
+                        data = data[:max(0, t.size - t.offset - t.transferred)]   # never more than announced
                     fh.write(data)
                     t.transferred += len(data)
                     pos = t.offset + t.transferred

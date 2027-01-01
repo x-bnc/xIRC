@@ -4,7 +4,7 @@
 
 ¡Gracias por ayudar a mejorar xIRC!
 
-**Autor:** y2k · © 2026 Luis P. (y2k) · GPL-3.0-or-later. Cada contribución la revisa el autor antes de
+© 2026 Luis P. (y2k) · GPL-3.0-or-later. Cada contribución la revisa el autor antes de
 entrar; se publica con la licencia del proyecto y conservas el mérito de ella en el historial del repositorio.
 
 ## Preparar el entorno

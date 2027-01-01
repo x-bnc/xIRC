@@ -40,11 +40,11 @@ def test_macos(monkeypatch):
 
 def test_reply_has_no_host_or_user_name():
     reply = sysinfo.version_reply("1.0.0")
-    assert reply.startswith("xIRC 1.0.0 · ") and "http" not in reply      # through xBNC: xBNC adds its site
+    assert reply.startswith("xIRC v1.0.0 · ") and "http" not in reply      # through xBNC: xBNC adds its site
     assert platform.node() not in reply or not platform.node()
-    assert sysinfo.version_reply("1.0.0", with_system=False) == "xIRC 1.0.0"
+    assert sysinfo.version_reply("1.0.0", with_system=False) == "xIRC v1.0.0"
     assert sysinfo.version_reply("1.0.0", with_system=False, site="https://irc.example") == \
-        "xIRC 1.0.0 - https://irc.example"
+        "xIRC v1.0.0 - https://irc.example"
 
 
 def test_web_site_is_written_once():

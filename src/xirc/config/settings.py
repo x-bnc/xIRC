@@ -133,7 +133,7 @@ class NetworkConfig:
                     raise ValueError(_('Nombre de {label} de xBNC no válido').format(label=label))
             if not self.bnc_network and not self.bnc_all_networks and not self.bnc_netid:
                 raise ValueError(_("Escribe la red de xBNC a la que conecta esta entrada (por ejemplo ExampleNet). "
-                                 "Una conexión es una red, como en mIRC"))
+                                 "Cada conexión es una red"))
         if not self.servers:
             raise ValueError(_("La red necesita al menos un servidor"))
         for s in self.servers:
@@ -225,6 +225,7 @@ class Preferences:
     update_channel: str = "stable"       # stable | beta
     update_repo: str = "x-bnc/xIRC"
     plugin_catalog_url: str = "https://raw.githubusercontent.com/x-bnc/xirc-plugins/main/index.json"
+    plugin_auto_update: bool = True       # update catalog plugins at start when they ask for no new permission
     update_public_key: str = ""          # extra Ed25519 release key (base64), besides core/update_keys.py
     crash_dialog: bool = True
     font_family: str = ""                # empty = system font (see chat_monospace)
@@ -259,7 +260,7 @@ class Preferences:
     open_query_on_message: bool = True
     focus_new_query: bool = False
     tab_completion_suffix: str = ": "
-    quit_message: str = "xIRC"
+    quit_message: str = ""          # empty: "xIRC <version> - https://irc.xbnc.org" (default_quit_message)
     part_message: str = ""
     away_message: str = "Ausente"
     ctcp_version_reply: bool = True
@@ -326,13 +327,16 @@ class NetworkPreset:
     service: str = ""               # for auth == "service"
     command: str = ""
     user_modes: str = ""
-    nickserv: bool = False          # has NickServ (nick registration from the wizard)
+    nickserv: bool | None = False   # has NickServ (nick registration from the wizard); None = not known
     note: str = ""
+    more_hosts: tuple[str, ...] = ()  # other servers of the network, same port and TLS
+    encoding: str = ""              # text encoding for lines that are not UTF-8 (fallback_encoding)
 
 
-# Ports and TLS were checked against each network's own pages (December 2026). Networks whose servers do not
-# offer TLS with a valid certificate stay on plain 6667: xIRC never turns certificate checks off.
-NETWORK_PRESETS: tuple[NetworkPreset, ...] = (
+# Ports and TLS of the first group were checked against each network's own pages (December 2026); the rest come
+# from HexChat's list. Networks whose servers do not offer TLS with a valid certificate stay on plain 6667: xIRC
+# never turns certificate checks off. Shown in alphabetical order.
+_PRESETS: tuple[NetworkPreset, ...] = (
     NetworkPreset("Libera.Chat", "irc.libera.chat", 6697, True, "sasl_plain", nickserv=True),
     NetworkPreset("OFTC", "irc.oftc.net", 6697, True, "nickserv", nickserv=True),
     NetworkPreset("Undernet", "irc.undernet.org", 6667, False, "undernet_loc", user_modes="+x",
@@ -352,7 +356,77 @@ NETWORK_PRESETS: tuple[NetworkPreset, ...] = (
                   "AUTH {account} {password}", "+x", note=N_("GameSurge usa AuthServ en lugar de NickServ.")),
     NetworkPreset("tilde.chat", "irc.tilde.chat", 6697, True, "sasl_plain", nickserv=True),
     NetworkPreset("IRC-Hispano", "irc.irc-hispano.org", 6667, False, "nickserv", nickserv=True),
+
+    # the rest of the networks HexChat lists (src/common/servlist.c): TLS on 6697 where HexChat turns it on
+    NetworkPreset("2600net", "irc.2600.net", 6667, False, nickserv=None),
+    NetworkPreset("AfterNET", "irc.afternet.org", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("Aitvaras", "irc.data.lt", 6668, True, nickserv=None, more_hosts=("irc.omicron.lt", "irc.vub.lt")),
+    NetworkPreset("Anthrochat", "irc.anthrochat.net", 6697, True, nickserv=None),
+    NetworkPreset("ARCNet", "arcnet-irc.org", 6667, False, nickserv=None),
+    NetworkPreset("AustNet", "irc.austnet.org", 6667, False, nickserv=None),
+    NetworkPreset("AzzurraNet", "irc.azzurra.org", 6667, False, nickserv=None),
+    NetworkPreset("Canternet", "irc.canternet.org", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("Chat4all", "irc.chat4all.org", 6697, True, nickserv=None),
+    NetworkPreset("ChatJunkies", "irc.chatjunkies.org", 6667, False, nickserv=None),
+    NetworkPreset("chatpat", "irc.unibg.net", 6667, False, "nickserv", nickserv=True, more_hosts=("irc.chatpat.bg",),
+                  encoding="cp1251"),
+    NetworkPreset("ChatSpike", "irc.chatspike.net", 6667, False, "sasl_plain", nickserv=None),
+    NetworkPreset("DaIRC", "irc.dairc.net", 6667, False, nickserv=None),
+    NetworkPreset("DarkMyst", "irc.darkmyst.org", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("darkscience", "irc.darkscience.net", 6697, True, "sasl_plain", nickserv=None,
+                  more_hosts=("irc.drk.sc", "irc.darkscience.ws")),
+    NetworkPreset("Dark-Tou-Net", "irc.d-t-net.de", 6667, False, nickserv=None),
+    NetworkPreset("DigitalIRC", "irc.digitalirc.org", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("DosersNET", "irc.dosers.net", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("EnterTheGame", "irc.enterthegame.com", 6667, False, nickserv=None),
+    NetworkPreset("EntropyNet", "irc.entropynet.net", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("EUIrc", "irc.euirc.net", 6667, False, nickserv=None),
+    NetworkPreset("EuropNet", "irc.europnet.org", 6667, False, nickserv=None),
+    NetworkPreset("FDFNet", "irc.fdfnet.net", 6667, False, nickserv=None),
+    NetworkPreset("GeekShed", "irc.geekshed.net", 6697, True, nickserv=None),
+    NetworkPreset("German-Elite", "irc.german-elite.net", 6667, False, nickserv=None, encoding="cp1252"),
+    NetworkPreset("GIMPNet", "irc.gimp.org", 6667, False, nickserv=None, more_hosts=("irc.gnome.org",)),
+    NetworkPreset("GlobalGamers", "irc.globalgamers.net", 6660, True, nickserv=None),
+    NetworkPreset("Hashmark", "irc.hashmark.net", 6667, False, nickserv=None),
+    NetworkPreset("ICQ-Chat", "irc.icq-chat.com", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("Interlinked", "irc.interlinked.me", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("Irc-Nerds", "irc.irc-nerds.net", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("IRC4Fun", "irc.irc4fun.net", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("IRCtoo", "irc.irctoo.net", 6667, False, nickserv=None),
+    NetworkPreset("Keyboard-Failure", "irc.kbfail.net", 6667, False, nickserv=None),
+    NetworkPreset("LibertaCasa", "irc.liberta.casa", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("LibraIRC", "irc.librairc.net", 6667, False, nickserv=None),
+    NetworkPreset("LinkNet", "irc.link-net.org", 7000, True, nickserv=None),
+    NetworkPreset("MindForge", "irc.mindforge.org", 6667, False, "sasl_plain", nickserv=None),
+    NetworkPreset("MIXXnet", "irc.mixxnet.net", 6667, False, nickserv=None),
+    NetworkPreset("Oceanius", "irc.oceanius.com", 6667, False, "sasl_plain", nickserv=None),
+    NetworkPreset("OtherNet", "irc.othernet.org", 6667, False, nickserv=None),
+    NetworkPreset("OzOrg", "irc.oz.org", 6667, False, nickserv=None),
+    NetworkPreset("PIK", "irc.krstarica.com", 6667, False, nickserv=None),
+    NetworkPreset("pirc.pl", "irc.pirc.pl", 6697, True, nickserv=None),
+    NetworkPreset("PTNet", "irc.ptnet.org", 6667, False, nickserv=None,
+                  more_hosts=("uevora.ptnet.org", "claranet.ptnet.org", "sonaquela.ptnet.org", "uc.ptnet.org",
+                              "ipg.ptnet.org")),
+    NetworkPreset("RusNet", "irc.tomsk.net", 6667, False, nickserv=None, more_hosts=("irc.run.net", "irc.ru",
+                  "irc.lucky.net"), encoding="koi8-r"),
+    NetworkPreset("Serenity-IRC", "irc.serenity-irc.net", 6667, False, nickserv=None),
+    NetworkPreset("SimosNap", "irc.simosnap.com", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("SlashNET", "irc.slashnet.org", 6667, False, nickserv=None),
+    NetworkPreset("Sohbet.Net", "irc.sohbet.net", 6667, False, nickserv=None, encoding="cp1254"),
+    NetworkPreset("SorceryNet", "irc.sorcery.net", 6667, False, "sasl_plain", nickserv=None),
+    NetworkPreset("SpotChat", "irc.spotchat.org", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("Station51", "irc.station51.net", 6667, False, nickserv=None),
+    NetworkPreset("StormBit", "irc.stormbit.net", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("SwiftIRC", "irc.swiftirc.net", 6667, False, nickserv=None),
+    NetworkPreset("synIRC", "irc.synirc.net", 6667, False, nickserv=None),
+    NetworkPreset("TechNet", "irc.technet.chat", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("Techtronix", "irc.techtronix.net", 6697, True, "sasl_plain", nickserv=None),
+    NetworkPreset("TripSit", "irc.tripsit.me", 6697, True, "sasl_plain", nickserv=None,
+                  more_hosts=("newirc.tripsit.me", "coconut.tripsit.me", "innsbruck.tripsit.me")),
+    NetworkPreset("TURLINet", "irc.servx.org", 6697, True, nickserv=None, more_hosts=("i.valware.uk",)),
+    NetworkPreset("Xertion", "irc.xertion.org", 6697, True, "sasl_plain", nickserv=None),
 )
+NETWORK_PRESETS: tuple[NetworkPreset, ...] = tuple(sorted(_PRESETS, key=lambda p: p.name.casefold()))
 
 
 def preset(name: str) -> NetworkPreset | None:
@@ -360,8 +434,10 @@ def preset(name: str) -> NetworkPreset | None:
 
 
 def network_from_preset(p: NetworkPreset, **overrides: Any) -> NetworkConfig:
-    n = NetworkConfig(name=p.name, servers=[ServerEntry(p.host, p.port, p.tls)], user_modes=p.user_modes,
-                      auth_service=p.service, auth_command=p.command)
+    n = NetworkConfig(name=p.name, servers=[ServerEntry(h, p.port, p.tls) for h in (p.host, *p.more_hosts)],
+                      user_modes=p.user_modes, auth_service=p.service, auth_command=p.command)
+    if p.encoding:
+        n.fallback_encoding = p.encoding
     for k, v in overrides.items():
         setattr(n, k, v)
     return n
@@ -438,6 +514,12 @@ def config_to_dict(cfg: Config) -> dict:
     return dataclasses.asdict(cfg)
 
 
+def default_quit_message() -> str:
+    """What xIRC says when it leaves a network unless you write your own message."""
+    from .. import VERSION_LABEL, WEBSITE
+    return f"xIRC {VERSION_LABEL} - {WEBSITE}"
+
+
 def config_from_dict(data: dict) -> Config:
     old_version = data.get("version", 1) if isinstance(data, dict) else CONFIG_VERSION
     cfg = _from_dict(Config, data)
@@ -461,6 +543,8 @@ def config_from_dict(data: dict) -> Config:
         p.theme = "dark"
     if p.prefix_colors == OLD_PREFIX_COLORS:   # earlier 1.0.0 defaults -> colors that match the green themes
         p.prefix_colors = dict(DEFAULT_PREFIX_COLORS)
+    if p.quit_message.strip() == "xIRC":   # the 1.0.0 default -> the automatic one, with the version and the site
+        p.quit_message = ""
     if p.accent_color == "#4f8cff":      # old 1.0.0 default (blue) -> theme green
         p.accent_color = ""
     if not isinstance(p.header_format, str) or "{nick}" not in p.header_format:

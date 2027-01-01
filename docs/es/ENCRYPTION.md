@@ -12,8 +12,8 @@ xIRC cifra en tres niveles distintos. Conviene saber qué protege cada uno.
 
 ## Mensajes cifrados de extremo a extremo (FiSH)
 
-FiSH es el sistema de cifrado de mensajes más extendido en IRC. xIRC es compatible con mIRC FiSH, HexChat
-(FiSHLiM), WeeChat (fish.py), irssi FiSH y el módulo `*crypt` de xBNC.
+FiSH es el sistema de cifrado de mensajes más extendido en IRC. xIRC usa el mismo formato de mensaje e
+intercambio de claves (DH1080) que el FiSH de otros clientes IRC y el módulo `*crypt` de xBNC.
 
 ### Con una clave compartida (canales y privados)
 
@@ -64,7 +64,7 @@ Avanzado*: `fish_auto_keyx`) y te muestra la huella igualmente.
 
 La compatibilidad con otros clientes se ha comprobado contra la especificación (formato `+OK *` / `+OK`,
 alfabeto de FiSH, DH1080 con el primo estándar de 1080 bits, verificado como primo seguro) y con pruebas
-automáticas de ida y vuelta; no se ha probado aún en una conversación real con mIRC o HexChat.
+automáticas de ida y vuelta; no se ha probado aún en una conversación real con otro cliente.
 
 ## Historial cifrado en el disco
 

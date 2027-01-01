@@ -4,7 +4,7 @@
 
 xIRC can be extended with plugins written in **Python 3**, **Lua** or **JavaScript**. All three use the same
 API and the same permissions, and are managed the same way. For simple aliases and events, see also the
-[mIRC-style scripting language](SCRIPTING.md).
+[scripting language](SCRIPTING.md).
 
 > **Security:** a Python plugin runs with your own permissions: it can read your files and your conversations
 > and send messages on your behalf. Lua and JavaScript plugins cannot reach files, processes or the network
@@ -20,7 +20,7 @@ API and the same permissions, and are managed the same way. For simple aliases a
 | Portable mode | `<folder>/config/plugins/` |
 
 The `.py`, `.lua` and `.js` files of that folder are loaded at start-up (this can be turned off in
-*Preferences → Advanced*). Files that start with `_` are ignored. They are also managed from *Window → Plugins*
+*Preferences → Advanced*). Files that start with `_` are ignored. They are also managed from *Tools → Plugins*
 (Ctrl+Shift+X), where you can install a file or from the catalog, and load, unload and reload.
 
 Commands: `/plugins`, `/load name|path`, `/unload name`, `/reload name`.
@@ -43,7 +43,7 @@ def teardown():          # optional: called when the plugin is unloaded
 
 ## API version and permissions
 
-xIRC 1.0.0 offers **API 1**. If a plugin declares a higher `__plugin_api__`, it is not loaded and the reason is
+xIRC offers **API 1**. If a plugin declares a higher `__plugin_api__`, it is not loaded and the reason is
 shown.
 
 If a plugin declares `__plugin_permissions__`, it can only use the functions of those permissions (the others
@@ -61,7 +61,7 @@ raise a clear error), and the plugins window shows the list. If it does not decl
 `print`, `networks`, `channels`, `users`, `nick`, `config` and `log` need no permission. Permissions help you
 know what a plugin does, but they **are not a sandbox**: Python code still has your user permissions.
 
-Do you only want aliases or to react to events? The [mIRC-style scripting language](SCRIPTING.md) is simpler.
+Do you only want aliases or to react to events? The [scripting language](SCRIPTING.md) is simpler.
 
 ## API (`xirc`, the object that `setup` receives)
 
@@ -156,6 +156,18 @@ the permissions are shown before installing. xIRC only installs a file if:
 - it is downloaded over HTTPS and is smaller than 1 MB;
 - its sha256 matches the catalog's;
 - it declares exactly the permissions the catalog shows.
+
+### Updates
+
+The catalog lives on GitHub, so plugins update from there too. A few seconds after xIRC starts (and with *Tools →
+Check for updates…*) it looks for newer versions of the plugins you installed from the catalog:
+
+- a new version that asks for **no new permission** is installed and reloaded by itself, with the same checks
+  as above; the status bar says which plugins were updated. Turn it off in *Preferences → Advanced → Update the
+  catalog plugins by themselves at start*;
+- a new version that **asks for more permissions** is never installed by itself: the status bar tells you, and
+  in *Plugins → Catalog…* its state is *Update available*. **Update all** shows what each plugin will be able to
+  do before updating.
 
 The `plugins-catalog/` folder of the source code is a catalog ready to publish, and `scripts/build_catalog.py`
 generates its `index.json`. The index format is in

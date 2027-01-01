@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialo
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from ...core.dcc import FINAL_STATES, DccInfo, human_size
+from ...core.plugin_catalog import version_key
 from ...i18n import N_, _
 
 STATE_LABELS = {"offered": N_("Pendiente"), "waiting": N_("Esperando"), "connecting": N_("Conectando"), "resuming": N_("Reanudando"),
@@ -426,10 +427,14 @@ class CatalogDialog(QDialog):
         self.b_install.setDefault(True)
         self.b_install.setEnabled(False)
         self.b_install.clicked.connect(self._install)
+        self.b_all = QPushButton(_("Actualizar todos"))
+        self.b_all.setEnabled(False)
+        self.b_all.clicked.connect(self._update_all)
         b_close = QPushButton(_("Cerrar"))
         b_close.clicked.connect(self.accept)
         row = QHBoxLayout()
         row.addWidget(self.status, 1)
+        row.addWidget(self.b_all)
         row.addWidget(self.b_install)
         row.addWidget(b_close)
         lay = QVBoxLayout(self)
@@ -466,7 +471,8 @@ class CatalogDialog(QDialog):
         for r, e in enumerate(entries):
             inst = self._installed_version(e)
             state = (_("No instalado") if inst is None else
-                     _("Instalado") if inst == e.version else _("Actualización disponible"))
+                     _("Actualización disponible") if inst and version_key(e.version) > version_key(inst)
+                     else _("Instalado"))
             perms = ", ".join(e.permissions) or _("ninguno")
             vals = (e.name, e.version, e.language.capitalize(), perms, state, e.description)
             for c, v in enumerate(vals):
@@ -476,6 +482,40 @@ class CatalogDialog(QDialog):
                 self.table.setItem(r, c, it)
         self.status.setText(_("{n} plugins en el catálogo").format(n=len(entries)))
         self.b_install.setEnabled(bool(entries))
+        self.b_all.setEnabled(bool(self._updates()))
+
+    def _updates(self):
+        from ...core.plugin_catalog import updates_for
+        host = self.win.manager.plugins
+        return updates_for(self.entries, {pid: (p.version, p.path) for pid, p in host.plugins.items()})
+
+    def _update_all(self) -> None:
+        """Every plugin with a newer version in the catalog, after showing what each one may do."""
+        from ...core.plugin_catalog import CatalogError, install
+        from ...core.plugins import PERMISSIONS
+        ups = self._updates()
+        if not ups:
+            return
+        lines = []
+        for u in ups:
+            perms = ", ".join(_(PERMISSIONS[p]) for p in u.entry.permissions) or _("ninguno")
+            lines.append(f"• {u.entry.name} {u.installed} → {u.entry.version}"
+                         + ("" if u.automatic else "  " + _("(pide permisos nuevos: {perms})").format(perms=perms)))
+        if QMessageBox.question(self, _("Actualizar plugins"), _("¿Actualizar estos plugins?\n\n{list}")
+                                .format(list="\n".join(lines))) != QMessageBox.Yes:
+            return
+        d = self.win.manager.plugins.directory
+        failed = []
+        for u in ups:
+            try:
+                install(u.entry, d)
+                self.win.manager.plugin_call("reload", u.entry.id)
+            except CatalogError as exc:
+                failed.append(f"{u.entry.name}: {exc}")
+        if failed:
+            QMessageBox.warning(self, _("xIRC"), "\n".join(failed))
+        self.status.setText(_("Plugins actualizados: {n}").format(n=len(ups) - len(failed)))
+        self._loaded(self.entries, "")
 
     def _install(self) -> None:
         from ...core.plugin_catalog import CatalogError, install

@@ -4,7 +4,7 @@
 
 Thank you for helping to improve xIRC!
 
-**Author:** y2k · © 2026 Luis P. (y2k) · GPL-3.0-or-later. Every contribution is reviewed by the author before
+© 2026 Luis P. (y2k) · GPL-3.0-or-later. Every contribution is reviewed by the author before
 it goes in; it is published under the project's license, and you keep the credit for it in the history of the
 repository.
 

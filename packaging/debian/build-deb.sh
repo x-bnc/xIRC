@@ -6,7 +6,7 @@
 # so that the package depends on a Python that the target system has.
 set -eu
 cd "$(dirname "$0")/../.."
-VERSION=1.0.0
+VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/xirc/__init__.py)"   # the one place the version lives
 ARCH="$(dpkg --print-architecture)"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

@@ -7,7 +7,9 @@ timeout, no cookies). By default previews are only loaded when the user clicks
 from __future__ import annotations
 
 import html
+import ipaddress
 import re
+import socket
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -36,18 +38,42 @@ class Preview:
     video: str = ""        # page or file to open in the browser / system player
 
 
-class _NoCookies(urllib.request.HTTPCookieProcessor):
-    pass
-
-
-def _open(url: str, limit: int) -> tuple[bytes, str, str]:
+def check_public_url(url: str) -> None:
+    """A preview only reads pages on the public internet: never this computer, the local network or other
+    private addresses, so a link cannot make xIRC open your router's page or a local service."""
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError(_("Solo se admiten enlaces http(s)"))
+    try:
+        infos = socket.getaddrinfo(parts.hostname, parts.port or (443 if parts.scheme == "https" else 80),
+                                   type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(_("No se encuentra el servidor del enlace")) from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%", 1)[0])
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        if not ip.is_global:
+            raise ValueError(_("El enlace apunta a una dirección privada o local: no se carga su vista previa"))
+
+
+class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
+    """Every redirect is checked like the first address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_CheckedRedirect)     # no cookie processor: previews send no cookies
+
+
+def _open(url: str, limit: int) -> tuple[bytes, str, str]:
+    check_public_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": f"Mozilla/5.0 (compatible; xIRC/{__version__}; link preview)",
                                                "Accept": "text/html,image/*;q=0.9,*/*;q=0.5"})
-    # Scheme checked above.
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # nosec B310
+    # Scheme and address checked above; redirects by _CheckedRedirect.
+    with _OPENER.open(req, timeout=TIMEOUT) as r:  # nosec B310
         final = r.geturl()
         if urllib.parse.urlsplit(final).scheme not in ("http", "https"):
             raise ValueError(_("Redirección no permitida"))

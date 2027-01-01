@@ -55,7 +55,7 @@ python -m pytest tests/test_session.py -k sasl         # a subset
 - TLS tests use `trustme` to create a temporary CA.
 - `tests/test_ui.py` starts the whole window in `offscreen` mode with the simulated server in another thread.
 - `tests/test_connect.py`: services logins, Login on Connect, user modes, waiting for the login before joining,
-  wrong passwords, local address, network presets, xBNC panel lines and `/server` like mIRC.
+  wrong passwords, local address, network presets, xBNC panel lines and `/server host +port`.
 - `tests/test_xbnc.py`: xBNC login format, refused logins, all-networks mode, history, read markers.
 - `tests/test_fuzz.py`: Hypothesis fuzzing of every parser (`XIRC_FUZZ_EXAMPLES=20000` for more cases). It
   found, for example, that a lone CR could stay inside a message.
@@ -71,6 +71,11 @@ QT_QPA_PLATFORM=offscreen python scripts/ui_review.py /tmp/review en   # or es
 It renders every menu (and its submenus), the network editor tabs, the xBNC form, the assistant and every
 preferences tab, in the dark and light themes, to PNG files. Look at them after changing the interface or the
 theme. `scripts/screenshots.py docs/images` makes the README screenshots.
+
+`tests/test_ui.py::test_no_window_squashes_its_fields` opens every dialog with every *More options* open and on
+every page, and fails if a field, button or check box is lower than its text needs or a wrapped label is cut.
+Two pieces keep it that way: `theme.keep_height()` gives every such control the minimum height of its text, and a
+dialog that can grow puts its content in `fit.FitScrollArea` and calls `fit.fit_window()` when something opens.
 
 ## Adding a command
 
@@ -144,7 +149,9 @@ never on a personal computer, and nothing is published unless every check passes
 
 1. `xirc-admin publish` checks the folder, pushes `main` and the tag `vX.Y.Z`.
 2. `.github/workflows/release.yml` runs in this order, and stops at the first failure:
-   - `version`: the tag matches `src/xirc/__init__.py` and `pyproject.toml`; the CHANGELOG has the section.
+   - `version`: the tag `vX.Y.Z` is valid and the CHANGELOG has its section. Every build job then runs
+     `scripts/set_version.py` with the tag, which writes the version into `src/xirc/__init__.py` (the one place the
+     code reads it from; `pyproject.toml` takes it from there) and the packaging files.
    - `tests` (the reusable `tests.yml`): unit and interface tests on Linux, Windows and macOS with Python 3.10
      and 3.13, tests against real IRC servers, fuzzing and the load test.
    - `security` (the reusable `security.yml`): `pip-audit --strict` on the dependencies, `bandit -r src -ll`,
@@ -166,7 +173,7 @@ never on a personal computer, and nothing is published unless every check passes
 Anyone can check that a downloaded file was built by GitHub from this repository:
 
 ```sh
-gh attestation verify xIRC-1.0.0-setup.exe --repo x-bnc/xIRC
+gh attestation verify xIRC-<version>-setup.exe --repo x-bnc/xIRC
 ```
 
 `xirc --self-test` starts xIRC without a window (offscreen, temporary profile) and checks its resources, the

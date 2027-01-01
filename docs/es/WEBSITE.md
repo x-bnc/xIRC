@@ -14,14 +14,15 @@ La wiki no se escribe en la web: `scripts/build_site.py` convierte la documentac
 Un cambio en la documentación es un cambio en la wiki, revisado y publicado junto con el código.
 
 El resultado es una web estática (HTML, CSS, algo de JavaScript e imágenes): sin base de datos, sin PHP, sin
-CMS, sin fuentes de otros sitios, rastreadores ni peticiones externas. Funciona sin JavaScript; con él añade el cambio de tema,
+CMS y sin fuentes de otros sitios. La única petición externa es Google Analytics, y solo después de que el
+visitante la acepte (consulta [Analítica y privacidad](#analítica-y-privacidad)). Funciona sin JavaScript; con él añade el cambio de tema,
 el buscador, la galería y las animaciones.
 
 La web generada tiene la misma estructura que las demás webs de xBNC; su carpeta se sube tal cual a la raíz web
 del servidor (con Apache, su `.htaccess` hace el resto):
 
 ```
-.htaccess  404.html  css/  de/  es/  favicon.ico  fonts/  fr/  images/  index.html  it/  js/  pt/  robots.txt  sitemap.xml  site.webmanifest  wiki/
+.htaccess  404.html  css/  de/  es/  favicon.ico  fonts/  fr/  images/  index.html  it/  js/  privacy/  pt/  robots.txt  sitemap.xml  site.webmanifest  wiki/
 ```
 
 Todos los enlaces son relativos, así que la web también funciona abierta desde el disco (`index.html` en un
@@ -30,14 +31,14 @@ muestra `index.html`; en el servidor las dos cosas son como deben.
 
 | Ruta | Contenido |
 |---|---|
-| `index.html`, `wiki/` | Inglés: la página principal y la wiki |
-| `es/` | Español: `es/index.html` y `es/wiki/` |
-| `fr/`, `de/`, `pt/`, `it/` | La página principal en francés, alemán, portugués de Brasil e italiano (enlazan la wiki en inglés y lo indican) |
+| `index.html`, `wiki/`, `privacy/` | Inglés: la página principal, la wiki y la página de privacidad |
+| `es/` | Español: `es/index.html`, `es/wiki/` y `es/privacidad/` |
+| `fr/`, `de/`, `pt/`, `it/` | La página principal y la de privacidad en francés, alemán, portugués de Brasil e italiano (enlazan la wiki en inglés y lo indican) |
 | `css/`, `js/` | El estilo, los colores de los temas y el script (con un hash en el nombre), y los índices del buscador |
 | `images/` | Logotipos, capturas en cada idioma, iconos e imágenes para compartir |
 | `fonts/` | La fuente Inter (WOFF2) y su licencia, `OFL.txt` |
 | `404.html`, `favicon.ico`, `robots.txt`, `sitemap.xml`, `site.webmanifest` | Página de error, icono, buscadores y manifiesto web |
-| `.htaccess` | Apache: HTTPS, cabeceras de seguridad, caché, compresión y la página 404 (sale de `website/server/htaccess`) |
+| `.htaccess` | Apache: HTTPS, redirecciones 301, cabeceras de seguridad, caché, compresión y la página 404 (sale de `website/server/htaccess`) |
 
 ## Qué tiene
 
@@ -56,8 +57,64 @@ muestra `index.html`; en el servidor las dos cosas son como deben.
 - SEO: título, descripción y dirección canónica en cada página, tarjetas Open Graph y Twitter con imagen, datos
   estructurados (`SoftwareApplication`, `TechArticle`, `BreadcrumbList`), `sitemap.xml` con los dos idiomas,
   `robots.txt`, página `404.html` y una imagen para compartir por idioma.
+- Direcciones amigables: cada página es una carpeta (`/wiki/networks/`, `/es/wiki/networks/`, `/es/privacidad/`),
+  y `sitemap.xml` las lista todas con sus versiones en los otros idiomas. Las direcciones antiguas o escritas a
+  mano reciben una redirección permanente (301); consulta [Redirecciones](#redirecciones).
 - Velocidad: imágenes WebP con su tamaño, CSS y JavaScript con un hash en el nombre (en caché un año), gzip.
 - Tipografía: Inter, servida desde la propia web (solo caracteres latinos, unos 140 KB para cuatro grosores).
+
+## Analítica y privacidad
+
+La web cuenta las visitas con Google Analytics 4 (identificador `G-WDKLSYZQ2M`, `GA_ID` en
+`website/content.py`), pero solo con el permiso del visitante:
+
+- Cada página tiene un aviso con **Aceptar** y **Rechazar** y un enlace a la página de privacidad. Hasta que el
+  visitante pulsa **Aceptar**, no se carga nada de Google ni se guarda ninguna cookie. Sin JavaScript, el aviso no
+  aparece y no se carga nada.
+- Lo que elige se guarda en el almacenamiento local del navegador (`xirc-consent`). **Cookies**, al final de cada
+  página, vuelve a abrir el aviso; rechazar después de haber aceptado borra las cookies `_ga`.
+- `js/site.js` carga `gtag.js` con el modo de consentimiento v2 de Google: todo denegado por defecto y solo
+  `analytics_storage` concedido tras **Aceptar**. Las señales de Google y la personalización de anuncios están
+  desactivadas.
+- La página de privacidad (`/privacy/`, `/es/privacidad/`, `/fr/confidentialite/`, `/de/datenschutz/`,
+  `/pt/privacidade/`, `/it/privacy/`) explica qué se mide, las cookies y cuánto duran, cómo cambiar lo elegido y
+  quién es el responsable. Sus textos están en `PRIVACY`, en `website/content.py`.
+- La Content-Security-Policy de `website/server/` permite `https://www.googletagmanager.com` para el script y
+  `https://*.google-analytics.com`, `https://*.analytics.google.com` y `https://*.googletagmanager.com` para las
+  mediciones, y nada más de fuera. `--check` falla si un archivo del servidor no los permite.
+
+Para dejar de usar Analytics, pon `GA_ID = ""`: el aviso y el script dejan de añadirse a las páginas.
+
+## Redirecciones
+
+Las redirecciones se escriben en un solo sitio, `redirect_rules()` en `scripts/build_site.py`, y se copian en los
+tres archivos del servidor entre las líneas `>>> 301 redirects` y `<<< 301 redirects`:
+`website/server/htaccess`, `irc.xbnc.org-apache.conf` e `irc.xbnc.org.conf` (nginx). Después de cambiar una
+regla o de añadir una página a la wiki, ejecuta:
+
+```sh
+python scripts/build_site.py --server-confs
+```
+
+`--check` falla si un archivo del servidor tiene reglas distintas de las del generador. Todas las redirecciones
+son permanentes (301):
+
+| Desde | Hacia |
+|---|---|
+| `/index.html`, `/wiki/index.html`… | La propia carpeta: `/`, `/wiki/`… |
+| `/wiki/networks.html` (cualquier nombre `.html` antiguo que no exista) | `/wiki/networks/` |
+| `/en/`, `/en/…` | `/`, `/…` (el inglés está en la raíz) |
+| `/wiki/es/…` | `/es/wiki/…` |
+| Los nombres de los documentos del repositorio: `/docs/NETWORKS.md`, `/NETWORKS.md`, `/docs/es/NETWORKS.md`, `/README.es.md`… | Su página de la wiki: `/wiki/networks/`, `/es/wiki/networks/`, `/es/wiki/overview/`… |
+| `/download`, `/es/descargas`, `/fr/telechargement`… | La sección de descarga de la página principal en ese idioma |
+| `/docs`, `/es/docs` | La wiki |
+| `/cookies`, `/es/cookies`, `/es/privacy`… | La página de privacidad en ese idioma |
+| `/changelog` | `/wiki/changelog/` |
+| `/github`, `/source` | El repositorio en GitHub |
+
+Con Apache y `.htaccess`, la reescritura necesita `AllowOverride All` y `Options +SymLinksIfOwnerMatch` (o
+`FollowSymLinks`) en la carpeta de la web. El host virtual de Apache de `irc.xbnc.org-apache.conf` lleva las
+reglas él mismo, así que mantiene `AllowOverride None`.
 
 ## Generarla en tu equipo
 
@@ -168,4 +225,7 @@ repositorio. Quita la excepción cuando Pillow publique la corrección.
 ## Después del lanzamiento
 
 - Añade la web a Google Search Console y a Bing Webmaster Tools y envíales `https://irc.xbnc.org/sitemap.xml`.
+- En Google Analytics (la propiedad de `G-WDKLSYZQ2M`), deja desactivadas las **señales de Google** y los enlaces
+  de publicidad, y elige cuánto tiempo se conservan los datos (*Administrar → Recogida y modificación de datos →
+  Conservación de datos*).
 - Comprueba las cabeceras con `curl -sI https://irc.xbnc.org/` y la velocidad con PageSpeed Insights.

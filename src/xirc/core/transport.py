@@ -8,7 +8,7 @@ import ssl
 import time
 from dataclasses import dataclass
 
-from ..protocol.message import MAX_INCOMING_LINE_BYTES
+from ..protocol.message import MAX_INCOMING_LINE_BYTES, ProtocolError
 from .certs import fingerprint
 from .proxy import ProxyConfig, ProxyError, open_via_proxy
 from ..i18n import _
@@ -215,6 +215,9 @@ class Connection:
     def write_line(self, line: str) -> None:
         if self.writer is None or self.writer.is_closing():
             raise TransportError(_("Conexión cerrada"))
+        if any(c in line for c in "\r\n\0"):
+            # one call is one line: a CR or LF inside it would let text become a second command
+            raise ProtocolError("line contains CR, LF or NUL")
         self.writer.write(line.encode("utf-8") + b"\r\n")
 
     async def drain(self) -> None:

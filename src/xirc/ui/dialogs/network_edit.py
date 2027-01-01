@@ -129,7 +129,7 @@ class NetworkEditDialog(QDialog):
         bf.addRow(_("Dispositivo:"), self.bnc_device)
         bf.addRow(_("Panel web:"), self.bnc_panel)
         bf.addRow(_("Así conectará:"), self.bnc_preview)
-        bf.addRow(_muted(_("Una conexión es una red, como en mIRC: para otra red de tu xBNC, duplica esta entrada "
+        bf.addRow(_muted(_("Cada conexión es una red: para otra red de tu xBNC, duplica esta entrada "
                            "y cambia la red. Indica en «Servidores» la dirección y el puerto de IRC con SSL que "
                            "muestra tu panel (6697, 8443 u otro).")))
         if self.net.bnc_netid:
@@ -142,16 +142,24 @@ class NetworkEditDialog(QDialog):
         for ident in getattr(self, "identities", []):
             self.identity.addItem(f"{ident.name} ({ident.nick})", ident.id)
         self.identity.setCurrentIndex(max(0, self.identity.findData(self.net.identity_id)))
+        from .preferences import MoreOptions
         f.addRow(_("Tipo de conexión:"), self.kind)
         f.addRow(self.bnc_box)
-        f.addRow(_("Identidad:"), self.identity)
         self.kind.currentIndexChanged.connect(self._kind_changed)
         f.addRow(_("Nombre de la red:"), self.name)
         f.addRow(_("Nick:"), self.nick)
-        f.addRow(_("Nicks alternativos:"), self.alt)
-        f.addRow(_("Usuario (ident):"), self.username)
-        f.addRow(_("Nombre real:"), self.realname)
         f.addRow("", self.autoconnect)
+        # what most people never change: folded, and open when it is already in use
+        more = QWidget()
+        mf = QFormLayout(more)
+        mf.setContentsMargins(0, 0, 0, 0)
+        mf.addRow(_("Identidad:"), self.identity)
+        mf.addRow(_("Nicks alternativos:"), self.alt)
+        mf.addRow(_("Usuario (ident):"), self.username)
+        mf.addRow(_("Nombre real:"), self.realname)
+        self.general_more = MoreOptions(_("Más opciones (identidad, nicks alternativos, usuario y nombre real)"), more)
+        self.general_more.set_open(bool(self.net.identity_id))
+        f.addRow(self.general_more)
         return w
 
     def _kind_changed(self) -> None:
@@ -178,7 +186,7 @@ class NetworkEditDialog(QDialog):
         s = self._first_server()
         lines = [_("Contraseña del servidor: {pw}").format(pw=xbnc.server_password_preview(user, net, dev))]
         if s:
-            lines.append(_("Equivale en mIRC a: {line}").format(
+            lines.append(_("Línea /server: {line}").format(
                 line=xbnc.mirc_line(s.host, s.port, s.tls, user, net, dev)))
         self.bnc_preview.setText("\n".join(lines))
 

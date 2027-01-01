@@ -61,8 +61,8 @@ Commands that xIRC does not know are sent to the server as they are (for example
 | `/raw` | `/raw LINE` | Sends a line to the server as it is | yes |
 | `/reconnect` | `/reconnect` | Reconnects the current network | no |
 | `/reload` | `/reload name` | Reloads a plugin | no |
-| `/script` | `/script reload \| list \| vars` | Manages the mIRC-style scripts (Alt+R opens the editor) | no |
-| `/server` | `/server [-m] [server [+]port [password]]` | Without arguments it reconnects the current network. With a server it connects as in mIRC: + before the port turns on TLS, and a password user/network@device:password enters that xBNC network | no |
+| `/script` | `/script reload \| list \| vars` | Manages your scripts (Alt+R opens the editor) | no |
+| `/server` | `/server [-m] [server [+]port [password]]` | Without arguments it reconnects the current network. With a server it connects to it: + before the port turns on TLS, and a password user/network@device:password enters that xBNC network | no |
 | `/setkey` | `/setkey [#channel\|nick] [cbc:\|ecb:]key` | Turns on FiSH encryption with a shared key (CBC if no mode is given) | no |
 | `/topic` | `/topic [#channel] [new topic]` | Shows or changes the channel topic | yes |
 | `/umode` | `/umode modes` | Changes your user modes | yes |
@@ -112,7 +112,7 @@ Change them in *Preferences → Aliases* or with `/alias` and `/unalias`.
 
 An alias can run several commands separated by a line break (in Preferences it is written as `\n`). Aliases can be nested up to 5 levels.
 
-## Connecting with `/server`, as in mIRC
+## Connecting with `/server`
 
 | Line | What it does |
 |---|---|

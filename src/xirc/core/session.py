@@ -98,6 +98,29 @@ def _ts(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
 
 
+# Messages to account services that carry a password: shown, stored and logged without it.
+SERVICE_NICKS = {"nickserv", "ns", "chanserv", "cs", "q", "authserv", "x", "hostserv", "operserv", "botserv",
+                 "memoserv", "userserv"}
+SECRET_WORDS = {"IDENTIFY", "ID", "REGISTER", "GHOST", "RECOVER", "REGAIN", "RELEASE", "AUTH", "LOGIN", "PASS",
+                "PASSWORD", "CONFIRM", "VERIFY", "RESETPASS", "SETPASS"}
+HIDDEN = "••••••"
+
+
+def mask_secrets(target: str, text: str) -> str:
+    """'IDENTIFY alice hunter2' to NickServ (or Q, AuthServ, X…) -> 'IDENTIFY ••••••'."""
+    if target.split("@", 1)[0].lower() not in SERVICE_NICKS:
+        return text
+    words = text.split()
+    if not words:
+        return text
+    first = words[0].upper()
+    if first in SECRET_WORDS and len(words) > 1:
+        return f"{words[0]} {HIDDEN}"
+    if first == "SET" and len(words) > 2 and words[1].upper() in ("PASSWORD", "PASS"):
+        return f"{words[0]} {words[1]} {HIDDEN}"
+    return text
+
+
 def redact(line: str) -> str:
     """Remove secrets from a raw line before it is ever logged."""
     try:
@@ -106,10 +129,10 @@ def redact(line: str) -> str:
         return _("<línea no válida>")
     if msg.command in SENSITIVE_COMMANDS:
         return f"{msg.command} <oculto>"
-    if msg.command == "PRIVMSG" and msg.params and msg.params[0].lower() in ("nickserv", "nickserv@services."):
-        text = msg.param(1).split(" ", 1)[0].upper()
-        if text in ("IDENTIFY", "REGISTER", "GHOST", "RECOVER", "REGAIN", "SET"):
-            return f"PRIVMSG {msg.params[0]} :{text} <oculto>"
+    if msg.command in ("PRIVMSG", "NOTICE", "SQUERY") and len(msg.params) >= 2:
+        masked = mask_secrets(msg.params[0], msg.params[1])
+        if masked != msg.params[1]:
+            return f"{msg.command} {msg.params[0]} :{masked}"
     return line
 
 
@@ -204,7 +227,9 @@ class Session:
     async def disconnect(self, message: str | None = None) -> None:
         """User-requested disconnect: send QUIT and do not reconnect."""
         self._stop = True
-        self._quit_message = message if message is not None else self.prefs.quit_message
+        from ..config.settings import default_quit_message
+        self._quit_message = message if message is not None else (self.prefs.quit_message.strip()
+                                                                   or default_quit_message())
         if self.conn and self.connected:
             try:
                 self.conn.write_line(Message("QUIT", [self._quit_message]).serialize())
@@ -261,6 +286,8 @@ class Session:
             raise TransportError(_('{target} está marcado como cifrado pero su clave FiSH no está disponible: usa /setkey o /delkey. El mensaje no se ha enviado.').format(target=target))
         if fk:
             limit = fish.max_plain_bytes(limit, fk[1])
+        # a pasted CRLF or a lone CR is a line break too, and NUL can never be sent: no line is refused for it
+        text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\0", "")
         for line in text.split("\n"):
             if not line:
                 continue
@@ -1825,6 +1852,8 @@ class Session:
             self._highlighter.use_nick = self.prefs.highlight_nick
             highlight = self._highlighter.matches(body, self.state.nick)
         prefix = self.state.prefix_of(stripped_target, source_nick) if is_chan else ""
+        if from_me:
+            body = mask_secrets(stripped_target, body)   # your password to NickServ is never shown or stored
         if not from_me and not history and key != ACTIVE:
             self.emit(ev.Typing(self.id, key, source_nick, "done"))
         self.emit(ev.ChatLine(self.id, key, kind, body, msg.time, nick=source_nick, prefix=prefix,
@@ -1869,7 +1898,7 @@ class Session:
         elif command == "CLIENTINFO":
             reply = "ACTION CLIENTINFO DCC PING SOURCE TIME VERSION"
         elif command == "SOURCE":
-            reply = "xIRC"
+            reply = "https://github.com/x-bnc/xIRC"     # the CTCP spec: where the client's source code is
         if reply is not None:
             self._ctcp_times.append(now)
             try:
@@ -1890,6 +1919,7 @@ class Session:
             key = ACTIVE
         kind = "action" if action else ("notice" if notice else "privmsg")
         prefix = self.state.prefix_of(target, self.state.nick) if is_chan else ""
+        text = mask_secrets(target, text)
         self.emit(ev.ChatLine(self.id, key, kind, text, datetime.now(timezone.utc), nick=self.state.nick,
                               prefix=prefix, self_msg=True, encrypted=encrypted))
 

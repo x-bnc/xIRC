@@ -1,6 +1,6 @@
 ﻿; Windows installer for xIRC (Inno Setup 6). Run PyInstaller first.
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 [Setup]
 AppId={{6C1E4E1A-9B5B-4C5E-9B1D-1E2C0A7F1C01}

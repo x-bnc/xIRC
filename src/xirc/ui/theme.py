@@ -10,7 +10,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QSize
 from PySide6.QtGui import QColor, QFontMetrics, QPalette
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QStyledItemDelegate, QTableView
+from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox,
+                               QKeySequenceEdit, QLineEdit, QPushButton, QRadioButton, QStyledItemDelegate,
+                               QTableView, QToolButton, QWidget)
+
+# what keep_height() looks after: the controls that show text inside a box
+FIELD_TYPES = (QLineEdit, QComboBox, QAbstractSpinBox, QKeySequenceEdit, QPushButton, QToolButton, QCheckBox,
+               QRadioButton)
 
 RESOURCES = Path(__file__).resolve().parent.parent / "resources"
 
@@ -316,6 +322,9 @@ class RoomyRows(QObject):
         for w in app.allWidgets():                       # windows already open (compact mode toggled)
             if isinstance(w, QAbstractItemView):
                 cls._instance.fit(w)
+            elif isinstance(w, FIELD_TYPES):
+                w.setMinimumHeight(0)                    # the font or the padding changed: measure again
+                keep_height(w)
 
     def fit(self, view: QAbstractItemView) -> None:
         if type(view.itemDelegate()) is QStyledItemDelegate:   # only views that use Qt's plain delegate
@@ -326,9 +335,23 @@ class RoomyRows(QObject):
         view.doItemsLayout()
 
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.Polish and isinstance(obj, QAbstractItemView):
+        t = event.type()
+        if t == QEvent.Polish and isinstance(obj, QAbstractItemView):
             self.fit(obj)
+        if t in (QEvent.Polish, QEvent.FontChange, QEvent.StyleChange) and isinstance(obj, FIELD_TYPES):
+            keep_height(obj)
         return False
+
+
+def keep_height(w: QWidget) -> None:
+    """A field, list box, button or check box never gets lower than the height its text needs: a layout with too
+    little room would otherwise squash it and cut what is written inside (the stylesheet's padding is not part
+    of Qt's minimum size)."""
+    if w.objectName() in ("homeCard", "segment", "headerButton", "inputButton", "moreOptions"):
+        return                               # these size themselves
+    need = w.sizeHint().height()
+    if need > 0 and w.minimumHeight() < need:
+        w.setMinimumHeight(need)
 
 
 def stylesheet(c: Colors, compact: bool = False) -> str:
@@ -486,4 +509,29 @@ def stylesheet(c: Colors, compact: bool = False) -> str:
         *[searchMatch="true"] {{ border: 1px solid {c.accent}; border-radius: 4px; }}
         QLabel[searchMatch="true"] {{ color: {c.accent}; border: none; }}
         QLabel#typing {{ color: {c.muted}; font-style: italic; }}
+
+        /* start page, hints and the "more options" switches */
+        QScrollArea#home, QWidget#homeBody {{ background: {c.base}; border: none; }}
+        QLabel#homeTitle {{ color: {c.text}; font-size: {'15pt' if compact else '18pt'}; font-weight: 700; }}
+        QLabel#homeSection {{ color: {c.muted}; font-size: 9pt; font-weight: 700; }}
+        QPushButton#homeCard {{ background: {c.surface}; border: 1px solid {c.border}; border-radius: 14px;
+                           text-align: left; padding: 0; }}
+        QPushButton#homeCard:hover {{ border: 1px solid {c.accent}; background: {hover}; }}
+        QPushButton#homeCard:disabled {{ background: {c.window}; }}
+        QLabel#homeCardTitle:disabled {{ color: {c.muted}; }}
+        QLabel#homeCardTitle {{ color: {c.text}; font-weight: 700; font-size: {'10pt' if compact else '11pt'}; }}
+        QFrame#homeRow {{ background: {c.surface}; border: 1px solid {soft_border}; border-radius: 10px; }}
+        QLabel#homeRowName {{ color: {c.text}; font-weight: 600; }}
+        QFrame#hintBar {{ background: {mix(c.accent, c.base, 0.86)}; border: 1px solid {mix(c.accent, c.base, 0.55)};
+                           border-radius: 10px; }}
+        QFrame#hintBar QLabel {{ color: {c.text}; }}
+        QToolButton#headerButton[labeled="true"] {{ padding: {'3px 8px' if compact else '6px 10px'}; color: {c.text}; }}
+        QToolButton#moreOptions {{ background: transparent; border: none; color: {c.accent}; font-weight: 600;
+                           padding: 4px 0; text-align: left; }}
+        QToolButton#moreOptions:hover {{ text-decoration: underline; }}
+        QLabel#pageIntro {{ color: {c.muted}; padding-bottom: 6px; }}
+        QPushButton#segment {{ background: {c.surface}; border: 1px solid {c.border}; border-radius: 12px;
+                           padding: 0; text-align: left; }}
+        QPushButton#segment:hover {{ border-color: {mix(c.accent, c.border, 0.5)}; }}
+        QPushButton#segment:checked {{ background: {mix(c.accent, c.base, 0.86)}; border: 2px solid {c.accent}; }}
     """

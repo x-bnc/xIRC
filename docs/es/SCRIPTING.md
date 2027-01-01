@@ -1,9 +1,9 @@
-# Scripting en xIRC (estilo mIRC)
+# Scripts en xIRC
 
 [English](../SCRIPTING.md) · **Español**
 
-xIRC incluye un lenguaje de scripts compatible con la forma de trabajar de mIRC: alias, eventos, variables e
-identificadores. Los scripts se editan en **Herramientas → Editor de scripts** (Alt+R) y se aplican al pulsar
+xIRC incluye un lenguaje de scripts con alias, eventos, variables e identificadores, en el formato que usan
+los scripts de IRC desde hace años, así que muchos scripts existentes funcionan con pocos cambios. Los scripts se editan en **Herramientas → Editor de scripts** (Alt+R) y se aplican al pulsar
 *Guardar y aplicar*, sin reiniciar.
 
 Los archivos están en la carpeta `scripts` de la configuración (`~/.config/xirc/scripts/` en Linux). Se cargan
@@ -12,7 +12,7 @@ todos los `.xrc` y `.mrc`. El primero, `aliases.xrc`, trae ejemplos.
 ## Alias
 
 ```
-; alias de una línea (como la sección Aliases de mIRC)
+; alias de una línea
 /j join #$$1
 /op mode $chan +o $$1
 
@@ -29,7 +29,7 @@ alias suma { return $calc($1 + $2) }
 - Se llaman como cualquier comando: `/saluda ana`.
 - Un alias puede tener el nombre de un comando integrado y lo sustituye. Para llamar al comando original usa
   `!`: `/!join #canal`. Dentro del propio alias, su nombre siempre llama al comando integrado.
-- `alias -l nombre { … }` marca un alias como local (solo documental en xIRC 1.0.0).
+- `alias -l nombre { … }` marca un alias como local (por ahora solo documental).
 
 ## Eventos
 
@@ -53,7 +53,7 @@ Formato: `on <nivel>:<EVENTO>:<texto>:<destino>:<comandos>`.
 
 | Parte | Valores |
 |---|---|
-| nivel | `*` (los niveles de usuario de mIRC no se usan) |
+| nivel | `*` (no se usan niveles de usuario) |
 | texto | Solo en TEXT/ACTION/NOTICE: patrón con `*` y `?`, sin distinguir mayúsculas; se comparan los mensajes sin colores |
 | destino | `#` cualquier canal, `?` privados, `*` todo, `#canal` o `#a,#b` |
 
@@ -118,9 +118,9 @@ compatibilidad.
 - Los mensajes que envía un script pasan por el mismo control anti-flood que los tuyos.
 - Los errores se muestran en la ventana correspondiente con el archivo y la línea.
 
-## Diferencias con mIRC
+## Lo que no está disponible
 
-No existen (en 1.0.0): niveles de usuario, ventanas personalizadas (`@ventana`), diálogos, sockets, `$read`/`write`
+Todavía no existen: niveles de usuario, ventanas personalizadas (`@ventana`), diálogos, sockets, `$read`/`write`
 a archivos, hash tables ni `goto`. Para tareas que necesiten eso, usa un [plugin en Python](PLUGINS.md).
 
 ## Alias de una línea en Preferencias

@@ -42,4 +42,4 @@ def test_tui_starts_and_quits(tmp_path):
         os.kill(pid, 9)
         pytest.fail("la TUI no terminó")
     text = out.decode("utf-8", "replace")
-    assert "Libera.Chat" in text  # /networks listed the default networks
+    assert "AfterNET" in text  # /networks listed the default networks (in alphabetical order)

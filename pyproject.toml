@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xirc"
-version = "1.0.0"
+dynamic = ["version"]        # from src/xirc/__init__.py (scripts/set_version.py puts the tag there)
 description = "xIRC — the IRC client of xBNC: modern, cross-platform and open source"
 readme = "README.md"
 license = "GPL-3.0-or-later"
@@ -46,6 +46,9 @@ xirc = "xirc.app:main"
 
 [project.gui-scripts]
 xirc-gui = "xirc.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "xirc.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

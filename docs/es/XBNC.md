@@ -8,7 +8,7 @@ te deja leerlo desde cualquier dispositivo. xIRC es su cliente de escritorio.
 ## Cómo se conecta xIRC a xBNC
 
 xIRC se conecta exactamente como el panel de xBNC indica a cualquier cliente (*Redes → tu red → Conecta tu
-cliente IRC*), y exactamente como la línea de mIRC que te da el panel:
+cliente IRC*), y exactamente como la línea `/server` que te da el panel:
 
 ```
 /server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD
@@ -24,28 +24,28 @@ cliente IRC*), y exactamente como la línea de mIRC que te da el panel:
 | `YOUR_PASSWORD` | La contraseña del panel |
 
 Así que la **contraseña de servidor** que envía xIRC (`PASS`) es `usuario/red@dispositivo:contraseña`. Una
-conexión es una red, como en mIRC: para dos redes tienes dos entradas (`alice/ExampleNet@…` y `alice/OtherNet@…`). xBNC
+conexión es una red: para dos redes tienes dos entradas (`alice/ExampleNet@…` y `alice/SecondNet@…`). xBNC
 acepta también el orden `usuario@dispositivo/red`, pero xIRC usa el orden del panel.
 
 ## Añadir tu xBNC
 
 ### Con la línea del panel (recomendado)
 
-1. En el panel de xBNC abre *Redes → tu red → Conecta tu cliente IRC* y copia la línea de mIRC.
-2. En xIRC abre el asistente del primer arranque, *xBNC → Mis xBNC… → Añadir…* o *Lista de
-   redes → Añadir xBNC…*.
+1. En el panel de xBNC abre *Redes → tu red → Conecta tu cliente IRC* y copia la línea `/server`.
+2. En xIRC pulsa *Usar mi xBNC* en la página de inicio (la pestaña **Mi xBNC**), o *xBNC → Mis xBNC… →
+   Añadir…* o *Lista de redes → Añadir xBNC…*.
 3. Pega la línea en **Línea del panel** y pulsa **Rellenar**. Se rellenan servidor, puerto, TLS, usuario, red y
    dispositivo. Si la línea todavía dice `YOUR_PASSWORD`, la casilla de contraseña queda vacía: escribe ahí tu
    contraseña (la línea pegada se borra para que no quede ninguna contraseña a la vista).
 4. Para añadir más redes de la misma cuenta, escríbelas en **Redes** separadas por comas
-   (`ExampleNet, OtherNet, ThirdNet`): xIRC crea una entrada por cada una, todas con la misma contraseña.
-5. **Así conectará** muestra la contraseña de servidor y la línea de mIRC equivalente antes de guardar.
-   **Copiar línea de mIRC** la copia.
+   (`ExampleNet, SecondNet, ThirdNet`): xIRC crea una entrada por cada una, todas con la misma contraseña.
+5. En **Más opciones**, **Así conectará** muestra la contraseña de servidor y la línea `/server` antes de guardar, y
+   **Copiar la línea /server** la copia, para configurar otro programa con los mismos datos.
 
 También puedes pegar solo la contraseña de servidor (`alice/ExampleNet@xirc:contraseña`) o `servidor:puerto`
 seguido de ella.
 
-### Escribiendo `/server`, como en mIRC
+### Escribiendo `/server`
 
 En cualquier ventana:
 
@@ -54,7 +54,7 @@ En cualquier ventana:
 ```
 
 xIRC crea la entrada *ExampleNet (xBNC)* con tu nick actual (o la reutiliza si ya existe), guarda la contraseña en
-el almacén seguro del sistema y conecta. Ver [COMMANDS.md](COMMANDS.md#conectar-con-server-como-en-mirc).
+el almacén seguro del sistema y conecta. Ver [COMMANDS.md](COMMANDS.md#conectar-con-server).
 
 La contraseña se toma como inicio de sesión de xBNC solo cuando tiene la forma de xBNC (`usuario/red`, con
 `@dispositivo` si quieres); cualquier otra, como `usuario:contraseña`, se envía como una contraseña de servidor
@@ -100,7 +100,7 @@ Los mensajes habituales:
 | `Too many failed logins from your address…` | Corrige la contraseña y espera, o pide a un administrador que desbloquee la dirección |
 
 (xBNC muestra estos mensajes en el idioma configurado en el servidor.) Después de corregirlo, conecta otra vez
-(*Servidor → Conectar*).
+(*Conversación → Conectar*).
 
 ## Certificados autofirmados
 

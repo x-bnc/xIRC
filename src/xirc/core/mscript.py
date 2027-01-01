@@ -1223,12 +1223,12 @@ class ScriptEngine:
 
 
 DEFAULT_SCRIPT = """; =====================================================================
-;  Scripts de xIRC (estilo mIRC). Este archivo se carga al iniciar.
+;  Scripts de xIRC. Este archivo se carga al iniciar.
 ;  Edítalo en Herramientas → Editor de scripts (Alt+R) y pulsa «Guardar y aplicar».
 ;  Guía completa: docs/SCRIPTING.md
 ; =====================================================================
 
-; --- Alias de una línea (como en la sección Aliases de mIRC) ---
+; --- Alias de una línea ---
 /j join #$$1
 /q query $$1
 /op mode $chan +o $$1

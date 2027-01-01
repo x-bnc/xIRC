@@ -328,3 +328,25 @@ def test_group_header_format():
                     self_msg=False, highlight=False, history=False, prefs=p, colors=BUILTIN["dark"])).replace("&nbsp;", " ")
     assert plain.startswith("[ y2k ]hola") or plain.startswith("[ y2k ]")
     assert stamp not in plain
+
+
+def test_passwords_to_services_are_masked():
+    from xirc.core.session import mask_secrets, redact
+    assert mask_secrets("NickServ", "IDENTIFY alice hunter2") == "IDENTIFY ••••••"
+    assert mask_secrets("nickserv@services.example.org", "identify hunter2") == "identify ••••••"
+    assert mask_secrets("Q@CServe.quakenet.org", "AUTH alice hunter2") == "AUTH ••••••"
+    assert mask_secrets("x@channels.undernet.org", "login alice hunter2") == "login ••••••"
+    assert mask_secrets("NickServ", "SET PASSWORD hunter2") == "SET PASSWORD ••••••"
+    assert mask_secrets("NickServ", "INFO alice") == "INFO alice"          # nothing secret: unchanged
+    assert mask_secrets("#xirc", "IDENTIFY hunter2") == "IDENTIFY hunter2"  # not a service
+    assert "hunter2" not in redact("PRIVMSG Q@CServe.quakenet.org :AUTH alice hunter2")
+
+
+def test_server_time_without_zone_is_utc():
+    from datetime import timezone
+    from xirc.protocol.message import Message, ProtocolError
+    m = Message.parse("@time=2026-12-31T10:00:00.000 :a!b@c PRIVMSG #x :hola")
+    assert m.time.tzinfo is not None and m.time.utcoffset().total_seconds() == 0
+    import pytest
+    with pytest.raises(ProtocolError):
+        Message.parse("PRİVMSG #x :no ascii command")

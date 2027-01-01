@@ -1,8 +1,9 @@
-# Scripting in xIRC (mIRC style)
+# Scripting in xIRC
 
 **English** · [Español](es/SCRIPTING.md)
 
-xIRC includes a scripting language that works the way mIRC does: aliases, events, variables and identifiers.
+xIRC includes a scripting language with aliases, events, variables and identifiers, in the format IRC scripts
+have used for years, so existing scripts often work with few changes.
 Scripts are edited in **Tools → Script editor** (Alt+R) and applied with *Save and apply*, without restarting.
 
 The files are in the `scripts` folder of the settings (`~/.config/xirc/scripts/` on Linux). Every `.xrc` and
@@ -11,7 +12,7 @@ The files are in the `scripts` folder of the settings (`~/.config/xirc/scripts/`
 ## Aliases
 
 ```
-; one-line alias (like mIRC's Aliases section)
+; one-line alias
 /j join #$$1
 /op mode $chan +o $$1
 
@@ -28,7 +29,7 @@ alias sum { return $calc($1 + $2) }
 - They are called like any command: `/greet ana`.
 - An alias can have the name of a built-in command and replaces it. To call the original command use `!`:
   `/!join #channel`. Inside the alias itself, its own name always calls the built-in command.
-- `alias -l name { … }` marks an alias as local (documentation only in xIRC 1.0.0).
+- `alias -l name { … }` marks an alias as local (documentation only for now).
 
 ## Events
 
@@ -52,7 +53,7 @@ Format: `on <level>:<EVENT>:<text>:<target>:<commands>`.
 
 | Part | Values |
 |---|---|
-| level | `*` (mIRC user levels are not used) |
+| level | `*` (user levels are not used) |
 | text | Only in TEXT/ACTION/NOTICE: a pattern with `*` and `?`, case-insensitive; messages are compared without colors |
 | target | `#` any channel, `?` private chats, `*` everything, `#channel` or `#a,#b` |
 
@@ -116,9 +117,9 @@ Statements are separated by line breaks or by ` | `. A leading dot (`.msg`) is a
 - Messages sent by a script go through the same flood control as yours.
 - Errors are shown in the corresponding window with the file and the line.
 
-## Differences from mIRC
+## What is not available
 
-Not available (in 1.0.0): user levels, custom windows (`@window`), dialogs, sockets, `$read`/`write` to files,
+Not available yet: user levels, custom windows (`@window`), dialogs, sockets, `$read`/`write` to files,
 hash tables and `goto`. For tasks that need them, use a [Python plugin](PLUGINS.md).
 
 ## One-line aliases in Preferences

@@ -10,7 +10,7 @@
 
 ---
 
-**xIRC 1.0.0** is a desktop IRC client for Linux, Windows and macOS. It works with any IRC network, and it is
+**xIRC** is a desktop IRC client for Linux, Windows and macOS. It works with any IRC network, and it is
 made to get the most out of **[xBNC](https://xbnc.org)**, the bouncer that keeps your connections open and stores
 your history: xIRC connects to xBNC exactly the way the xBNC panel shows (one connection per network, with the
 login in the server password), the history arrives without duplicates, and what you read on one device is
@@ -21,7 +21,7 @@ marked as read on the others.
 ## Highlights
 
 - **xBNC integration**: paste the line that the xBNC panel gives you (`/server bnc.example.com +6697
-  alice/ExampleNet@xirc:PASSWORD`) and xIRC fills everything in; one entry per network, as in mIRC; one read
+  alice/ExampleNet@xirc:PASSWORD`) and xIRC fills everything in; one entry per network; one read
   position per device; shared read markers (`draft/read-marker`); history with `draft/chathistory` (only
   what you missed); an xBNC menu (`*status`, add networks, web panel); self-signed certificates accepted safely
   by fingerprint; a refused login stops reconnecting so that xBNC does not block your IP; *My xBNC → Status…*
@@ -29,7 +29,7 @@ marked as read on the others.
 - **Connects the way each network expects**: SASL PLAIN/EXTERNAL, NickServ, services bots such as QuakeNet's
   Q or GameSurge's AuthServ, Undernet's Login on Connect, user modes on connect (`+x`), and channels joined only
   once the login or the hidden host is confirmed. A list of known networks with checked servers, ports and TLS.
-- **mIRC-style scripting**: aliases with blocks, `if/elseif/else`, `while`, variables, more than 60 identifiers
+- **Scripting**: aliases with blocks, `if/elseif/else`, `while`, variables, more than 60 identifiers
   (`$nick`, `$chan`, `$calc`, `$gettok`…), `on TEXT/JOIN/CONNECT…` events, timers and an editor (Alt+R).
 - **History and search**: everything in SQLite with full-text search that ignores case and accents, filters by
   network, channel, nick and dates, and export to TXT/JSON.
@@ -38,12 +38,12 @@ marked as read on the others.
   parts, a new-messages line, link and image previews (on click, for privacy), emoji with a picker and
   `:shortcodes:`.
 - **Productivity**: command palette (Ctrl+P), detachable windows, history search (Ctrl+Shift+F), configurable
-  shortcuts, identities, favorites, URL grabber, watched users, `/server` like mIRC, networks that fold in
+  shortcuts, identities, favorites, URL grabber, watched users, `/server host +port` to connect in one line, networks that fold in
   the list (one badge counts their unread messages), a mentions view (Ctrl+Shift+H), Preferences with a search
-  box, and importing your networks from HexChat or mIRC.
+  box, and importing your networks from another IRC client.
 - **For operators**: channel panel (modes, topic, bans/exceptions/invites), kick reasons, confirmation of mass
   actions and per-channel flood protection.
-- **Encryption**: end-to-end messages with FiSH (compatible with mIRC, HexChat and xBNC's `*crypt`) and an
+- **Encryption**: end-to-end messages with FiSH (compatible with the FiSH of other IRC clients and xBNC's `*crypt`) and an
   encrypted history on your computer. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
 - **Security**: TLS always verified, STS, SASL, passwords in the system's store, a lock with a password,
   updates verified with SHA-256 and an Ed25519 signature, plugins with declared permissions.
@@ -60,6 +60,10 @@ marked as read on the others.
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
+
+| Start page | Joining a channel |
+|---|---|
+| ![Start page](docs/images/xirc-home.png) | ![Join a channel](docs/images/xirc-join.png) |
 
 | Charcoal (dark) | Light |
 |---|---|
@@ -78,7 +82,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 **Ubuntu / Debian / Fedora / Arch / macOS**
 
 ```sh
-unzip xirc-1.0.0.zip && cd xirc-1.0.0
+unzip xirc-<version>.zip && cd xirc-<version>
 ./install.sh
 ```
 
@@ -97,16 +101,20 @@ It creates shortcuts with the xIRC icon in the Start menu and on the desktop.
 
 ## First start
 
-An assistant opens (you can open it again from *xIRC → Connection assistant…*):
+An assistant opens. Later, the start page offers the same choices (*Connect to an IRC network* and *Use my
+xBNC*); it appears whenever no conversation is open, and the logo or *xIRC → Home* (Alt+Home) brings it back:
 
 1. **With your xBNC**: in the xBNC panel, open *Networks → your network → Connect your IRC client* and copy
-   the mIRC line (for example `/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD`). Paste it in
+   the `/server` line (for example `/server bnc.example.com +6697 alice/ExampleNet@xirc:YOUR_PASSWORD`). Paste it in
    *Panel line*, press **Fill in**, write your password and press **Connect**. Write several networks
-   (`ExampleNet, OtherNet`) to get one entry for each. Details in [docs/XBNC.md](docs/XBNC.md).
+   (`ExampleNet, SecondNet`) to get one entry for each. Details in [docs/XBNC.md](docs/XBNC.md).
 2. **Straight to an IRC network**: choose a network from the list (Libera.Chat, OFTC, Undernet, QuakeNet,
-   DALnet, Rizon, EFnet, IRCnet, EsperNet, Snoonet, hackint, GameSurge, tilde.chat, IRC-Hispano), your nick and
-   channels. If you already have an account, xIRC uses the login that network expects (SASL, NickServ, Q, X…);
+   DALnet, Rizon, EFnet, IRCnet, EsperNet, Snoonet, hackint, GameSurge, tilde.chat, IRC-Hispano) or *Other
+   network* to type its address, then your nick and channels. If you already have an account, xIRC uses the login that network expects (SASL, NickServ, Q, X…);
    on networks with NickServ it can also register your nick.
+
+Once connected, if you have not joined a channel yet, a line above the writing field offers **Join a channel**
+(Ctrl+J) and **See the channel list**.
 
 ## Requirements
 
@@ -134,7 +142,7 @@ Every document is available in English and in Spanish ([Español](README.es.md))
 |---|---|
 | [docs/XBNC.md](docs/XBNC.md) | xIRC with xBNC |
 | [docs/NETWORKS.md](docs/NETWORKS.md) | Connecting to IRC networks: logins, TLS, known networks |
-| [docs/SCRIPTING.md](docs/SCRIPTING.md) | mIRC-style scripting |
+| [docs/SCRIPTING.md](docs/SCRIPTING.md) | Scripting language |
 | [docs/ENCRYPTION.md](docs/ENCRYPTION.md) | FiSH and history encryption |
 | [docs/COMMANDS.md](docs/COMMANDS.md) | Commands |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Options |
@@ -155,8 +163,6 @@ Every document is available in English and in Spanish ([Español](README.es.md))
 - xBNC: <https://xbnc.org> · xBNC wiki: <https://xbnc.org/wiki/> · xBNC source: <https://github.com/x-bnc/xbnc>
 
 ## Author and license
-
-**Author:** y2k
 
 © 2026 Luis P. (y2k) · Free software under GPL-3.0-or-later ([LICENSE](LICENSE))
 

@@ -115,7 +115,7 @@ Se interpretan `PREFIX`, `CHANTYPES`, `CHANMODES`, `CASEMAPPING` (`rfc1459`, `st
   (`:nick!user@host`), preferentemente por espacios y sin cortar caracteres UTF-8.
 - CTCP soportado: `ACTION`, `VERSION`, `PING`, `TIME`, `CLIENTINFO`, `SOURCE`. Respuestas limitadas a 4 cada
   10 segundos. CTCP desconocidos se muestran pero no se responden.
-- Formato mIRC: `\x02` negrita, `\x03` color (0–98, 99 = por defecto), `\x04` color hexadecimal, `\x0f`
+- Formato de texto de IRC: `\x02` negrita, `\x03` color (0–98, 99 = por defecto), `\x04` color hexadecimal, `\x0f`
   reinicio, `\x11` monoespaciado, `\x16` inverso, `\x1d` cursiva, `\x1e` tachado, `\x1f` subrayado.
 - Codificación: UTF-8; las líneas inválidas se decodifican con la codificación alternativa de la red.
 - Fin de línea: CRLF; un CR o un LF sueltos también terminan la línea (como hacen los servidores), de modo que un
@@ -195,11 +195,11 @@ la respuesta (en Linux, la distribución de `/etc/os-release` y el núcleo del p
 versión y compilación, para que Windows 11 no salga como 10; en macOS, su versión; y la arquitectura). No dice
 nada que te identifique (ni nombre del equipo ni de usuario).
 
-- **Directo a un servidor**: `xIRC <versión> · <sistema> - https://irc.xbnc.org`, por ejemplo
-  `xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org` o
-  `xIRC 1.0.0 · Windows 11 (build 26100, x86_64) - https://irc.xbnc.org`.
+- **Directo a un servidor**: `xIRC v<versión> · <sistema> - https://irc.xbnc.org`, por ejemplo
+  `xIRC v<versión> · Ubuntu 24.04 (Linux 6.8, x86_64) - https://irc.xbnc.org` o
+  `xIRC v<versión> · Windows 11 (build 26100, x86_64) - https://irc.xbnc.org`.
 - **A través de xBNC**: la versión y la dirección de xBNC en lugar de las de xIRC:
-  `xIRC 1.0.0 · Ubuntu 24.04 (Linux 6.8, x86_64) via xBNC 1.1.12 - https://xbnc.org`. xIRC sabe que está detrás
+  `xIRC v<versión> · Ubuntu 24.04 (Linux 6.8, x86_64) via xBNC 1.1.12 - https://xbnc.org`. xIRC sabe que está detrás
   de xBNC por la entrada (una entrada de xBNC) o por los propios mensajes de xBNC (`*status!xbnc@…`), así que
   también reconoce una entrada creada a mano; la versión y la dirección de xBNC son las que el propio xBNC
   anuncia cuando xIRC se conecta (`xBNC v1.1.12 - https://xbnc.org`), así que en xIRC no hay nada de xBNC escrito.

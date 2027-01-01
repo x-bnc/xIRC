@@ -21,8 +21,9 @@ class XbncForm(QWidget):
         f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self.paste = QLineEdit()
         self.paste.setPlaceholderText("/server bnc.example.com +6697 user/Network@device:YOUR_PASSWORD")
-        self.paste.setToolTip(_("Pega la línea de mIRC o la contraseña de servidor que muestra el panel de xBNC "
+        self.paste.setToolTip(_("Pega la línea /server o la contraseña de servidor que muestra el panel de xBNC "
                                 "en «Conecta tu cliente IRC»"))
+        self.paste.setAccessibleName(_("Línea del panel de xBNC"))
         use = QPushButton(_("Rellenar"))
         use.clicked.connect(self._from_paste)
         self.paste.returnPressed.connect(self._from_paste)
@@ -49,7 +50,7 @@ class XbncForm(QWidget):
         self.device = QLineEdit(default_device_name())
         self.device.setToolTip(_("Cada dispositivo tiene su propio historial pendiente en xBNC"))
         self.networks = QLineEdit()
-        self.networks.setPlaceholderText(_("ExampleNet, OtherNet… (el nombre corto de cada red en el panel)"))
+        self.networks.setPlaceholderText(_("ExampleNet, SecondNet… (el nombre corto de cada red en el panel)"))
         self.all_networks = QCheckBox(_("Todas mis redes en una sola conexión (avanzado)"))
         self.all_networks.setToolTip(_("Para clientes con soju.im/bouncer-networks: xIRC pide la lista de redes a "
                                        "xBNC y abre una conexión para cada una"))
@@ -61,27 +62,39 @@ class XbncForm(QWidget):
         self.preview.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.preview.setWordWrap(True)
         self.preview.setObjectName("muted")
-        copy_btn = QPushButton(_("Copiar línea de mIRC"))
+        copy_btn = QPushButton(_("Copiar la línea /server"))
+        copy_btn.setToolTip(_("Para configurar otro programa con los mismos datos"))
         copy_btn.clicked.connect(lambda: QGuiApplication.clipboard().setText(self._mirc_lines()[0] if self._mirc_lines() else ""))
+        from .preferences import MoreOptions, page_intro
+        f.addRow(page_intro(_("Escribe los datos que muestra tu panel de xBNC en «Conecta tu cliente IRC».")))
+        # the shortcut: one line from the panel fills in every field
+        quick = QLabel(_("Atajo: pega aquí la línea /server del panel y pulsa «Rellenar»."))
+        quick.setObjectName("muted")
+        quick.setWordWrap(True)
+        f.addRow(quick)
         f.addRow(_("Línea del panel:"), prow)
         f.addRow(_("Servidor xBNC:"), self.host)
         f.addRow(_("Puerto:"), port_row)
         f.addRow(_("Usuario:"), self.user)
         f.addRow(_("Contraseña:"), self.password)
         f.addRow(_("Redes:"), self.networks)
-        f.addRow("", self.all_networks)
-        f.addRow(_("Dispositivo:"), self.device)
         f.addRow(_("Tu nick:"), self.nick)
-        f.addRow(_("Panel web:"), self.panel)
-        f.addRow(_("Así conectará:"), self.preview)
-        f.addRow("", copy_btn)
-        info = QLabel(_("Copia los datos de «Conecta tu cliente IRC» en el panel de xBNC, o pega aquí su línea de "
-                        "mIRC. Una conexión es una red, como en mIRC: con varias redes, xIRC crea una entrada para "
-                        "cada una. Si tu xBNC usa un certificado autofirmado, xIRC te mostrará su huella la primera "
-                        "vez para que la confirmes."))
-        info.setWordWrap(True)
-        info.setObjectName("muted")
-        f.insertRow(0, info)
+        more = QWidget()
+        mf = QFormLayout(more)
+        mf.setContentsMargins(0, 0, 0, 0)
+        mf.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        mf.addRow("", self.all_networks)
+        mf.addRow(_("Dispositivo:"), self.device)
+        mf.addRow(_("Panel web:"), self.panel)
+        mf.addRow(_("Así conectará:"), self.preview)
+        mf.addRow("", copy_btn)
+        cert = QLabel(_("Si tu xBNC usa un certificado autofirmado, xIRC te enseñará su huella la primera vez para "
+                        "que la confirmes."))
+        cert.setObjectName("muted")
+        cert.setWordWrap(True)
+        mf.addRow(cert)
+        self.more = MoreOptions(_("Más opciones (dispositivo, panel web, todas las redes en una conexión)"), more)
+        f.addRow(self.more)
         for w in (self.host, self.user, self.device, self.networks):
             w.textChanged.connect(self._update_preview)
         self.port.valueChanged.connect(self._update_preview)
@@ -103,7 +116,7 @@ class XbncForm(QWidget):
         nets = self._nets() or [""]
         lines = [_("Contraseña del servidor: {pw}").format(pw=xbnc.server_password_preview(user, n, dev))
                  for n in nets]
-        lines.append(_("Equivale en mIRC a: {line}").format(line=self._mirc_lines()[0]))
+        lines.append(_("Línea /server: {line}").format(line=self._mirc_lines()[0]))
         if not self.tls.isChecked():
             lines.append(_("⚠ Sin SSL/TLS solo funciona desde tu red local (puerto 6667)."))
         self.preview.setText("\n".join(lines))
@@ -181,10 +194,10 @@ class XbncSetupDialog(QDialog):
         buttons.button(QDialogButtonBox.Ok).setText(_("Añadir"))
         buttons.accepted.connect(self._ok)
         buttons.rejected.connect(self.reject)
+        from ..fit import FitScrollArea
         lay = QVBoxLayout(self)
-        lay.addWidget(self.form)
+        lay.addWidget(FitScrollArea(self.form), 1)     # grows with "More options", scrolls on small screens
         lay.addWidget(buttons)
-        self.setMinimumHeight(self.sizeHint().height() + 40)
 
     def _ok(self) -> None:
         try:

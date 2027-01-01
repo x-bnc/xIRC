@@ -465,3 +465,27 @@ def test_files_are_the_same_on_windows():
         if ".git" not in ps1.parts:
             assert ps1.read_bytes().startswith(b"\xef\xbb\xbf"), ps1
     assert (root / "packaging/windows/xirc.iss").read_bytes().startswith(b"\xef\xbb\xbf")
+
+
+def test_version_is_written_in_one_place():
+    """The release tag decides the version: scripts/set_version.py writes it into src/xirc/__init__.py and the
+    packaging files; nothing else may carry the number by hand (the changelog is history, so it may)."""
+    import importlib.util
+    import re
+    from pathlib import Path
+    from xirc import VERSION_LABEL, __version__
+    from xirc.config.settings import default_quit_message
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("set_version", root / "scripts" / "set_version.py")
+    sv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sv)
+    assert sv.apply(__version__, check=True) == []                  # every packaging file says the same
+    assert VERSION_LABEL == "v" + __version__ and default_quit_message().startswith(f"xIRC v{__version__} - ")
+    history = {"CHANGELOG.md", "CHANGELOG.es.md", "docs/PERFORMANCE.md", "docs/es/PERFORMANCE.md"}
+    candidates = [*root.glob("*.md"), *(root / "docs").rglob("*.md"), root / "pyproject.toml", root / "install.sh",
+                  root / "website" / "content.py", root / "scripts" / "screenshots.py",
+                  *(root / ".github" / "workflows").glob("*.yml"), root / "packaging" / "debian" / "build-deb.sh"]
+    number = re.compile(r"(?<![\d.])" + re.escape(__version__) + r"(?![\d.])")
+    by_hand = [str(p.relative_to(root)) for p in candidates
+               if p.relative_to(root).as_posix() not in history and number.search(p.read_text(encoding="utf-8"))]
+    assert by_hand == [], f"version {__version__} written by hand in: {by_hand}"
